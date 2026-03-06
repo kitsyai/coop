@@ -1,0 +1,23 @@
+{
+  "name": "@kitsy/coop-cli",
+  "version": "0.0.1",
+  "type": "module",
+  "bin": {
+    "coop": "bin/coop.mjs"
+  },
+  "scripts": {
+    "coop": "tsx src/cli.ts",
+    "build": "tsx --version",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@kitsy/coop": "workspace:*",
+    "commander": "^14.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}
+
