@@ -1,0 +1,79 @@
+import fs from "node:fs";
+
+import type { Task } from "../models/task";
+import { stringifyFrontmatter } from "./frontmatter";
+
+const TASK_FIELD_ORDER = [
+  "id",
+  "title",
+  "type",
+  "status",
+  "created",
+  "updated",
+  "priority",
+  "track",
+  "assignee",
+  "depends_on",
+  "tags",
+  "delivery",
+  "complexity",
+  "determinism",
+  "estimate",
+  "resources",
+  "execution",
+  "artifacts",
+  "governance",
+  "risk",
+  "metrics",
+  "enterprise",
+] as const;
+
+const ORDERED_TASK_FIELDS = new Set<string>(TASK_FIELD_ORDER as unknown as string[]);
+
+export interface WriteTaskOptions {
+  body?: string;
+  raw?: Record<string, unknown>;
+  filePath?: string;
+}
+
+function buildOrderedFrontmatter(task: Task, raw?: Record<string, unknown>): Record<string, unknown> {
+  const taskRecord = task as unknown as Record<string, unknown>;
+  const ordered: Record<string, unknown> = {};
+
+  for (const key of TASK_FIELD_ORDER) {
+    const fromTask = taskRecord[key];
+    if (fromTask !== undefined) {
+      ordered[key] = fromTask;
+      continue;
+    }
+
+    if (raw && Object.prototype.hasOwnProperty.call(raw, key)) {
+      const fromRaw = raw[key];
+      if (fromRaw !== undefined) {
+        ordered[key] = fromRaw;
+      }
+    }
+  }
+
+  if (!raw) {
+    return ordered;
+  }
+
+  for (const key of Object.keys(raw)) {
+    if (ORDERED_TASK_FIELDS.has(key)) {
+      continue;
+    }
+    ordered[key] = raw[key];
+  }
+
+  return ordered;
+}
+
+export function writeTask(task: Task, options: WriteTaskOptions = {}): string {
+  const frontmatter = buildOrderedFrontmatter(task, options.raw);
+  const output = stringifyFrontmatter(frontmatter, options.body ?? "");
+  if (options.filePath) {
+    fs.writeFileSync(options.filePath, output, "utf8");
+  }
+  return output;
+}

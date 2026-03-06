@@ -13,6 +13,7 @@ export type {
 } from "./types";
 
 export * from "./models";
+export * from "./parser";
 
 export {
   ITEM_STATUSES,
