@@ -12,6 +12,8 @@ export type {
   UpdateItemParams,
 } from "./types";
 
+export * from "./models";
+
 export {
   ITEM_STATUSES,
   ITEM_TYPES,

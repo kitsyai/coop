@@ -1,0 +1,43 @@
+import type { TaskComplexity, TaskDeterminism, TaskPriority, TaskType } from "./enums";
+
+export interface CoopConfig {
+  version: number;
+  project: {
+    name: string;
+    id: string;
+  };
+  id_prefixes?: {
+    idea?: string;
+    task?: string;
+    delivery?: string;
+    run?: string;
+  };
+  defaults?: {
+    task?: {
+      type?: TaskType;
+      priority?: TaskPriority;
+      complexity?: TaskComplexity;
+      determinism?: TaskDeterminism;
+    };
+    track?: string;
+  };
+  scheduling?: {
+    algorithm?: "critical-path" | "priority-first" | "manual";
+    velocity_window_weeks?: number;
+    overhead_factor?: number;
+    weights?: Record<string, number>;
+  };
+  ai?: {
+    default_executor?: string;
+    sandbox?: boolean;
+    max_concurrent_agents?: number;
+    token_budget_per_task?: number;
+  };
+  plugins?: {
+    enabled?: string[];
+  };
+  hooks?: {
+    on_task_transition?: string;
+    on_delivery_complete?: string;
+  };
+}
