@@ -12,6 +12,7 @@ export type {
   UpdateItemParams,
 } from "./types";
 
+export * from "./graph";
 export * from "./models";
 export * from "./parser";
 export * from "./state";

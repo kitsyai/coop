@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import YAML from "yaml";
 
-export function parseYamlContent<T extends Record<string, unknown> = Record<string, unknown>>(
+export function parseYamlContent<T extends object = Record<string, unknown>>(
   content: string,
   source = "<content>",
 ): T {
@@ -24,7 +24,7 @@ export function parseYamlContent<T extends Record<string, unknown> = Record<stri
   return parsed as T;
 }
 
-export function parseYamlFile<T extends Record<string, unknown> = Record<string, unknown>>(filePath: string): T {
+export function parseYamlFile<T extends object = Record<string, unknown>>(filePath: string): T {
   const content = fs.readFileSync(filePath, "utf8");
   return parseYamlContent<T>(content, filePath);
 }

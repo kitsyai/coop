@@ -1,0 +1,14 @@
+id: DEL-01
+name: MVP
+status: planning
+target_date: 2026-06-01
+started_date: null
+delivered_date: null
+budget:
+  engineering_hours: 200
+  cost_usd: 20000
+capacity_profiles:
+  - backend_team
+scope:
+  include: [PM-100, PM-101, PM-102, PM-103, PM-104, PM-105, PM-108, PM-109]
+  exclude: []
