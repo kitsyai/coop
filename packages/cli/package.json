@@ -3,11 +3,11 @@
   "version": "0.0.1",
   "type": "module",
   "bin": {
-    "coop": "bin/coop.mjs"
+    "coop": "./dist/index.js"
   },
   "scripts": {
-    "coop": "tsx src/cli.ts",
-    "build": "tsup src/cli.ts --format esm --dts --clean --out-dir dist",
+    "coop": "tsx src/index.ts",
+    "build": "tsup src/index.ts --format esm --dts --clean --out-dir dist",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

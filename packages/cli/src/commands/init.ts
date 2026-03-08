@@ -1,0 +1,151 @@
+import fs from "node:fs";
+import path from "node:path";
+
+import type { Command } from "commander";
+
+import { coopDir, resolveRepoRoot } from "../utils/repo";
+
+const DEFAULT_CONFIG = `version: 2
+project:
+  name: "My Project"
+  id: "my-project"
+
+id_prefixes:
+  idea: "IDEA"
+  task: "PM"
+  delivery: "DEL"
+  run: "RUN"
+
+defaults:
+  task:
+    type: feature
+    priority: p2
+    complexity: medium
+    determinism: medium
+  track: unassigned
+
+scheduling:
+  algorithm: critical-path
+  velocity_window_weeks: 4
+  overhead_factor: 1.2
+
+ai:
+  default_executor: claude-sonnet
+  sandbox: true
+  max_concurrent_agents: 4
+  token_budget_per_task: 50000
+
+plugins:
+  enabled: []
+
+hooks:
+  on_task_transition: .coop/hooks/on-task-transition.sh
+  on_delivery_complete: .coop/hooks/on-delivery-complete.sh
+`;
+
+const TASK_TEMPLATE = `---
+id: PM-001
+title: "Implement feature"
+type: feature
+status: todo
+created: 2026-03-06
+updated: 2026-03-06
+priority: p2
+track: unassigned
+depends_on: []
+---
+
+## Context
+Why this task exists.
+
+## Technical Notes
+Implementation details.
+
+## Open Questions
+- Question here
+`;
+
+const IDEA_TEMPLATE = `---
+id: IDEA-001
+title: "New idea"
+created: 2026-03-06
+author: your-name
+status: captured
+tags: []
+source: manual
+linked_tasks: []
+---
+
+## Problem
+What problem are you solving?
+
+## Hypothesis
+What do you believe will happen?
+`;
+
+function ensureDir(dirPath: string): void {
+  fs.mkdirSync(dirPath, { recursive: true });
+}
+
+function writeIfMissing(filePath: string, content: string): void {
+  if (!fs.existsSync(filePath)) {
+    fs.writeFileSync(filePath, content, "utf8");
+  }
+}
+
+function ensureGitignoreEntry(root: string, entry: string): void {
+  const gitignorePath = path.join(root, ".gitignore");
+  if (!fs.existsSync(gitignorePath)) {
+    fs.writeFileSync(gitignorePath, `${entry}\n`, "utf8");
+    return;
+  }
+  const content = fs.readFileSync(gitignorePath, "utf8");
+  const lines = content.split(/\r?\n/).map((line) => line.trim());
+  if (!lines.includes(entry)) {
+    const suffix = content.endsWith("\n") ? "" : "\n";
+    fs.writeFileSync(gitignorePath, `${content}${suffix}${entry}\n`, "utf8");
+  }
+}
+
+export function registerInitCommand(program: Command): void {
+  program
+    .command("init")
+    .description("Initialize .coop/ structure in the current repository")
+    .action(() => {
+      const root = resolveRepoRoot();
+      const coop = coopDir(root);
+
+      const dirs = [
+        "ideas",
+        "tasks",
+        "tracks",
+        "deliveries",
+        "resources",
+        "templates",
+        "plugins",
+        "hooks",
+        "runs",
+        "decisions",
+        "history/tasks",
+        "history/deliveries",
+        ".index",
+      ];
+
+      for (const dir of dirs) {
+        ensureDir(path.join(coop, dir));
+      }
+
+      writeIfMissing(path.join(coop, "config.yml"), DEFAULT_CONFIG);
+      writeIfMissing(path.join(coop, "schema-version"), "2\n");
+      writeIfMissing(path.join(coop, "templates/task.md"), TASK_TEMPLATE);
+      writeIfMissing(path.join(coop, "templates/idea.md"), IDEA_TEMPLATE);
+      ensureGitignoreEntry(root, ".coop/.index/");
+
+      console.log("Initialized COOP workspace.");
+      console.log(`- Root: ${root}`);
+      console.log("- Next steps:");
+      console.log("  1. coop create idea");
+      console.log("  2. coop create task");
+      console.log("  3. coop graph validate");
+    });
+}

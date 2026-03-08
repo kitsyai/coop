@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { Command } from "commander";
+
+import { registerCreateCommand } from "./commands/create";
+import { registerGraphCommand } from "./commands/graph";
+import { registerInitCommand } from "./commands/init";
+import { registerListCommand } from "./commands/list";
+import { registerShowCommand } from "./commands/show";
+import { registerTransitionCommand } from "./commands/transition";
+import { printNotImplemented } from "./utils/not-implemented";
+
+function readVersion(): string {
+  const currentFile = fileURLToPath(import.meta.url);
+  const packageJsonPath = path.resolve(path.dirname(currentFile), "..", "package.json");
+  try {
+    const parsed = JSON.parse(fs.readFileSync(packageJsonPath, "utf8")) as { version?: string };
+    return parsed.version ?? "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+}
+
+function registerPhasePlaceholder(program: Command, name: string, phase: number, description: string): void {
+  program
+    .command(name)
+    .description(description)
+    .action(() => {
+      printNotImplemented(`coop ${name}`, phase);
+    });
+}
+
+const program = new Command();
+program.name("coop");
+program.version(readVersion());
+program.description("COOP CLI");
+
+registerInitCommand(program);
+registerCreateCommand(program);
+registerListCommand(program);
+registerShowCommand(program);
+registerTransitionCommand(program);
+registerGraphCommand(program);
+
+registerPhasePlaceholder(program, "plan", 2, "Planning commands");
+registerPhasePlaceholder(program, "run", 4, "Runbook execution commands");
+registerPhasePlaceholder(program, "view", 2, "View/dashboard commands");
+registerPhasePlaceholder(program, "assign", 3, "Task assignment commands");
+registerPhasePlaceholder(program, "index", 3, "Index commands");
+registerPhasePlaceholder(program, "migrate", 2, "Schema migration commands");
+registerPhasePlaceholder(program, "status", 3, "Project status dashboard");
+registerPhasePlaceholder(program, "ext", 3, "Plugin extension commands");
+
+program.parse(process.argv);
+
