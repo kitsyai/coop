@@ -1,5 +1,8 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
+import crypto from "node:crypto";
 
 import { parseTaskFile, parseYamlFile } from "@kitsy/coop-core";
 import type { Task } from "@kitsy/coop-core";
@@ -92,18 +95,87 @@ export function findTaskFileById(root: string, id: string): string {
 }
 
 export function nextNumericId(prefix: string, ids: string[]): string {
-  const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const re = new RegExp(`^${escaped}-(\\d+)$`);
-  let max = 0;
-  for (const id of ids) {
-    const match = re.exec(id);
-    if (!match) continue;
-    const value = Number(match[1]);
-    if (Number.isInteger(value) && value > max) max = value;
-  }
-  return `${prefix}-${String(max + 1).padStart(3, "0")}`;
+  return nextDistributedId(prefix, ids);
 }
 
 export function todayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
+}
+
+function normalizeIdPart(input: string, fallback: string, maxLength = 12): string {
+  const normalized = input
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-+/g, "-")
+    .replace(/-/g, "");
+  if (!normalized) return fallback;
+  return normalized.slice(0, maxLength);
+}
+
+function resolveGitConfigValue(root: string, key: string): string | null {
+  const result = spawnSync("git", ["config", "--get", key], {
+    cwd: root,
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  if (result.status !== 0) return null;
+  const value = result.stdout.trim();
+  return value.length > 0 ? value : null;
+}
+
+function inferActor(root: string): string {
+  const fromEnv =
+    process.env.COOP_ID_NAMESPACE ||
+    process.env.GIT_AUTHOR_NAME ||
+    process.env.GIT_COMMITTER_NAME ||
+    process.env.GIT_AUTHOR_EMAIL ||
+    process.env.GIT_COMMITTER_EMAIL ||
+    process.env.USERNAME ||
+    process.env.USER;
+  if (fromEnv) {
+    return fromEnv.split("@")[0] ?? fromEnv;
+  }
+
+  const gitEmail = resolveGitConfigValue(root, "user.email");
+  if (gitEmail) {
+    return gitEmail.split("@")[0] ?? gitEmail;
+  }
+
+  const gitName = resolveGitConfigValue(root, "user.name");
+  if (gitName) {
+    return gitName;
+  }
+
+  return os.userInfo().username;
+}
+
+function shortDateToken(now = new Date()): string {
+  const full = now.toISOString().slice(0, 10).replace(/-/g, "");
+  return full.slice(2);
+}
+
+function randomToken(): string {
+  return crypto.randomBytes(4).toString("hex").toUpperCase();
+}
+
+export function defaultCoopAuthor(root: string): string {
+  const actor = inferActor(root);
+  return actor.trim() || "unknown";
+}
+
+export function nextDistributedId(prefix: string, existingIds: string[], root = process.cwd()): string {
+  const normalizedPrefix = normalizeIdPart(prefix, "COOP", 10);
+  const actor = normalizeIdPart(inferActor(root), "USER", 10);
+  const date = shortDateToken();
+  const existing = new Set(existingIds.map((id) => id.toUpperCase()));
+
+  for (let attempt = 0; attempt < 32; attempt += 1) {
+    const candidate = `${normalizedPrefix}-${actor}-${date}-${randomToken()}`;
+    if (!existing.has(candidate)) {
+      return candidate;
+    }
+  }
+
+  throw new Error("Unable to generate a unique id. Retry or pass --id.");
 }

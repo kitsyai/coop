@@ -4,7 +4,7 @@ import { TaskStatus, TaskType } from "../models/enums";
 import type { Task } from "../models/task";
 import type { ValidationError } from "./types";
 
-const ID_PATTERN = /^[A-Z]+-\d+$/;
+const ID_PATTERN = /^[A-Z0-9]+(?:-[A-Z0-9]+)+$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface StructuralValidationContext {

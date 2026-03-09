@@ -153,8 +153,8 @@ export function registerInitCommand(program: Command): void {
         console.log(`- Hook: ${path.relative(root, hook.hookPath)}`);
       }
       console.log("- Next steps:");
-      console.log("  1. coop create idea");
-      console.log("  2. coop create task");
+      console.log('  1. coop create idea "Describe the idea"');
+      console.log('  2. coop create task "Describe the task"');
       console.log("  3. coop graph validate");
     });
 }

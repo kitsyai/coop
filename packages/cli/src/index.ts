@@ -9,9 +9,11 @@ import { registerCreateCommand } from "./commands/create";
 import { registerGraphCommand } from "./commands/graph";
 import { registerInitCommand } from "./commands/init";
 import { registerListCommand } from "./commands/list";
+import { registerLogCommand } from "./commands/log";
 import { registerShowCommand } from "./commands/show";
 import { registerTransitionCommand } from "./commands/transition";
 import { runPreCommitChecks } from "./hooks/pre-commit";
+import { logCliError } from "./utils/logger";
 import { printNotImplemented } from "./utils/not-implemented";
 
 function readVersion(): string {
@@ -38,6 +40,7 @@ const program = new Command();
 program.name("coop");
 program.version(readVersion());
 program.description("COOP CLI");
+program.option("--verbose", "Print stack traces for command errors");
 
 registerInitCommand(program);
 registerCreateCommand(program);
@@ -45,6 +48,7 @@ registerListCommand(program);
 registerShowCommand(program);
 registerTransitionCommand(program);
 registerGraphCommand(program);
+registerLogCommand(program);
 
 registerPhasePlaceholder(program, "plan", 2, "Planning commands");
 registerPhasePlaceholder(program, "run", 4, "Runbook execution commands");
@@ -74,4 +78,22 @@ hooks
     }
   });
 
-program.parse(process.argv);
+function printErrorAndExit(error: unknown): void {
+  const message = error instanceof Error ? error.message : String(error);
+  const opts = program.opts<{ verbose?: boolean }>();
+  const showVerbose = Boolean(opts.verbose);
+  const logFile = logCliError(error);
+
+  console.error(`[COOP] ${message}`);
+  if (showVerbose && error instanceof Error && error.stack) {
+    console.error(error.stack);
+  } else {
+    console.error(`[COOP] stack trace saved: ${logFile}`);
+    console.error("[COOP] run `coop log --last --verbose` for full details.");
+  }
+  process.exitCode = 1;
+}
+
+await program.parseAsync(process.argv).catch((error: unknown) => {
+  printErrorAndExit(error);
+});

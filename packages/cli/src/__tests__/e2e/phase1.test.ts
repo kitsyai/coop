@@ -238,4 +238,74 @@ describe("Phase 1 E2E", () => {
     },
     120_000,
   );
+
+  it("supports short create commands with positional title and defaults", () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-create-short-"));
+    try {
+      const init = runCoop(tempRoot, ["init"]);
+      assertSuccess(init);
+
+      const createIdea = runCoop(tempRoot, ["create", "idea", "subscribe page"]);
+      assertSuccess(createIdea);
+
+      const ideaDir = path.join(tempRoot, ".coop", "ideas");
+      const ideaFiles = fs.readdirSync(ideaDir).filter((entry) => entry.endsWith(".md"));
+      expect(ideaFiles.length).toBe(1);
+
+      const ideaFilePath = path.join(ideaDir, ideaFiles[0] ?? "");
+      const ideaContent = fs.readFileSync(ideaFilePath, "utf8");
+      expect(ideaContent).toMatch(/title:\s*["']?subscribe page["']?/);
+      expect(ideaFiles[0]).toMatch(/^IDEA-[A-Z0-9]+-\d{6}-[A-Z0-9]+\.md$/);
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("uses distributed non-sequential task IDs by default", () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-id-strategy-"));
+    try {
+      const init = runCoop(tempRoot, ["init"]);
+      assertSuccess(init);
+
+      assertSuccess(runCoop(tempRoot, ["create", "task", "first task"]));
+      assertSuccess(runCoop(tempRoot, ["create", "task", "second task"]));
+
+      const taskDir = path.join(tempRoot, ".coop", "tasks");
+      const taskFiles = fs.readdirSync(taskDir).filter((entry) => entry.endsWith(".md"));
+      expect(taskFiles.length).toBe(2);
+
+      const ids = taskFiles.map((entry) => entry.replace(/\.md$/i, ""));
+      expect(new Set(ids).size).toBe(2);
+      for (const id of ids) {
+        expect(id).toMatch(/^PM-[A-Z0-9]+-\d{6}-[A-Z0-9]+$/);
+        expect(id).not.toMatch(/^PM-\d+$/);
+      }
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("prints concise errors and stores stack traces in log", () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-error-log-"));
+    try {
+      const init = runCoop(tempRoot, ["init"]);
+      assertSuccess(init);
+
+      const failed = runCoop(tempRoot, ["transition", "task", "PM-MISSING", "done"]);
+      expect(failed.code).not.toBe(0);
+      expect(failed.output).toContain("[COOP] Task 'PM-MISSING' not found.");
+      expect(failed.output).toContain("stack trace saved:");
+      expect(failed.output).not.toMatch(/\n\s*at\s+/);
+
+      const last = runCoop(tempRoot, ["log", "--last"]);
+      assertSuccess(last);
+      expect(last.output).toContain("Task 'PM-MISSING' not found.");
+
+      const verbose = runCoop(tempRoot, ["log", "--last", "--verbose"]);
+      assertSuccess(verbose);
+      expect(verbose.output).toMatch(/\n\s*at\s+/);
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
 });

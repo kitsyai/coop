@@ -16,9 +16,10 @@ import { ask } from "../utils/prompt";
 import { printNotImplemented } from "../utils/not-implemented";
 import {
   ensureCoopInitialized,
+  defaultCoopAuthor,
   listIdeaFiles,
   listTaskFiles,
-  nextNumericId,
+  nextDistributedId,
   readCoopConfig,
   resolveRepoRoot,
   todayIsoDate,
@@ -32,6 +33,7 @@ type CreateTaskOptions = {
   track?: string;
   priority?: string;
   body?: string;
+  interactive?: boolean;
 };
 
 type CreateIdeaOptions = {
@@ -42,6 +44,7 @@ type CreateIdeaOptions = {
   status?: string;
   tags?: string;
   body?: string;
+  interactive?: boolean;
 };
 
 function parseCsv(value?: string): string[] {
@@ -58,6 +61,7 @@ export function registerCreateCommand(program: Command): void {
   create
     .command("task")
     .description("Create a task")
+    .argument("[title]", "Task title")
     .option("--id <id>", "Task id")
     .option("--title <title>", "Task title")
     .option("--type <type>", `Task type (${Object.values(TaskType).join(", ")})`)
@@ -65,22 +69,28 @@ export function registerCreateCommand(program: Command): void {
     .option("--track <track>", "Track id", "unassigned")
     .option("--priority <priority>", "Task priority", "p2")
     .option("--body <body>", "Markdown body")
-    .action(async (options: CreateTaskOptions) => {
+    .option("--interactive", "Prompt for optional fields")
+    .action(async (titleArg: string | undefined, options: CreateTaskOptions) => {
       const root = resolveRepoRoot();
       const coop = ensureCoopInitialized(root);
       const { taskPrefix } = readCoopConfig(root);
+      const interactive = Boolean(options.interactive);
 
       const existingIds = listTaskFiles(root).map((filePath) => path.basename(filePath, ".md"));
-      const id = (options.id?.trim() || nextNumericId(taskPrefix, existingIds)).toUpperCase();
+      const id = (options.id?.trim() || nextDistributedId(taskPrefix, existingIds, root)).toUpperCase();
 
-      const title = options.title?.trim() || (await ask("Task title"));
+      const title = options.title?.trim() || titleArg?.trim() || (await ask("Task title"));
       if (!title) throw new Error("Task title is required.");
 
-      const typeInput = (options.type?.trim() || (await ask("Task type", "feature"))).toLowerCase();
-      const statusInput = (options.status?.trim() || (await ask("Task status", "todo"))).toLowerCase();
-      const track = options.track?.trim() || (await ask("Track", "unassigned"));
-      const priority = options.priority?.trim() || (await ask("Priority", "p2"));
-      const body = options.body ?? (await ask("Task body (optional)", ""));
+      const typeInput = (
+        options.type?.trim() || (interactive ? await ask("Task type", "feature") : "feature")
+      ).toLowerCase();
+      const statusInput = (
+        options.status?.trim() || (interactive ? await ask("Task status", "todo") : "todo")
+      ).toLowerCase();
+      const track = options.track?.trim() || (interactive ? await ask("Track", "unassigned") : "unassigned");
+      const priority = options.priority?.trim() || (interactive ? await ask("Priority", "p2") : "p2");
+      const body = options.body ?? (interactive ? await ask("Task body (optional)", "") : "");
       const date = todayIsoDate();
 
       const task: Task = {
@@ -112,6 +122,7 @@ export function registerCreateCommand(program: Command): void {
   create
     .command("idea")
     .description("Create an idea")
+    .argument("[title]", "Idea title")
     .option("--id <id>", "Idea id")
     .option("--title <title>", "Idea title")
     .option("--author <author>", "Idea author")
@@ -119,20 +130,27 @@ export function registerCreateCommand(program: Command): void {
     .option("--status <status>", `Idea status (${Object.values(IdeaStatus).join(", ")})`)
     .option("--tags <tags>", "Comma-separated tags")
     .option("--body <body>", "Markdown body")
-    .action(async (options: CreateIdeaOptions) => {
+    .option("--interactive", "Prompt for optional fields")
+    .action(async (titleArg: string | undefined, options: CreateIdeaOptions) => {
       const root = resolveRepoRoot();
       const coop = ensureCoopInitialized(root);
       const { ideaPrefix } = readCoopConfig(root);
+      const interactive = Boolean(options.interactive);
 
       const existingIds = listIdeaFiles(root).map((filePath) => path.basename(filePath, ".md"));
-      const id = (options.id?.trim() || nextNumericId(ideaPrefix, existingIds)).toUpperCase();
-      const title = options.title?.trim() || (await ask("Idea title"));
+      const id = (options.id?.trim() || nextDistributedId(ideaPrefix, existingIds, root)).toUpperCase();
+      const title = options.title?.trim() || titleArg?.trim() || (await ask("Idea title"));
       if (!title) throw new Error("Idea title is required.");
-      const author = options.author?.trim() || (await ask("Author", "unknown"));
-      const source = options.source?.trim() || (await ask("Source", "manual"));
-      const status = (options.status?.trim() || (await ask("Idea status", "captured"))).toLowerCase();
-      const tags = options.tags ? parseCsv(options.tags) : parseCsv(await ask("Tags (comma-separated)", ""));
-      const body = options.body ?? (await ask("Idea body (optional)", ""));
+      const author =
+        options.author?.trim() || (interactive ? await ask("Author", defaultCoopAuthor(root)) : defaultCoopAuthor(root));
+      const source = options.source?.trim() || (interactive ? await ask("Source", "manual") : "manual");
+      const status = (options.status?.trim() || (interactive ? await ask("Idea status", "captured") : "captured")).toLowerCase();
+      const tags = options.tags
+        ? parseCsv(options.tags)
+        : interactive
+          ? parseCsv(await ask("Tags (comma-separated)", ""))
+          : [];
+      const body = options.body ?? (interactive ? await ask("Idea body (optional)", "") : "");
 
       const frontmatter = {
         id,
