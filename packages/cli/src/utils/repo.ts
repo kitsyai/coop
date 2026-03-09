@@ -4,8 +4,31 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 
-import { parseTaskFile, parseYamlFile } from "@kitsy/coop-core";
+import { parseTaskFile, parseYamlFile, writeYamlFile } from "@kitsy/coop-core";
 import type { Task } from "@kitsy/coop-core";
+
+export type IndexDataFormat = "yaml" | "json";
+export type IdGenerationEntity = "task" | "idea" | "track" | "delivery" | "run";
+export type IdGenerationContext = {
+  entityType: IdGenerationEntity;
+  title?: string;
+  taskType?: string;
+  track?: string;
+  status?: string;
+  prefix?: string;
+  fields?: Record<string, string | undefined>;
+};
+const SEQ_MARKER = "COOPSEQTOKEN";
+
+export type CoopConfigView = {
+  ideaPrefix: string;
+  taskPrefix: string;
+  indexDataFormat: IndexDataFormat;
+  idNamingTemplate: string;
+  idSeqPadding: number;
+  raw: Record<string, unknown>;
+  filePath: string;
+};
 
 export function resolveRepoRoot(start: string = process.cwd()): string {
   let current = path.resolve(start);
@@ -33,13 +56,22 @@ export function ensureCoopInitialized(root: string): string {
   return dir;
 }
 
-export function readCoopConfig(root: string): {
-  ideaPrefix: string;
-  taskPrefix: string;
-} {
-  const configPath = path.join(coopDir(root), "config.yml");
+export function coopConfigPath(root: string): string {
+  return path.join(coopDir(root), "config.yml");
+}
+
+export function readCoopConfig(root: string): CoopConfigView {
+  const configPath = coopConfigPath(root);
   if (!fs.existsSync(configPath)) {
-    return { ideaPrefix: "IDEA", taskPrefix: "PM" };
+    return {
+      ideaPrefix: "IDEA",
+      taskPrefix: "PM",
+      indexDataFormat: "yaml",
+      idNamingTemplate: "<TYPE>-<USER>-<YYMMDD>-<RAND>",
+      idSeqPadding: 0,
+      raw: {},
+      filePath: configPath,
+    };
   }
 
   const config = parseYamlFile<Record<string, unknown>>(configPath);
@@ -51,7 +83,25 @@ export function readCoopConfig(root: string): {
 
   const ideaPrefix = typeof idPrefixes.idea === "string" ? idPrefixes.idea : "IDEA";
   const taskPrefix = typeof idPrefixes.task === "string" ? idPrefixes.task : "PM";
-  return { ideaPrefix, taskPrefix };
+  const indexRaw =
+    typeof config.index === "object" && config.index !== null ? (config.index as Record<string, unknown>) : {};
+  const indexDataRaw = indexRaw.data;
+  const indexDataFormat = indexDataRaw === "json" ? "json" : "yaml";
+
+  const idRaw = typeof config.id === "object" && config.id !== null ? (config.id as Record<string, unknown>) : {};
+  const idNamingTemplateRaw = idRaw.naming;
+  const idNamingTemplate =
+    typeof idNamingTemplateRaw === "string" && idNamingTemplateRaw.trim().length > 0
+      ? idNamingTemplateRaw.trim()
+      : "<TYPE>-<USER>-<YYMMDD>-<RAND>";
+  const idSeqPaddingRaw = idRaw.seq_padding;
+  const idSeqPadding = Number.isInteger(idSeqPaddingRaw) && Number(idSeqPaddingRaw) >= 0 ? Number(idSeqPaddingRaw) : 0;
+  return { ideaPrefix, taskPrefix, indexDataFormat, idNamingTemplate, idSeqPadding, raw: config, filePath: configPath };
+}
+
+export function writeCoopConfig(root: string, config: Record<string, unknown>): void {
+  const configPath = coopConfigPath(root);
+  writeYamlFile(configPath, config);
 }
 
 export function walkFiles(dirPath: string, extensions: Set<string>): string[] {
@@ -159,6 +209,99 @@ function randomToken(): string {
   return crypto.randomBytes(4).toString("hex").toUpperCase();
 }
 
+function sanitizeTemplateValue(input: string, fallback = "X"): string {
+  const normalized = input
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-+/g, "-");
+  return normalized || fallback;
+}
+
+function sequenceForPattern(existingIds: string[], prefix: string, suffix: string): number {
+  const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapedSuffix = suffix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const regex = new RegExp(`^${escapedPrefix}(\\d+)${escapedSuffix}$`);
+  let max = 0;
+  for (const id of existingIds) {
+    const match = regex.exec(id.toUpperCase());
+    if (!match) continue;
+    const value = Number(match[1]);
+    if (Number.isInteger(value) && value > max) {
+      max = value;
+    }
+  }
+  return max + 1;
+}
+
+function padSequence(value: number, size: number): string {
+  const next = String(value);
+  if (size <= 0) return next;
+  return next.padStart(size, "0");
+}
+
+function buildIdContext(
+  root: string,
+  config: CoopConfigView,
+  context: IdGenerationContext,
+): Record<string, string> {
+  const now = new Date();
+  const entityType = context.entityType.toUpperCase();
+  const fields = context.fields ?? {};
+  const taskType = context.taskType?.trim() || "";
+  const track = context.track?.trim() || "";
+  const status = context.status?.trim() || "";
+  const title = context.title?.trim() || "";
+  const prefix = context.prefix?.trim() || (context.entityType === "idea" ? config.ideaPrefix : config.taskPrefix);
+  const actor = inferActor(root);
+
+  const map: Record<string, string> = {
+    TYPE: sanitizeTemplateValue(entityType, entityType),
+    ENTITY: sanitizeTemplateValue(entityType, entityType),
+    USER: normalizeIdPart(actor, "USER", 16),
+    YYMMDD: shortDateToken(now),
+    TITLE: sanitizeTemplateValue(title, "UNTITLED"),
+    TRACK: sanitizeTemplateValue(track || "UNASSIGNED", "UNASSIGNED"),
+    STATUS: sanitizeTemplateValue(status || "TODO", "TODO"),
+    TASK_TYPE: sanitizeTemplateValue(taskType || "FEATURE", "FEATURE"),
+    PREFIX: sanitizeTemplateValue(prefix, "COOP"),
+    RAND: randomToken(),
+  };
+
+  for (const [key, value] of Object.entries(fields)) {
+    if (!value || !value.trim()) continue;
+    const upper = key.toUpperCase();
+    if (Object.prototype.hasOwnProperty.call(map, upper)) continue;
+    map[upper] = sanitizeTemplateValue(value);
+  }
+
+  return map;
+}
+
+function replaceTemplateToken(token: string, contextMap: Record<string, string>): string {
+  const upper = token.toUpperCase();
+  if (upper === "SEQ") return SEQ_MARKER;
+  if (upper === "RAND") return contextMap.RAND;
+  if (upper === "YYMMDD") return contextMap.YYMMDD;
+  if (upper === "USER") return contextMap.USER;
+  if (upper === "TYPE" || upper === "ENTITY") return contextMap.TYPE;
+  if (upper === "TITLE") return contextMap.TITLE;
+  if (upper === "TRACK") return contextMap.TRACK;
+  if (upper === "TASK_TYPE") return contextMap.TASK_TYPE;
+  if (upper === "STATUS") return contextMap.STATUS;
+  if (upper === "PREFIX") return contextMap.PREFIX;
+
+  const dynamic = contextMap[upper];
+  if (dynamic) return dynamic;
+  return sanitizeTemplateValue(upper);
+}
+
+function renderNamingTemplate(template: string, contextMap: Record<string, string>): string {
+  const normalizedTemplate = template.trim().length > 0 ? template : "<TYPE>-<USER>-<YYMMDD>-<RAND>";
+  const replaced = normalizedTemplate.replace(/<([^>]+)>/g, (_, token: string) => replaceTemplateToken(token, contextMap));
+  return sanitizeTemplateValue(replaced, "COOP-ID");
+}
+
 export function defaultCoopAuthor(root: string): string {
   const actor = inferActor(root);
   return actor.trim() || "unknown";
@@ -178,4 +321,38 @@ export function nextDistributedId(prefix: string, existingIds: string[], root = 
   }
 
   throw new Error("Unable to generate a unique id. Retry or pass --id.");
+}
+
+export function generateConfiguredId(root: string, existingIds: string[], context: IdGenerationContext): string {
+  const config = readCoopConfig(root);
+  const contextMap = buildIdContext(root, config, context);
+  const existing = existingIds.map((id) => id.toUpperCase());
+
+  for (let attempt = 0; attempt < 32; attempt += 1) {
+    const rendered = renderNamingTemplate(config.idNamingTemplate, {
+      ...contextMap,
+      RAND: randomToken(),
+    });
+    const seqMarker = SEQ_MARKER;
+    const upperRendered = rendered.toUpperCase();
+
+    if (!upperRendered.includes(seqMarker)) {
+      if (!existing.includes(upperRendered)) {
+        return upperRendered;
+      }
+      continue;
+    }
+
+    const [prefix, suffix] = upperRendered.split(seqMarker);
+    const nextSeq = sequenceForPattern(existing, prefix ?? "", suffix ?? "");
+    const seq = padSequence(nextSeq, config.idSeqPadding);
+    const candidate = `${prefix ?? ""}${seq}${suffix ?? ""}`
+      .replace(/-+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    if (!existing.includes(candidate)) {
+      return candidate;
+    }
+  }
+
+  throw new Error("Unable to generate a unique id with configured id.naming. Retry or pass --id.");
 }

@@ -1,7 +1,10 @@
+import path from "node:path";
+
 import { TaskStatus, load_graph, parseTaskFile, transition, validateStructural, writeTask } from "@kitsy/coop-core";
 import type { Command } from "commander";
 
-import { coopDir, findTaskFileById, resolveRepoRoot } from "../utils/repo";
+import { resolveReference } from "../utils/aliases";
+import { coopDir, resolveRepoRoot } from "../utils/repo";
 
 type TransitionTaskOptions = {
   actor?: string;
@@ -38,17 +41,17 @@ export function registerTransitionCommand(program: Command): void {
 
       const root = resolveRepoRoot();
       const graph = load_graph(coopDir(root));
-      const normalizedId = id.toUpperCase();
-      const existing = graph.nodes.get(normalizedId);
+      const reference = resolveReference(root, id, "task");
+      const existing = graph.nodes.get(reference.id);
       if (!existing) {
-        throw new Error(`Task '${normalizedId}' not found.`);
+        throw new Error(`Task '${reference.id}' not found.`);
       }
 
-      const filePath = findTaskFileById(root, normalizedId);
+      const filePath = path.join(root, ...reference.file.split("/"));
       const parsed = parseTaskFile(filePath);
       const result = transition(parsed.task, target as (typeof TaskStatus)[keyof typeof TaskStatus], {
         actor: options.actor,
-        dependencyStatuses: dependencyStatusMapForTask(normalizedId, graph),
+        dependencyStatuses: dependencyStatusMapForTask(reference.id, graph),
       });
 
       if (!result.success) {

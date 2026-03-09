@@ -19,8 +19,7 @@ import {
   defaultCoopAuthor,
   listIdeaFiles,
   listTaskFiles,
-  nextDistributedId,
-  readCoopConfig,
+  generateConfiguredId,
   resolveRepoRoot,
   todayIsoDate,
 } from "../utils/repo";
@@ -73,11 +72,7 @@ export function registerCreateCommand(program: Command): void {
     .action(async (titleArg: string | undefined, options: CreateTaskOptions) => {
       const root = resolveRepoRoot();
       const coop = ensureCoopInitialized(root);
-      const { taskPrefix } = readCoopConfig(root);
       const interactive = Boolean(options.interactive);
-
-      const existingIds = listTaskFiles(root).map((filePath) => path.basename(filePath, ".md"));
-      const id = (options.id?.trim() || nextDistributedId(taskPrefix, existingIds, root)).toUpperCase();
 
       const title = options.title?.trim() || titleArg?.trim() || (await ask("Task title"));
       if (!title) throw new Error("Task title is required.");
@@ -92,6 +87,21 @@ export function registerCreateCommand(program: Command): void {
       const priority = options.priority?.trim() || (interactive ? await ask("Priority", "p2") : "p2");
       const body = options.body ?? (interactive ? await ask("Task body (optional)", "") : "");
       const date = todayIsoDate();
+      const existingIds = listTaskFiles(root).map((filePath) => path.basename(filePath, ".md"));
+      const id =
+        options.id?.trim()?.toUpperCase() ||
+        generateConfiguredId(root, existingIds, {
+          entityType: "task",
+          title,
+          taskType: typeInput,
+          track,
+          status: statusInput,
+          fields: {
+            track,
+            type: typeInput,
+            feature: track || typeInput,
+          },
+        });
 
       const task: Task = {
         id,
@@ -100,6 +110,7 @@ export function registerCreateCommand(program: Command): void {
         status: statusInput as Task["status"],
         created: date,
         updated: date,
+        aliases: [],
         track,
         priority: priority as Task["priority"],
       };
@@ -134,11 +145,8 @@ export function registerCreateCommand(program: Command): void {
     .action(async (titleArg: string | undefined, options: CreateIdeaOptions) => {
       const root = resolveRepoRoot();
       const coop = ensureCoopInitialized(root);
-      const { ideaPrefix } = readCoopConfig(root);
       const interactive = Boolean(options.interactive);
 
-      const existingIds = listIdeaFiles(root).map((filePath) => path.basename(filePath, ".md"));
-      const id = (options.id?.trim() || nextDistributedId(ideaPrefix, existingIds, root)).toUpperCase();
       const title = options.title?.trim() || titleArg?.trim() || (await ask("Idea title"));
       if (!title) throw new Error("Idea title is required.");
       const author =
@@ -151,11 +159,24 @@ export function registerCreateCommand(program: Command): void {
           ? parseCsv(await ask("Tags (comma-separated)", ""))
           : [];
       const body = options.body ?? (interactive ? await ask("Idea body (optional)", "") : "");
+      const existingIds = listIdeaFiles(root).map((filePath) => path.basename(filePath, ".md"));
+      const id =
+        options.id?.trim()?.toUpperCase() ||
+        generateConfiguredId(root, existingIds, {
+          entityType: "idea",
+          title,
+          status,
+          fields: {
+            source,
+            author,
+          },
+        });
 
       const frontmatter = {
         id,
         title,
         created: todayIsoDate(),
+        aliases: [],
         author,
         status,
         tags,

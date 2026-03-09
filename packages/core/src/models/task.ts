@@ -20,6 +20,7 @@ export interface TaskCore {
 }
 
 export interface TaskPlanning {
+  aliases?: string[];
   priority?: TaskPriority;
   track?: string;
   assignee?: string | null;

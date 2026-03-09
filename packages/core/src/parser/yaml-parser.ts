@@ -28,3 +28,11 @@ export function parseYamlFile<T extends object = Record<string, unknown>>(filePa
   const content = fs.readFileSync(filePath, "utf8");
   return parseYamlContent<T>(content, filePath);
 }
+
+export function stringifyYamlContent(content: Record<string, unknown>): string {
+  return YAML.stringify(content);
+}
+
+export function writeYamlFile(filePath: string, content: Record<string, unknown>): void {
+  fs.writeFileSync(filePath, stringifyYamlContent(content), "utf8");
+}

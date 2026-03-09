@@ -44,6 +44,7 @@ function parseIdeaFromRaw(raw: Record<string, unknown>, source: string): Idea {
     id,
     title,
     created,
+    aliases: asStringArray(raw.aliases),
     author,
     status: status as Idea["status"],
     tags: asStringArray(raw.tags),

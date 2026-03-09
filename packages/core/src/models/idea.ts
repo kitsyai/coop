@@ -4,6 +4,7 @@ export interface Idea {
   id: string;
   title: string;
   created: string;
+  aliases?: string[];
   author: string;
   status: IdeaStatus;
   tags: string[];

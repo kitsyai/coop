@@ -4,8 +4,9 @@ import path from "node:path";
 import { parseIdeaFile, parseTaskFile } from "@kitsy/coop-core";
 import type { Command } from "commander";
 
+import { resolveReference } from "../utils/aliases";
 import { printNotImplemented } from "../utils/not-implemented";
-import { ensureCoopInitialized, findTaskFileById, listIdeaFiles, resolveRepoRoot } from "../utils/repo";
+import { ensureCoopInitialized, resolveRepoRoot } from "../utils/repo";
 
 function stringify(value: unknown): string {
   if (value === null || value === undefined) return "-";
@@ -65,7 +66,8 @@ function loadComputedFromIndex(root: string, taskId: string): Record<string, unk
 function showTask(taskId: string): void {
   const root = resolveRepoRoot();
   const coop = ensureCoopInitialized(root);
-  const taskFile = findTaskFileById(root, taskId.toUpperCase());
+  const target = resolveReference(root, taskId, "task");
+  const taskFile = path.join(root, ...target.file.split("/"));
   const parsed = parseTaskFile(taskFile);
   const task = parsed.task;
   const body = parsed.body.trim();
@@ -80,6 +82,7 @@ function showTask(taskId: string): void {
     `Track: ${task.track ?? "-"}`,
     `Assignee: ${task.assignee ?? "-"}`,
     `Delivery: ${task.delivery ?? "-"}`,
+    `Aliases: ${stringify(task.aliases)}`,
     `Depends On: ${stringify(task.depends_on)}`,
     `Tags: ${stringify(task.tags)}`,
     `Created: ${task.created}`,
@@ -103,19 +106,11 @@ function showTask(taskId: string): void {
   console.log(lines.join("\n"));
 }
 
-function findIdeaFileById(root: string, ideaId: string): string {
-  const target = `${ideaId.toUpperCase()}.md`;
-  const match = listIdeaFiles(root).find((filePath) => path.basename(filePath).toUpperCase() === target);
-  if (!match) {
-    throw new Error(`Idea '${ideaId}' not found in .coop/ideas.`);
-  }
-  return match;
-}
-
 function showIdea(ideaId: string): void {
   const root = resolveRepoRoot();
   ensureCoopInitialized(root);
-  const ideaFile = findIdeaFileById(root, ideaId);
+  const target = resolveReference(root, ideaId, "idea");
+  const ideaFile = path.join(root, ...target.file.split("/"));
   const parsed = parseIdeaFile(ideaFile);
   const idea = parsed.idea;
   const body = parsed.body.trim();
@@ -126,6 +121,7 @@ function showIdea(ideaId: string): void {
     `Status: ${idea.status}`,
     `Author: ${idea.author}`,
     `Source: ${idea.source}`,
+    `Aliases: ${stringify(idea.aliases)}`,
     `Tags: ${stringify(idea.tags)}`,
     `Linked Tasks: ${stringify(idea.linked_tasks)}`,
     `Created: ${idea.created}`,

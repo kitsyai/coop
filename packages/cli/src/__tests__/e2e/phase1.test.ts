@@ -277,8 +277,8 @@ describe("Phase 1 E2E", () => {
       const ids = taskFiles.map((entry) => entry.replace(/\.md$/i, ""));
       expect(new Set(ids).size).toBe(2);
       for (const id of ids) {
-        expect(id).toMatch(/^PM-[A-Z0-9]+-\d{6}-[A-Z0-9]+$/);
-        expect(id).not.toMatch(/^PM-\d+$/);
+        expect(id).toMatch(/^TASK-[A-Z0-9]+-\d{6}-[A-Z0-9]+$/);
+        expect(id).not.toMatch(/^TASK-\d+$/);
       }
     } finally {
       fs.rmSync(tempRoot, { recursive: true, force: true });
@@ -304,6 +304,89 @@ describe("Phase 1 E2E", () => {
       const verbose = runCoop(tempRoot, ["log", "--last", "--verbose"]);
       assertSuccess(verbose);
       expect(verbose.output).toMatch(/\n\s*at\s+/);
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("supports alias add/list/resolve and wildcard search", () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-alias-"));
+    try {
+      assertSuccess(runCoop(tempRoot, ["init"]));
+      assertSuccess(runCoop(tempRoot, ["create", "task", "payments api"]));
+
+      const taskFiles = fs.readdirSync(path.join(tempRoot, ".coop", "tasks")).filter((entry) => entry.endsWith(".md"));
+      expect(taskFiles.length).toBe(1);
+      const taskId = taskFiles[0]?.replace(/\.md$/i, "") ?? "";
+      expect(taskId.length).toBeGreaterThan(0);
+
+      const aliasAdd = runCoop(tempRoot, ["alias", taskId, "PAY_UPI", "FOOD_RECEP-1"]);
+      assertSuccess(aliasAdd);
+      expect(aliasAdd.output).toContain("PAY.UPI");
+      expect(aliasAdd.output).toContain("FOOD.RECEP-1");
+
+      const listAlias = runCoop(tempRoot, ["list", "alias", "PAY*"]);
+      assertSuccess(listAlias);
+      expect(listAlias.output).toContain("PAY.UPI");
+      expect(listAlias.output).toContain(taskId);
+
+      const showByAlias = runCoop(tempRoot, ["show", "task", "PAY_UPI"]);
+      assertSuccess(showByAlias);
+      expect(showByAlias.output).toContain(`Task: ${taskId}`);
+
+      const transitionByAlias = runCoop(tempRoot, ["transition", "task", "PAY_UPI", "in_progress"]);
+      assertSuccess(transitionByAlias);
+      expect(transitionByAlias.output).toContain(`${taskId}: todo -> in_progress`);
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("supports config index.data yaml|json for alias index files", () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-alias-index-format-"));
+    try {
+      assertSuccess(runCoop(tempRoot, ["init"]));
+      assertSuccess(runCoop(tempRoot, ["create", "task", "index format task"]));
+
+      const taskFiles = fs.readdirSync(path.join(tempRoot, ".coop", "tasks")).filter((entry) => entry.endsWith(".md"));
+      const taskId = taskFiles[0]?.replace(/\.md$/i, "") ?? "";
+      assertSuccess(runCoop(tempRoot, ["alias", taskId, "PAY_UPI"]));
+
+      const yamlPath = path.join(tempRoot, ".coop", ".index", "aliases.yml");
+      const jsonPath = path.join(tempRoot, ".coop", ".index", "aliases.json");
+      expect(fs.existsSync(yamlPath)).toBe(true);
+      expect(fs.existsSync(jsonPath)).toBe(false);
+
+      const setJson = runCoop(tempRoot, ["config", "index.data", "json"]);
+      assertSuccess(setJson);
+      expect(setJson.output).toContain("index.data=json");
+      expect(fs.existsSync(jsonPath)).toBe(true);
+      expect(fs.existsSync(yamlPath)).toBe(false);
+
+      const setYaml = runCoop(tempRoot, ["config", "index.data", "yaml"]);
+      assertSuccess(setYaml);
+      expect(setYaml.output).toContain("index.data=yaml");
+      expect(fs.existsSync(yamlPath)).toBe(true);
+      expect(fs.existsSync(jsonPath)).toBe(false);
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("supports configurable id.naming templates including <SEQ>", () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-id-naming-config-"));
+    try {
+      assertSuccess(runCoop(tempRoot, ["init"]));
+      assertSuccess(runCoop(tempRoot, ["config", "id.naming", "<TRACK>-<SEQ>"]));
+
+      assertSuccess(runCoop(tempRoot, ["create", "task", "Food one", "--track", "food"]));
+      assertSuccess(runCoop(tempRoot, ["create", "task", "Food two", "--track", "food"]));
+      assertSuccess(runCoop(tempRoot, ["create", "task", "Pay one", "--track", "pay"]));
+
+      const taskFiles = fs.readdirSync(path.join(tempRoot, ".coop", "tasks")).filter((entry) => entry.endsWith(".md"));
+      expect(taskFiles).toContain("FOOD-1.md");
+      expect(taskFiles).toContain("FOOD-2.md");
+      expect(taskFiles).toContain("PAY-1.md");
     } finally {
       fs.rmSync(tempRoot, { recursive: true, force: true });
     }

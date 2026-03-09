@@ -18,6 +18,10 @@ id_prefixes:
   delivery: "DEL"
   run: "RUN"
 
+id:
+  naming: "<TYPE>-<USER>-<YYMMDD>-<RAND>"
+  seq_padding: 0
+
 defaults:
   task:
     type: feature
@@ -43,15 +47,19 @@ plugins:
 hooks:
   on_task_transition: .coop/hooks/on-task-transition.sh
   on_delivery_complete: .coop/hooks/on-delivery-complete.sh
+
+index:
+  data: yaml
 `;
 
 const TASK_TEMPLATE = `---
-id: PM-001
+id: TASK-001
 title: "Implement feature"
 type: feature
 status: todo
 created: 2026-03-06
 updated: 2026-03-06
+aliases: []
 priority: p2
 track: unassigned
 depends_on: []
@@ -71,6 +79,7 @@ const IDEA_TEMPLATE = `---
 id: IDEA-001
 title: "New idea"
 created: 2026-03-06
+aliases: []
 author: your-name
 status: captured
 tags: []

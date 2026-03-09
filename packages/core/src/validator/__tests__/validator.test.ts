@@ -70,6 +70,12 @@ updated: 2026-03-06
     expect(issues.some((issue) => issue.rule === "struct.updated_iso_date")).toBe(true);
   });
 
+  it("checks aliases are valid and unique", () => {
+    expect(validateStructural(baseTask({ aliases: ["PAY.UPI", "FOOD-RECEP.1"] })).length).toBe(0);
+    expect(validateStructural(baseTask({ aliases: ["pay upi"] as unknown as string[] })).some((issue) => issue.rule === "struct.aliases_pattern")).toBe(true);
+    expect(validateStructural(baseTask({ aliases: ["PAY.UPI", "PAY_UPI"] })).some((issue) => issue.rule === "struct.aliases_unique")).toBe(true);
+  });
+
   it("does not error on unknown fields", () => {
     const withUnknown = {
       ...baseTask(),

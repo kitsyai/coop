@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 
 import { Command } from "commander";
 
+import { registerAliasCommand } from "./commands/alias";
+import { registerConfigCommand } from "./commands/config";
 import { registerCreateCommand } from "./commands/create";
 import { registerGraphCommand } from "./commands/graph";
 import { registerInitCommand } from "./commands/init";
@@ -44,6 +46,8 @@ program.option("--verbose", "Print stack traces for command errors");
 
 registerInitCommand(program);
 registerCreateCommand(program);
+registerAliasCommand(program);
+registerConfigCommand(program);
 registerListCommand(program);
 registerShowCommand(program);
 registerTransitionCommand(program);

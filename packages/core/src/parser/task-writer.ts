@@ -10,6 +10,7 @@ const TASK_FIELD_ORDER = [
   "status",
   "created",
   "updated",
+  "aliases",
   "priority",
   "track",
   "assignee",

@@ -4,6 +4,7 @@ import { parseIdeaFile, parseTaskFile, type Idea, type Task } from "@kitsy/coop-
 import chalk from "chalk";
 import type { Command } from "commander";
 
+import { listAliasRows } from "./alias";
 import { printNotImplemented } from "../utils/not-implemented";
 import { ensureCoopInitialized, listIdeaFiles, listTaskFiles, resolveRepoRoot } from "../utils/repo";
 import { formatTable } from "../utils/table";
@@ -154,6 +155,14 @@ export function registerListCommand(program: Command): void {
     .option("--status <status>", "Filter by status")
     .action((options: ListIdeaOptions) => {
       listIdeas(options);
+    });
+
+  list
+    .command("alias")
+    .description("List aliases")
+    .argument("[pattern]", "Wildcard pattern, e.g. PAY*")
+    .action((pattern?: string) => {
+      listAliasRows(pattern);
     });
 
   list

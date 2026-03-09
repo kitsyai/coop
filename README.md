@@ -23,6 +23,28 @@ pnpm build
 pnpm test
 ```
 
+## Alias And Config Usage
+
+```bash
+# Add aliases (underscore becomes dot in canonical form)
+coop alias PM-USER-260310-AB12CD34 PAY_UPI FOOD_RECEP-1
+
+# List aliases (supports wildcard)
+coop list alias PAY*
+
+# Resolve by alias in existing commands
+coop show task PAY_UPI
+coop transition task PAY_UPI in_progress
+
+# Control alias index data format
+coop config index.data yaml
+coop config index.data json
+
+# Customize ID naming template
+coop config id.naming "<TYPE>-<USER>-<YYMMDD>-<RAND>"
+coop config id.naming "<TRACK>-<SEQ>"
+```
+
 ## Specifications
 
 See the `docs/` directory for implementation specs:
@@ -30,4 +52,5 @@ See the `docs/` directory for implementation specs:
 - `docs/coop_architecture_v2.md`
 - `docs/coop_task_schema_v2.md`
 - `docs/coop_scheduler_spec_v2.md`
+- `docs/aliasing.md`
 

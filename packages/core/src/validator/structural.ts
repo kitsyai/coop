@@ -5,6 +5,7 @@ import type { Task } from "../models/task";
 import type { ValidationError } from "./types";
 
 const ID_PATTERN = /^[A-Z0-9]+(?:-[A-Z0-9]+)+$/;
+const ALIAS_PATTERN = /^[A-Z0-9]+(?:[.-][A-Z0-9]+)*$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface StructuralValidationContext {
@@ -71,6 +72,37 @@ export function validateStructural(task: Task, context: StructuralValidationCont
       errors.push(
         error("id", "struct.id_matches_filename", `Task id '${task.id}' must match filename '${expected}'.`),
       );
+    }
+  }
+
+  const aliases = (task as Task & { aliases?: unknown }).aliases;
+  if (aliases !== undefined) {
+    if (!Array.isArray(aliases)) {
+      errors.push(error("aliases", "struct.aliases_array", "Field 'aliases' must be an array of strings."));
+    } else {
+      const seen = new Set<string>();
+      for (const rawAlias of aliases) {
+        if (typeof rawAlias !== "string" || rawAlias.trim().length === 0) {
+          errors.push(error("aliases", "struct.aliases_string", "Field 'aliases' entries must be non-empty strings."));
+          continue;
+        }
+        const normalized = rawAlias.trim().toUpperCase().replace(/_/g, ".");
+        if (!ALIAS_PATTERN.test(normalized)) {
+          errors.push(
+            error(
+              "aliases",
+              "struct.aliases_pattern",
+              `Alias '${rawAlias}' is invalid. Use letters/numbers with '.' or '-' separators.`,
+            ),
+          );
+          continue;
+        }
+        if (seen.has(normalized)) {
+          errors.push(error("aliases", "struct.aliases_unique", `Alias '${rawAlias}' is duplicated.`));
+          continue;
+        }
+        seen.add(normalized);
+      }
     }
   }
 
