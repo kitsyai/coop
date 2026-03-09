@@ -1,4 +1,4 @@
-# @kitsy/coop
+# @kitsy/coop-core
 
 COOP core APIs for Git-native backlog workflows.
 

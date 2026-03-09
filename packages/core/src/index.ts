@@ -16,6 +16,7 @@ export * from "./graph";
 export * from "./models";
 export * from "./parser";
 export * from "./planning";
+export * from "./schema";
 export * from "./state";
 export * from "./validator";
 

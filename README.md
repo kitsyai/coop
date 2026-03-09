@@ -4,8 +4,8 @@ COOP is a Git-native engineering orchestration toolkit that models work as files
 
 ## Packages
 
-- `packages/core` (`@kitsy/coop`): core models, parsing, validation, graph, and planning logic.
-- `packages/cli` (`@kitsy/coop-cli`): command-line interface built on top of core.
+- `packages/core` (`@kitsy/coop-core`): core models, parsing, validation, graph, and planning logic.
+- `packages/cli` (`@kitsy/coop`): command-line interface and published `coop` binary.
 - `packages/ai` (`@kitsy/coop-ai`): agent runtime shell (to be implemented in later phases).
 - `packages/ui` (`@kitsy/coop-ui`): dashboard shell (to be implemented in later phases).
 - `packages/mcp` (`@kitsy/coop-mcp`): MCP server shell (to be implemented in later phases).

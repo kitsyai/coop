@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { parseTaskFile, parseYamlFile } from "@kitsy/coop";
-import type { Task } from "@kitsy/coop";
+import { parseTaskFile, parseYamlFile } from "@kitsy/coop-core";
+import type { Task } from "@kitsy/coop-core";
 
 export function resolveRepoRoot(start: string = process.cwd()): string {
   let current = path.resolve(start);

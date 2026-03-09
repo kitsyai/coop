@@ -1,8 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { CURRENT_SCHEMA_VERSION, write_schema_version } from "@kitsy/coop-core";
 import type { Command } from "commander";
 
+import { installPreCommitHook } from "../hooks/pre-commit";
 import { coopDir, resolveRepoRoot } from "../utils/repo";
 
 const DEFAULT_CONFIG = `version: 2
@@ -136,13 +138,20 @@ export function registerInitCommand(program: Command): void {
       }
 
       writeIfMissing(path.join(coop, "config.yml"), DEFAULT_CONFIG);
-      writeIfMissing(path.join(coop, "schema-version"), "2\n");
+      if (!fs.existsSync(path.join(coop, "schema-version"))) {
+        write_schema_version(coop, CURRENT_SCHEMA_VERSION);
+      }
       writeIfMissing(path.join(coop, "templates/task.md"), TASK_TEMPLATE);
       writeIfMissing(path.join(coop, "templates/idea.md"), IDEA_TEMPLATE);
       ensureGitignoreEntry(root, ".coop/.index/");
+      const hook = installPreCommitHook(root);
 
       console.log("Initialized COOP workspace.");
       console.log(`- Root: ${root}`);
+      console.log(`- ${hook.message}`);
+      if (hook.installed) {
+        console.log(`- Hook: ${path.relative(root, hook.hookPath)}`);
+      }
       console.log("- Next steps:");
       console.log("  1. coop create idea");
       console.log("  2. coop create task");

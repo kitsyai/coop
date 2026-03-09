@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { parseIdeaFile, parseTaskFile } from "@kitsy/coop";
+import { parseIdeaFile, parseTaskFile } from "@kitsy/coop-core";
 import type { Command } from "commander";
 
 import { printNotImplemented } from "../utils/not-implemented";
@@ -165,4 +165,3 @@ export function registerShowCommand(program: Command): void {
       printNotImplemented("coop show delivery", 2);
     });
 }
-

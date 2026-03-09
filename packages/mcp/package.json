@@ -15,7 +15,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@kitsy/coop": "workspace:*"
+    "@kitsy/coop-core": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.12.0",

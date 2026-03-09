@@ -7,8 +7,7 @@ import {
   type Task,
   topological_sort,
   validate_graph,
-} from "@kitsy/coop";
-
+} from "@kitsy/coop-core";
 import { printNotImplemented } from "../utils/not-implemented";
 import { coopDir, resolveRepoRoot } from "../utils/repo";
 import { formatTable } from "../utils/table";
@@ -173,4 +172,3 @@ export function registerGraphCommand(program: Command): void {
       printNotImplemented("coop graph critical-path", 2);
     });
 }
-

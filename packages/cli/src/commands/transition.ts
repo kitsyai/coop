@@ -1,4 +1,4 @@
-import { TaskStatus, load_graph, parseTaskFile, transition, validateStructural, writeTask } from "@kitsy/coop";
+import { TaskStatus, load_graph, parseTaskFile, transition, validateStructural, writeTask } from "@kitsy/coop-core";
 import type { Command } from "commander";
 
 import { coopDir, findTaskFileById, resolveRepoRoot } from "../utils/repo";
@@ -70,4 +70,3 @@ export function registerTransitionCommand(program: Command): void {
       console.log(`Updated ${result.task.id}: ${parsed.task.status} -> ${result.task.status}`);
     });
 }
-

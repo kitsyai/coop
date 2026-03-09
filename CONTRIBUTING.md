@@ -2,8 +2,9 @@
 
 ## Package Dependency Rules
 
-- `@kitsy/coop` (`packages/core`) should avoid runtime dependencies beyond essential parsing/runtime utilities.
-- All other packages (`cli`, `ai`, `ui`, `mcp`) can depend on `@kitsy/coop`.
+- `@kitsy/coop-core` (`packages/core`) should avoid runtime dependencies beyond essential parsing/runtime utilities.
+- `@kitsy/coop` (`packages/cli`) depends on `@kitsy/coop-core`.
+- Other packages (`ai`, `ui`, `mcp`) can depend on `@kitsy/coop-core`.
 - No circular dependencies between workspace packages.
 
 ## Branch Naming

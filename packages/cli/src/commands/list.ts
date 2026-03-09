@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { parseIdeaFile, parseTaskFile, type Idea, type Task } from "@kitsy/coop";
+import { parseIdeaFile, parseTaskFile, type Idea, type Task } from "@kitsy/coop-core";
 import chalk from "chalk";
 import type { Command } from "commander";
 
@@ -163,4 +163,3 @@ export function registerListCommand(program: Command): void {
       printNotImplemented("coop list deliveries", 2);
     });
 }
-

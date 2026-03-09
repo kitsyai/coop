@@ -1,4 +1,4 @@
-# @kitsy/coop-cli
+# @kitsy/coop
 
 CLI package for COOP.
 

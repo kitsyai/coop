@@ -11,6 +11,7 @@ import { registerInitCommand } from "./commands/init";
 import { registerListCommand } from "./commands/list";
 import { registerShowCommand } from "./commands/show";
 import { registerTransitionCommand } from "./commands/transition";
+import { runPreCommitChecks } from "./hooks/pre-commit";
 import { printNotImplemented } from "./utils/not-implemented";
 
 function readVersion(): string {
@@ -54,5 +55,23 @@ registerPhasePlaceholder(program, "migrate", 2, "Schema migration commands");
 registerPhasePlaceholder(program, "status", 3, "Project status dashboard");
 registerPhasePlaceholder(program, "ext", 3, "Plugin extension commands");
 
-program.parse(process.argv);
+const hooks = program.command("hook");
+hooks
+  .command("pre-commit")
+  .option("--repo <path>", "Repository root", process.cwd())
+  .action((options: { repo?: string }) => {
+    const repoRoot = options.repo ?? process.cwd();
+    const result = runPreCommitChecks(repoRoot);
+    if (!result.ok) {
+      for (const error of result.errors) {
+        console.error(error);
+      }
+      process.exitCode = 1;
+      return;
+    }
+    if (result.errors.length === 0) {
+      console.log("[COOP] pre-commit checks passed.");
+    }
+  });
 
+program.parse(process.argv);

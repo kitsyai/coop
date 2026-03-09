@@ -10,7 +10,7 @@ import {
   validateStructural,
   writeTask,
   type Task,
-} from "@kitsy/coop";
+} from "@kitsy/coop-core";
 
 import { ask } from "../utils/prompt";
 import { printNotImplemented } from "../utils/not-implemented";

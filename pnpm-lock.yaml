@@ -32,7 +32,7 @@ importers:
 
   packages/ai:
     dependencies:
-      '@kitsy/coop':
+      '@kitsy/coop-core':
         specifier: workspace:*
         version: link:../core
     devDependencies:
@@ -48,7 +48,7 @@ importers:
 
   packages/cli:
     dependencies:
-      '@kitsy/coop':
+      '@kitsy/coop-core':
         specifier: workspace:*
         version: link:../core
       chalk:
@@ -92,7 +92,7 @@ importers:
 
   packages/mcp:
     dependencies:
-      '@kitsy/coop':
+      '@kitsy/coop-core':
         specifier: workspace:*
         version: link:../core
     devDependencies:
@@ -108,7 +108,7 @@ importers:
 
   packages/ui:
     dependencies:
-      '@kitsy/coop':
+      '@kitsy/coop-core':
         specifier: workspace:*
         version: link:../core
     devDependencies:
