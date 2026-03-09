@@ -3,5 +3,7 @@
 .turbo
 dist
 **/dist
+coverage
+**/coverage
 *.tsbuildinfo
 .DS_Store
