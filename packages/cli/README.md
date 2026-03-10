@@ -4,6 +4,13 @@ CLI package for COOP.
 
 Commands:
 - `coop`
+- `coop create track ...`
+- `coop create delivery ...`
+- `coop plan delivery <name>`
+- `coop plan capacity <track>`
+- `coop graph critical-path <delivery>`
+- `coop view kanban`
+- `coop view timeline --delivery <name>`
 - `coop alias ...`
 - `coop list alias [pattern]`
 - `coop config index.data yaml|json`

@@ -131,6 +131,14 @@ export function listIdeaFiles(root: string): string[] {
   return walkFiles(path.join(ensureCoopInitialized(root), "ideas"), new Set([".md"]));
 }
 
+export function listTrackFiles(root: string): string[] {
+  return walkFiles(path.join(ensureCoopInitialized(root), "tracks"), new Set([".yml", ".yaml"]));
+}
+
+export function listDeliveryFiles(root: string): string[] {
+  return walkFiles(path.join(ensureCoopInitialized(root), "deliveries"), new Set([".yml", ".yaml", ".md"]));
+}
+
 export function loadTasks(root: string): Task[] {
   return listTaskFiles(root).map((filePath) => parseTaskFile(filePath).task);
 }

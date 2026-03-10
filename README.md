@@ -43,6 +43,15 @@ coop config index.data json
 # Customize ID naming template
 coop config id.naming "<TYPE>-<USER>-<YYMMDD>-<RAND>"
 coop config id.naming "<TRACK>-<SEQ>"
+
+# Phase 2 planning/view commands
+coop create track --name "Backend" --profiles backend_team --max-wip 6
+coop create delivery --name MVP --scope PM-100,PM-101 --target-date 2026-06-01
+coop plan delivery MVP
+coop plan capacity backend
+coop graph critical-path MVP
+coop view kanban
+coop view timeline --delivery MVP
 ```
 
 ## Specifications

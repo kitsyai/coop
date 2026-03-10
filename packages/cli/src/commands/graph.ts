@@ -2,47 +2,25 @@ import chalk from "chalk";
 import type { Command } from "commander";
 
 import {
+  compute_critical_path,
   compute_readiness_with_corrections,
   load_graph,
+  schedule_next,
   type Task,
   topological_sort,
   validate_graph,
 } from "@kitsy/coop-core";
-import { printNotImplemented } from "../utils/not-implemented";
+import { resolveDelivery } from "../utils/delivery";
 import { coopDir, resolveRepoRoot } from "../utils/repo";
 import { formatTable } from "../utils/table";
 
-function statusColor(status: string): string {
-  switch (status) {
-    case "done":
-      return chalk.green(status);
-    case "in_progress":
-      return chalk.cyan(status);
-    case "in_review":
-      return chalk.blue(status);
-    case "blocked":
-      return chalk.yellow(status);
-    case "canceled":
-      return chalk.gray(status);
-    default:
-      return status;
-  }
-}
-
-function priorityRank(priority?: string): number {
-  switch (priority) {
-    case "p0":
-      return 0;
-    case "p1":
-      return 1;
-    case "p2":
-      return 2;
-    case "p3":
-      return 3;
-    default:
-      return 9;
-  }
-}
+type GraphNextOptions = {
+  track?: string;
+  delivery?: string;
+  executor?: "human" | "ai" | "ci" | "hybrid";
+  limit?: string;
+  today?: string;
+};
 
 function renderAsciiDag(tasks: Map<string, Task>, order: string[]): string {
   const memo = new Map<string, number>();
@@ -89,15 +67,18 @@ function runValidate(): void {
   throw new Error(`Graph validation failed with ${issues.length} issue(s).`);
 }
 
-function runNext(): void {
+function runNext(options: GraphNextOptions): void {
   const root = resolveRepoRoot();
   const graph = load_graph(coopDir(root));
   const readiness = compute_readiness_with_corrections(graph);
-
-  const ready = [...readiness.partitions.ready].sort((a, b) => {
-    const byPriority = priorityRank(a.priority) - priorityRank(b.priority);
-    if (byPriority !== 0) return byPriority;
-    return a.id.localeCompare(b.id);
+  const limit =
+    options.limit && options.limit.trim().length > 0 ? Number(options.limit) : undefined;
+  const ready = schedule_next(graph, {
+    track: options.track,
+    delivery: options.delivery,
+    executor: options.executor,
+    today: options.today,
+    limit: Number.isInteger(limit) && Number(limit) > 0 ? Number(limit) : undefined,
   });
 
   if (ready.length === 0) {
@@ -105,18 +86,23 @@ function runNext(): void {
   } else {
     console.log(
       formatTable(
-        ["ID", "Title", "Status", "Priority", "Track", "Readiness"],
-        ready.map((task) => [
-          task.id,
-          task.title,
-          statusColor(task.status),
-          task.priority ?? "-",
-          task.track ?? "-",
-          "ready",
+        ["ID", "Title", "Priority", "Track", "Score", "Capacity", "WIP"],
+        ready.map((entry) => [
+          entry.task.id,
+          entry.task.title,
+          entry.task.priority ?? "-",
+          entry.task.track ?? "-",
+          entry.score.toFixed(1),
+          entry.fits_capacity ? chalk.green("yes") : chalk.yellow("no"),
+          entry.fits_wip ? chalk.green("yes") : chalk.yellow("limit"),
         ]),
       ),
     );
   }
+
+  console.log(
+    `\n${ready.length} tasks ready | ${readiness.partitions.blocked.length} blocked | ${readiness.partitions.in_progress.length} in progress | ${readiness.partitions.waiting_review.length} in review`,
+  );
 
   if (readiness.corrections.length > 0) {
     console.log(`\nCorrections (${readiness.corrections.length}):`);
@@ -140,6 +126,32 @@ function runShow(): void {
   console.log(renderAsciiDag(graph.nodes, order));
 }
 
+function runCriticalPath(deliveryName: string): void {
+  const root = resolveRepoRoot();
+  const graph = load_graph(coopDir(root));
+  const delivery = resolveDelivery(graph, deliveryName);
+  const result = compute_critical_path(delivery, graph);
+
+  console.log(`Critical Path: ${delivery.name} (${delivery.id})`);
+  console.log(`Duration: ${result.project_duration_hours.toFixed(2)}h`);
+  console.log(`Path: ${result.critical_path.length > 0 ? result.critical_path.join(" -> ") : "-"}`);
+  console.log("");
+  console.log(
+    formatTable(
+      ["ID", "ES", "EF", "LS", "LF", "Slack", "Critical"],
+      result.per_task.map((entry) => [
+        entry.id,
+        entry.ES.toFixed(2),
+        entry.EF.toFixed(2),
+        entry.LS.toFixed(2),
+        entry.LF.toFixed(2),
+        entry.slack.toFixed(2),
+        entry.on_critical_path ? chalk.green("yes") : "no",
+      ]),
+    ),
+  );
+}
+
 export function registerGraphCommand(program: Command): void {
   const graph = program.command("graph").description("Task graph commands");
 
@@ -153,8 +165,13 @@ export function registerGraphCommand(program: Command): void {
   graph
     .command("next")
     .description("Show ready tasks")
-    .action(() => {
-      runNext();
+    .option("--track <track>", "Filter by track")
+    .option("--delivery <delivery>", "Filter by delivery")
+    .option("--executor <executor>", "Filter by executor (human|ai|ci|hybrid)")
+    .option("--limit <n>", "Limit number of rows")
+    .option("--today <date>", "Evaluation date (YYYY-MM-DD)")
+    .action((options: GraphNextOptions) => {
+      runNext(options);
     });
 
   graph
@@ -166,9 +183,9 @@ export function registerGraphCommand(program: Command): void {
 
   graph
     .command("critical-path")
-    .description("Show critical path for a delivery (Phase 2)")
-    .argument("<delivery>", "Delivery name")
-    .action(() => {
-      printNotImplemented("coop graph critical-path", 2);
+    .description("Show critical path for a delivery")
+    .argument("<delivery>", "Delivery id or name")
+    .action((delivery: string) => {
+      runCriticalPath(delivery);
     });
 }

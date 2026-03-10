@@ -3,23 +3,30 @@ import path from "node:path";
 
 import type { Command } from "commander";
 import {
+  DeliveryStatus,
   IdeaStatus,
   TaskStatus,
   TaskType,
+  parseTaskFile,
+  writeYamlFile,
   stringifyFrontmatter,
   validateStructural,
   writeTask,
+  type Delivery,
   type Task,
+  type Track,
 } from "@kitsy/coop-core";
 
 import { ask } from "../utils/prompt";
-import { printNotImplemented } from "../utils/not-implemented";
 import {
   ensureCoopInitialized,
   defaultCoopAuthor,
+  listDeliveryFiles,
   listIdeaFiles,
   listTaskFiles,
+  listTrackFiles,
   generateConfiguredId,
+  readCoopConfig,
   resolveRepoRoot,
   todayIsoDate,
 } from "../utils/repo";
@@ -46,12 +53,53 @@ type CreateIdeaOptions = {
   interactive?: boolean;
 };
 
+type CreateTrackOptions = {
+  id?: string;
+  name?: string;
+  profiles?: string;
+  maxWip?: string;
+  allowedTypes?: string;
+  interactive?: boolean;
+};
+
+type CreateDeliveryOptions = {
+  id?: string;
+  name?: string;
+  status?: string;
+  targetDate?: string;
+  budgetHours?: string;
+  budgetCost?: string;
+  profiles?: string;
+  scope?: string;
+  exclude?: string;
+  interactive?: boolean;
+};
+
 function parseCsv(value?: string): string[] {
   if (!value) return [];
   return value
     .split(",")
     .map((entry) => entry.trim())
     .filter(Boolean);
+}
+
+function toNumber(value: string | undefined, field: string): number | undefined {
+  if (value == null || value.trim().length === 0) return undefined;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    throw new Error(`Invalid numeric value for ${field}: '${value}'.`);
+  }
+  return parsed;
+}
+
+function plusDaysIso(days: number): string {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function unique(values: string[]): string[] {
+  return Array.from(new Set(values));
 }
 
 export function registerCreateCommand(program: Command): void {
@@ -195,15 +243,217 @@ export function registerCreateCommand(program: Command): void {
 
   create
     .command("track")
-    .description("Create a track (Phase 2)")
-    .action(() => {
-      printNotImplemented("coop create track", 2);
+    .description("Create a track")
+    .argument("[name]", "Track name")
+    .option("--id <id>", "Track id")
+    .option("--name <name>", "Track name")
+    .option("--profiles <profiles>", "Comma-separated capacity profile ids")
+    .option("--max-wip <number>", "Max concurrent tasks")
+    .option("--allowed-types <types>", "Comma-separated allowed task types")
+    .option("--interactive", "Prompt for optional fields")
+    .action(async (nameArg: string | undefined, options: CreateTrackOptions) => {
+      const root = resolveRepoRoot();
+      const coop = ensureCoopInitialized(root);
+      const interactive = Boolean(options.interactive);
+
+      const name = options.name?.trim() || nameArg?.trim() || (await ask("Track name"));
+      if (!name) throw new Error("Track name is required.");
+
+      const capacityProfiles = unique(
+        options.profiles
+          ? parseCsv(options.profiles)
+          : interactive
+            ? parseCsv(await ask("Capacity profiles (comma-separated)", "backend_team"))
+            : ["backend_team"],
+      );
+
+      const maxWipInput =
+        options.maxWip?.trim() || (interactive ? await ask("Max concurrent tasks", "6") : "6");
+      const maxWip = toNumber(maxWipInput, "max-wip");
+      if (typeof maxWip !== "number" || maxWip <= 0 || !Number.isInteger(maxWip)) {
+        throw new Error("max-wip must be a positive integer.");
+      }
+
+      const allowed = unique(
+        options.allowedTypes
+          ? parseCsv(options.allowedTypes).map((entry) => entry.toLowerCase())
+          : interactive
+            ? parseCsv(await ask("Allowed types (comma-separated)", "feature,bug,chore,spike")).map((entry) =>
+                entry.toLowerCase(),
+              )
+            : ["feature", "bug", "chore", "spike"],
+      );
+      for (const type of allowed) {
+        if (!Object.values(TaskType).includes(type as Task["type"])) {
+          throw new Error(`Invalid task type in allowed-types: '${type}'.`);
+        }
+      }
+
+      const existingIds = listTrackFiles(root).map((filePath) => path.basename(filePath).replace(/\.(yml|yaml)$/i, ""));
+      const config = readCoopConfig(root);
+      const idPrefixesRaw =
+        typeof config.raw.id_prefixes === "object" && config.raw.id_prefixes !== null
+          ? (config.raw.id_prefixes as Record<string, unknown>)
+          : {};
+      const prefix = typeof idPrefixesRaw.track === "string" ? idPrefixesRaw.track : "TRK";
+      const id =
+        options.id?.trim()?.toUpperCase() ||
+        generateConfiguredId(root, existingIds, {
+          entityType: "track",
+          prefix,
+          title: name,
+          fields: {
+            name,
+          },
+        });
+
+      const payload: Track = {
+        id,
+        name,
+        capacity_profiles: capacityProfiles,
+        constraints: {
+          max_concurrent_tasks: maxWip,
+          allowed_types: allowed as NonNullable<NonNullable<Track["constraints"]>["allowed_types"]>,
+        },
+      };
+
+      const filePath = path.join(coop, "tracks", `${id}.yml`);
+      writeYamlFile(filePath, payload as unknown as Record<string, unknown>);
+      console.log(`Created track: ${path.relative(root, filePath)}`);
     });
 
   create
     .command("delivery")
-    .description("Create a delivery (Phase 2)")
-    .action(() => {
-      printNotImplemented("coop create delivery", 2);
+    .description("Create a delivery")
+    .argument("[name]", "Delivery name")
+    .option("--id <id>", "Delivery id")
+    .option("--name <name>", "Delivery name")
+    .option("--status <status>", `Delivery status (${Object.values(DeliveryStatus).join(", ")})`)
+    .option("--target-date <date>", "Target date (YYYY-MM-DD)")
+    .option("--budget-hours <hours>", "Engineering budget hours")
+    .option("--budget-cost <usd>", "Cost budget in USD")
+    .option("--profiles <profiles>", "Comma-separated capacity profile ids")
+    .option("--scope <ids>", "Comma-separated task ids to include in scope")
+    .option("--exclude <ids>", "Comma-separated task ids to exclude from scope")
+    .option("--interactive", "Prompt for optional fields")
+    .action(async (nameArg: string | undefined, options: CreateDeliveryOptions) => {
+      const root = resolveRepoRoot();
+      const coop = ensureCoopInitialized(root);
+      const interactive = Boolean(options.interactive);
+
+      const name = options.name?.trim() || nameArg?.trim() || (await ask("Delivery name"));
+      if (!name) throw new Error("Delivery name is required.");
+
+      const status = (options.status?.trim() || (interactive ? await ask("Delivery status", "planning") : "planning")).toLowerCase();
+      if (!Object.values(DeliveryStatus).includes(status as Delivery["status"])) {
+        throw new Error(`Invalid delivery status '${status}'.`);
+      }
+
+      const targetDate =
+        options.targetDate?.trim() || (interactive ? await ask("Target date (YYYY-MM-DD)", plusDaysIso(56)) : plusDaysIso(56));
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
+        throw new Error("target-date must be in YYYY-MM-DD format.");
+      }
+
+      const budgetHours = toNumber(
+        options.budgetHours?.trim() || (interactive ? await ask("Budget engineering hours (optional)", "") : undefined),
+        "budget-hours",
+      );
+      const budgetCost = toNumber(
+        options.budgetCost?.trim() || (interactive ? await ask("Budget cost USD (optional)", "") : undefined),
+        "budget-cost",
+      );
+
+      const capacityProfiles = unique(
+        options.profiles
+          ? parseCsv(options.profiles)
+          : interactive
+            ? parseCsv(await ask("Capacity profiles (comma-separated)", "backend_team"))
+            : ["backend_team"],
+      );
+
+      const tasks = listTaskFiles(root).map((filePath) => {
+        const parsed = parseTaskFile(filePath).task;
+        return { id: parsed.id, title: parsed.title };
+      });
+
+      if (interactive && tasks.length > 0) {
+        console.log("Available tasks for scope:");
+        for (const task of tasks) {
+          console.log(`- ${task.id}: ${task.title}`);
+        }
+      }
+
+      const scopeInclude = unique(
+        options.scope
+          ? parseCsv(options.scope).map((value) => value.toUpperCase())
+          : interactive
+            ? parseCsv(await ask("Scope include task IDs (comma-separated)", tasks.map((task) => task.id).join(","))).map((value) =>
+                value.toUpperCase(),
+              )
+            : [],
+      );
+
+      const scopeExclude = unique(
+        options.exclude
+          ? parseCsv(options.exclude).map((value) => value.toUpperCase())
+          : interactive
+            ? parseCsv(await ask("Scope exclude task IDs (comma-separated)", "")).map((value) => value.toUpperCase())
+            : [],
+      );
+
+      const knownTaskIds = new Set(tasks.map((task) => task.id));
+      for (const id of scopeInclude) {
+        if (!knownTaskIds.has(id)) {
+          throw new Error(`Scope include task '${id}' does not exist.`);
+        }
+      }
+      for (const id of scopeExclude) {
+        if (!knownTaskIds.has(id)) {
+          throw new Error(`Scope exclude task '${id}' does not exist.`);
+        }
+      }
+
+      const existingIds = listDeliveryFiles(root).map((filePath) =>
+        path.basename(filePath).replace(/\.(yml|yaml|md)$/i, ""),
+      );
+      const config = readCoopConfig(root);
+      const idPrefixesRaw =
+        typeof config.raw.id_prefixes === "object" && config.raw.id_prefixes !== null
+          ? (config.raw.id_prefixes as Record<string, unknown>)
+          : {};
+      const prefix = typeof idPrefixesRaw.delivery === "string" ? idPrefixesRaw.delivery : "DEL";
+      const id =
+        options.id?.trim()?.toUpperCase() ||
+        generateConfiguredId(root, existingIds, {
+          entityType: "delivery",
+          prefix,
+          title: name,
+          fields: {
+            status,
+          },
+        });
+
+      const payload: Delivery = {
+        id,
+        name,
+        status: status as Delivery["status"],
+        target_date: targetDate,
+        started_date: null,
+        delivered_date: null,
+        budget: {
+          engineering_hours: budgetHours,
+          cost_usd: budgetCost,
+        },
+        capacity_profiles: capacityProfiles,
+        scope: {
+          include: scopeInclude,
+          exclude: scopeExclude,
+        },
+      };
+
+      const filePath = path.join(coop, "deliveries", `${id}.yml`);
+      writeYamlFile(filePath, payload as unknown as Record<string, unknown>);
+      console.log(`Created delivery: ${path.relative(root, filePath)}`);
     });
 }
