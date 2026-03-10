@@ -52,6 +52,7 @@ coop plan capacity backend
 coop graph critical-path MVP
 coop view kanban
 coop view timeline --delivery MVP
+coop migrate --dry-run --to 2
 ```
 
 ## Specifications

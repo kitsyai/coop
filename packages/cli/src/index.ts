@@ -12,6 +12,7 @@ import { registerGraphCommand } from "./commands/graph";
 import { registerInitCommand } from "./commands/init";
 import { registerListCommand } from "./commands/list";
 import { registerLogCommand } from "./commands/log";
+import { registerMigrateCommand } from "./commands/migrate";
 import { registerPlanCommand } from "./commands/plan";
 import { registerShowCommand } from "./commands/show";
 import { registerTransitionCommand } from "./commands/transition";
@@ -55,13 +56,13 @@ registerShowCommand(program);
 registerTransitionCommand(program);
 registerGraphCommand(program);
 registerLogCommand(program);
+registerMigrateCommand(program);
 registerPlanCommand(program);
 registerViewCommand(program);
 
 registerPhasePlaceholder(program, "run", 4, "Runbook execution commands");
 registerPhasePlaceholder(program, "assign", 3, "Task assignment commands");
 registerPhasePlaceholder(program, "index", 3, "Index commands");
-registerPhasePlaceholder(program, "migrate", 2, "Schema migration commands");
 registerPhasePlaceholder(program, "status", 3, "Project status dashboard");
 registerPhasePlaceholder(program, "ext", 3, "Plugin extension commands");
 

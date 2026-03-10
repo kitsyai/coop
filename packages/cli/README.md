@@ -11,6 +11,7 @@ Commands:
 - `coop graph critical-path <delivery>`
 - `coop view kanban`
 - `coop view timeline --delivery <name>`
+- `coop migrate --dry-run --to 2`
 - `coop alias ...`
 - `coop list alias [pattern]`
 - `coop config index.data yaml|json`

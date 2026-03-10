@@ -190,4 +190,49 @@ describe("Phase 2 CLI E2E", () => {
     },
     120_000,
   );
+
+  it("supports schema migration dry-run and apply", () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-migrate-e2e-"));
+    try {
+      assertSuccess(runCoop(tempRoot, ["init"]));
+      fs.writeFileSync(path.join(tempRoot, ".coop", "schema-version"), "1\n", "utf8");
+      const taskFile = path.join(tempRoot, ".coop", "tasks", "LEG-1.md");
+      fs.writeFileSync(
+        taskFile,
+        [
+          "---",
+          "id: LEG-1",
+          "title: Legacy item",
+          "type: research",
+          "status: dropped",
+          "created: 2026-01-01",
+          "estimate: 10",
+          "---",
+          "",
+          "legacy body",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const before = fs.readFileSync(taskFile, "utf8");
+      const dryRun = runCoop(tempRoot, ["migrate", "--dry-run", "--to", "2"]);
+      assertSuccess(dryRun);
+      expect(dryRun.output).toContain("Schema migration (DRY RUN)");
+      expect(fs.readFileSync(taskFile, "utf8")).toBe(before);
+      expect(fs.readFileSync(path.join(tempRoot, ".coop", "schema-version"), "utf8").trim()).toBe("1");
+
+      const apply = runCoop(tempRoot, ["migrate", "--to", "2"]);
+      assertSuccess(apply);
+      expect(apply.output).toContain("schema-version updated to v2");
+      expect(fs.readFileSync(path.join(tempRoot, ".coop", "schema-version"), "utf8").trim()).toBe("2");
+
+      const migrated = fs.readFileSync(taskFile, "utf8");
+      expect(migrated).toContain("type: spike");
+      expect(migrated).toContain("status: canceled");
+      expect(migrated).toContain("assignee: null");
+      expect(migrated).toContain("expected_hours: 10");
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
 });
