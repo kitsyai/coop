@@ -1,0 +1,270 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import util from "node:util";
+
+import { afterEach, describe, expect, it } from "vitest";
+
+import { runCli } from "../../index";
+
+type CliResult = {
+  code: number;
+  stdout: string;
+  stderr: string;
+  output: string;
+};
+
+const tempRoots: string[] = [];
+
+function makeRepo(prefix: string): string {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  fs.mkdirSync(path.join(root, ".git", "hooks"), { recursive: true });
+  return root;
+}
+
+function setDependsOn(repoDir: string, taskId: string, dependsOn: string[]): void {
+  const filePath = path.join(repoDir, ".coop", "tasks", `${taskId}.md`);
+  const content = fs.readFileSync(filePath, "utf8");
+  const lines = content.split(/\r?\n/);
+  const open = lines.indexOf("---");
+  const close = lines.indexOf("---", open + 1);
+  if (open !== 0 || close < 0) {
+    throw new Error(`Invalid frontmatter in ${filePath}`);
+  }
+
+  const frontmatterLines = lines.slice(open + 1, close);
+  const bodyLines = lines.slice(close + 1);
+  const normalized: string[] = [];
+
+  for (let i = 0; i < frontmatterLines.length; i += 1) {
+    const line = frontmatterLines[i] ?? "";
+    if (line.startsWith("depends_on:")) {
+      while (i + 1 < frontmatterLines.length && /^\s+-\s+/.test(frontmatterLines[i + 1] ?? "")) {
+        i += 1;
+      }
+      continue;
+    }
+    normalized.push(line);
+  }
+
+  const dependsLines =
+    dependsOn.length === 0 ? ["depends_on: []"] : ["depends_on:", ...dependsOn.map((dep) => `  - ${dep}`)];
+  const trackIndex = normalized.findIndex((line) => line.startsWith("track:"));
+  if (trackIndex >= 0) {
+    normalized.splice(trackIndex + 1, 0, ...dependsLines);
+  } else {
+    normalized.push(...dependsLines);
+  }
+
+  fs.writeFileSync(filePath, ["---", ...normalized, "---", ...bodyLines].join("\n"), "utf8");
+}
+
+function writeBackendResourceProfile(repoDir: string): void {
+  fs.writeFileSync(
+    path.join(repoDir, ".coop", "resources", "backend_team.yml"),
+    [
+      "id: backend_team",
+      "type: human",
+      "members:",
+      "  - id: dev1",
+      "    hours_per_week: 40",
+      "  - id: dev2",
+      "    hours_per_week: 40",
+      "overhead:",
+      "  meetings_percent: 15",
+      "  context_switch_percent: 10",
+      "",
+    ].join("\n"),
+    "utf8",
+  );
+}
+
+async function runInRepo(repoRoot: string, args: string[]): Promise<CliResult> {
+  const previousCwd = process.cwd();
+  const previousArgv = [...process.argv];
+  const previousExitCode = process.exitCode;
+  const previousNamespace = process.env.COOP_ID_NAMESPACE;
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  const originalLog = console.log;
+  const originalError = console.error;
+
+  console.log = (...values: unknown[]) => {
+    stdout.push(util.format(...values));
+  };
+  console.error = (...values: unknown[]) => {
+    stderr.push(util.format(...values));
+  };
+
+  process.env.COOP_ID_NAMESPACE = "cli-tester";
+  process.exitCode = 0;
+  process.argv = ["node", "coop", ...args];
+  process.chdir(repoRoot);
+
+  try {
+    await runCli(process.argv);
+  } finally {
+    console.log = originalLog;
+    console.error = originalError;
+    process.chdir(previousCwd);
+    process.argv = previousArgv;
+    process.env.COOP_ID_NAMESPACE = previousNamespace;
+  }
+
+  const code = process.exitCode ?? 0;
+  process.exitCode = previousExitCode;
+
+  const out = stdout.join("\n");
+  const err = stderr.join("\n");
+  return {
+    code,
+    stdout: out,
+    stderr: err,
+    output: [out, err].filter(Boolean).join("\n"),
+  };
+}
+
+function assertSuccess(result: CliResult): void {
+  expect(result.code, result.output).toBe(0);
+}
+
+afterEach(() => {
+  while (tempRoots.length > 0) {
+    const next = tempRoots.pop();
+    if (!next) continue;
+    fs.rmSync(next, { recursive: true, force: true });
+  }
+});
+
+describe.sequential("CLI runtime", () => {
+  it("runs implemented commands in-process for source-level coverage", async () => {
+    const repoRoot = makeRepo("coop-cli-runtime-");
+    tempRoots.push(repoRoot);
+
+    assertSuccess(await runInRepo(repoRoot, ["init"]));
+    writeBackendResourceProfile(repoRoot);
+
+    assertSuccess(
+      await runInRepo(repoRoot, [
+        "create",
+        "track",
+        "--id",
+        "backend",
+        "--name",
+        "Backend",
+        "--profiles",
+        "backend_team",
+        "--max-wip",
+        "6",
+      ]),
+    );
+    assertSuccess(
+      await runInRepo(repoRoot, [
+        "create",
+        "task",
+        "--id",
+        "T-101",
+        "--title",
+        "Foundational API",
+        "--type",
+        "feature",
+        "--status",
+        "todo",
+        "--track",
+        "backend",
+        "--priority",
+        "p1",
+      ]),
+    );
+    assertSuccess(
+      await runInRepo(repoRoot, [
+        "create",
+        "task",
+        "--id",
+        "T-102",
+        "--title",
+        "Webhook processing",
+        "--type",
+        "feature",
+        "--status",
+        "todo",
+        "--track",
+        "backend",
+        "--priority",
+        "p2",
+      ]),
+    );
+    setDependsOn(repoRoot, "T-102", ["T-101"]);
+
+    assertSuccess(await runInRepo(repoRoot, ["create", "idea", "--id", "IDEA-101", "Subscription page"]));
+    assertSuccess(await runInRepo(repoRoot, ["alias", "T-101", "PAY_UPI"]));
+    assertSuccess(await runInRepo(repoRoot, ["list", "tasks"]));
+    assertSuccess(await runInRepo(repoRoot, ["list", "ideas"]));
+    assertSuccess(await runInRepo(repoRoot, ["list", "alias", "PAY*"]));
+    assertSuccess(await runInRepo(repoRoot, ["show", "task", "PAY_UPI"]));
+    assertSuccess(await runInRepo(repoRoot, ["show", "idea", "IDEA-101"]));
+
+    assertSuccess(
+      await runInRepo(repoRoot, [
+        "create",
+        "delivery",
+        "--id",
+        "MVP",
+        "--name",
+        "MVP",
+        "--target-date",
+        "2026-12-31",
+        "--profiles",
+        "backend_team",
+        "--scope",
+        "T-101,T-102",
+      ]),
+    );
+    assertSuccess(await runInRepo(repoRoot, ["graph", "validate"]));
+    assertSuccess(await runInRepo(repoRoot, ["graph", "show"]));
+    assertSuccess(await runInRepo(repoRoot, ["graph", "next", "--delivery", "MVP", "--today", "2026-03-10"]));
+    assertSuccess(await runInRepo(repoRoot, ["graph", "critical-path", "MVP"]));
+    assertSuccess(await runInRepo(repoRoot, ["plan", "delivery", "MVP", "--today", "2026-03-10"]));
+    assertSuccess(await runInRepo(repoRoot, ["plan", "capacity", "backend", "--today", "2026-03-10"]));
+    assertSuccess(await runInRepo(repoRoot, ["view", "kanban"]));
+    assertSuccess(await runInRepo(repoRoot, ["view", "timeline", "--delivery", "MVP", "--today", "2026-03-10"]));
+
+    assertSuccess(await runInRepo(repoRoot, ["transition", "task", "PAY_UPI", "in_progress"]));
+    assertSuccess(await runInRepo(repoRoot, ["transition", "task", "PAY_UPI", "in_review"]));
+    assertSuccess(await runInRepo(repoRoot, ["transition", "task", "PAY_UPI", "done"]));
+
+    assertSuccess(await runInRepo(repoRoot, ["config", "index.data", "json"]));
+    assertSuccess(await runInRepo(repoRoot, ["config", "index.data", "yaml"]));
+    assertSuccess(await runInRepo(repoRoot, ["config", "id.naming", "<TRACK>-<SEQ>"]));
+    assertSuccess(await runInRepo(repoRoot, ["create", "task", "Billing one", "--track", "billing"]));
+    assertSuccess(await runInRepo(repoRoot, ["create", "task", "Billing two", "--track", "billing"]));
+    assertSuccess(await runInRepo(repoRoot, ["migrate", "--dry-run", "--to", "2"]));
+
+    assertSuccess(await runInRepo(repoRoot, ["list", "deliveries"]));
+    assertSuccess(await runInRepo(repoRoot, ["show", "delivery", "MVP"]));
+    assertSuccess(await runInRepo(repoRoot, ["run"]));
+    assertSuccess(await runInRepo(repoRoot, ["assign"]));
+    assertSuccess(await runInRepo(repoRoot, ["index"]));
+    assertSuccess(await runInRepo(repoRoot, ["status"]));
+    assertSuccess(await runInRepo(repoRoot, ["ext"]));
+  });
+
+  it("prints concise errors and supports log command output", async () => {
+    const repoRoot = makeRepo("coop-cli-logs-");
+    tempRoots.push(repoRoot);
+
+    assertSuccess(await runInRepo(repoRoot, ["init"]));
+    const failed = await runInRepo(repoRoot, ["transition", "task", "TASK-MISSING", "done"]);
+    expect(failed.code).toBe(1);
+    expect(failed.output).toContain("[COOP] Task 'TASK-MISSING' not found.");
+    expect(failed.output).toContain("stack trace saved:");
+
+    const last = await runInRepo(repoRoot, ["log", "--last"]);
+    assertSuccess(last);
+    expect(last.output).toContain("Task 'TASK-MISSING' not found.");
+
+    const verbose = await runInRepo(repoRoot, ["log", "--last", "--verbose"]);
+    assertSuccess(verbose);
+    expect(verbose.output).toMatch(/\n\s*at\s+/);
+  });
+});

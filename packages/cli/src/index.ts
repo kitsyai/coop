@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { Command } from "commander";
 
@@ -41,51 +41,55 @@ function registerPhasePlaceholder(program: Command, name: string, phase: number,
     });
 }
 
-const program = new Command();
-program.name("coop");
-program.version(readVersion());
-program.description("COOP CLI");
-program.option("--verbose", "Print stack traces for command errors");
+export function createProgram(): Command {
+  const program = new Command();
+  program.name("coop");
+  program.version(readVersion());
+  program.description("COOP CLI");
+  program.option("--verbose", "Print stack traces for command errors");
 
-registerInitCommand(program);
-registerCreateCommand(program);
-registerAliasCommand(program);
-registerConfigCommand(program);
-registerListCommand(program);
-registerShowCommand(program);
-registerTransitionCommand(program);
-registerGraphCommand(program);
-registerLogCommand(program);
-registerMigrateCommand(program);
-registerPlanCommand(program);
-registerViewCommand(program);
+  registerInitCommand(program);
+  registerCreateCommand(program);
+  registerAliasCommand(program);
+  registerConfigCommand(program);
+  registerListCommand(program);
+  registerShowCommand(program);
+  registerTransitionCommand(program);
+  registerGraphCommand(program);
+  registerLogCommand(program);
+  registerMigrateCommand(program);
+  registerPlanCommand(program);
+  registerViewCommand(program);
 
-registerPhasePlaceholder(program, "run", 4, "Runbook execution commands");
-registerPhasePlaceholder(program, "assign", 3, "Task assignment commands");
-registerPhasePlaceholder(program, "index", 3, "Index commands");
-registerPhasePlaceholder(program, "status", 3, "Project status dashboard");
-registerPhasePlaceholder(program, "ext", 3, "Plugin extension commands");
+  registerPhasePlaceholder(program, "run", 4, "Runbook execution commands");
+  registerPhasePlaceholder(program, "assign", 3, "Task assignment commands");
+  registerPhasePlaceholder(program, "index", 3, "Index commands");
+  registerPhasePlaceholder(program, "status", 3, "Project status dashboard");
+  registerPhasePlaceholder(program, "ext", 3, "Plugin extension commands");
 
-const hooks = program.command("hook");
-hooks
-  .command("pre-commit")
-  .option("--repo <path>", "Repository root", process.cwd())
-  .action((options: { repo?: string }) => {
-    const repoRoot = options.repo ?? process.cwd();
-    const result = runPreCommitChecks(repoRoot);
-    if (!result.ok) {
-      for (const error of result.errors) {
-        console.error(error);
+  const hooks = program.command("hook");
+  hooks
+    .command("pre-commit")
+    .option("--repo <path>", "Repository root", process.cwd())
+    .action((options: { repo?: string }) => {
+      const repoRoot = options.repo ?? process.cwd();
+      const result = runPreCommitChecks(repoRoot);
+      if (!result.ok) {
+        for (const error of result.errors) {
+          console.error(error);
+        }
+        process.exitCode = 1;
+        return;
       }
-      process.exitCode = 1;
-      return;
-    }
-    if (result.errors.length === 0) {
-      console.log("[COOP] pre-commit checks passed.");
-    }
-  });
+      if (result.errors.length === 0) {
+        console.log("[COOP] pre-commit checks passed.");
+      }
+    });
 
-function printErrorAndExit(error: unknown): void {
+  return program;
+}
+
+function printErrorAndExit(program: Command, error: unknown): void {
   const message = error instanceof Error ? error.message : String(error);
   const opts = program.opts<{ verbose?: boolean }>();
   const showVerbose = Boolean(opts.verbose);
@@ -101,6 +105,19 @@ function printErrorAndExit(error: unknown): void {
   process.exitCode = 1;
 }
 
-await program.parseAsync(process.argv).catch((error: unknown) => {
-  printErrorAndExit(error);
-});
+export async function runCli(argv: string[] = process.argv): Promise<void> {
+  const program = createProgram();
+  await program.parseAsync(argv).catch((error: unknown) => {
+    printErrorAndExit(program, error);
+  });
+}
+
+function isMainModule(): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  return import.meta.url === pathToFileURL(path.resolve(entry)).href;
+}
+
+if (isMainModule()) {
+  await runCli(process.argv);
+}

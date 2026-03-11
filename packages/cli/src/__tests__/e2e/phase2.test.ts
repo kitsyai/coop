@@ -17,6 +17,7 @@ const THIS_FILE = fileURLToPath(import.meta.url);
 const E2E_DIR = path.dirname(THIS_FILE);
 const WORKSPACE_ROOT = path.resolve(E2E_DIR, "../../../../../");
 const CLI_DIST_ENTRY = path.join(WORKSPACE_ROOT, "packages", "cli", "dist", "index.js");
+const CORE_DIST_ENTRY = path.join(WORKSPACE_ROOT, "packages", "core", "dist", "index.js");
 
 function run(command: string, args: string[], cwd: string): CommandResult {
   const result = spawnSync(command, args, { cwd, encoding: "utf8" });
@@ -31,8 +32,31 @@ function run(command: string, args: string[], cwd: string): CommandResult {
   };
 }
 
+function sleepMs(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function isTransientModuleRace(result: CommandResult): boolean {
+  if (result.code === 0) return false;
+  return (
+    (result.output.includes("ERR_MODULE_NOT_FOUND") || result.output.includes("Cannot find module")) &&
+    result.output.includes("@kitsy\\coop-core\\dist\\index.js")
+  );
+}
+
 function runCoop(cwd: string, args: string[]): CommandResult {
-  return run(process.execPath, [CLI_DIST_ENTRY, ...args], cwd);
+  let last = run(process.execPath, [CLI_DIST_ENTRY, ...args], cwd);
+  if (last.code === 0) return last;
+
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    if (!isTransientModuleRace(last)) {
+      return last;
+    }
+    sleepMs(250);
+    last = run(process.execPath, [CLI_DIST_ENTRY, ...args], cwd);
+    if (last.code === 0) return last;
+  }
+  return last;
 }
 
 function assertSuccess(result: CommandResult): void {
@@ -68,55 +92,195 @@ function setDependsOn(repoDir: string, taskId: string, dependsOn: string[]): voi
   fs.writeFileSync(filePath, ["---", ...normalized, "---", ...bodyLines].join("\n"), "utf8");
 }
 
+function setHumanHours(repoDir: string, taskId: string, hours: number): void {
+  const filePath = path.join(repoDir, ".coop", "tasks", `${taskId}.md`);
+  const content = fs.readFileSync(filePath, "utf8");
+  const lines = content.split(/\r?\n/);
+  const open = lines.indexOf("---");
+  const close = lines.indexOf("---", open + 1);
+  if (open !== 0 || close < 0) throw new Error(`Invalid frontmatter in ${filePath}`);
+
+  const frontmatterLines = lines.slice(open + 1, close);
+  const bodyLines = lines.slice(close + 1);
+  const normalized: string[] = [];
+
+  for (let i = 0; i < frontmatterLines.length; i += 1) {
+    const line = frontmatterLines[i];
+    if (line.startsWith("resources:")) {
+      while (i + 1 < frontmatterLines.length && /^\s{2,}/.test(frontmatterLines[i + 1])) {
+        i += 1;
+      }
+      continue;
+    }
+    normalized.push(line);
+  }
+
+  const block = ["resources:", `  human_hours: ${hours}`];
+  let insertIndex = normalized.length;
+  for (let i = 0; i < normalized.length; i += 1) {
+    if (!normalized[i]?.startsWith("depends_on:")) continue;
+    let j = i + 1;
+    while (j < normalized.length && /^\s+-\s+/.test(normalized[j] ?? "")) {
+      j += 1;
+    }
+    insertIndex = j;
+    break;
+  }
+  normalized.splice(insertIndex, 0, ...block);
+  fs.writeFileSync(filePath, ["---", ...normalized, "---", ...bodyLines].join("\n"), "utf8");
+}
+
+function setDeliveryScope(repoDir: string, deliveryId: string, includeIds: string[]): void {
+  const filePath = path.join(repoDir, ".coop", "deliveries", `${deliveryId}.yml`);
+  const lines = fs.readFileSync(filePath, "utf8").split(/\r?\n/);
+  const scopeIndex = lines.findIndex((line) => line.trim() === "scope:");
+  if (scopeIndex < 0) {
+    throw new Error(`Missing scope block in ${filePath}`);
+  }
+
+  let endIndex = scopeIndex + 1;
+  while (endIndex < lines.length && /^  /.test(lines[endIndex] ?? "")) {
+    endIndex += 1;
+  }
+
+  const prefix = lines.slice(0, scopeIndex);
+  const suffix = lines.slice(endIndex);
+  const scope = [
+    "scope:",
+    "  include:",
+    ...includeIds.map((id) => `    - ${id}`),
+    "  exclude: []",
+  ];
+  fs.writeFileSync(filePath, [...prefix, ...scope, ...suffix].join("\n"), "utf8");
+}
+
+function writeBackendResourceProfile(repoDir: string): void {
+  fs.writeFileSync(
+    path.join(repoDir, ".coop", "resources", "backend_team.yml"),
+    [
+      "id: backend_team",
+      "type: human",
+      "members:",
+      "  - id: dev1",
+      "    hours_per_week: 40",
+      "  - id: dev2",
+      "    hours_per_week: 40",
+      "  - id: dev3",
+      "    hours_per_week: 40",
+      "overhead:",
+      "  meetings_percent: 15",
+      "  context_switch_percent: 10",
+      "",
+    ].join("\n"),
+    "utf8",
+  );
+}
+
 describe("Phase 2 CLI E2E", () => {
   beforeAll(() => {
     const start = Date.now();
-    while (!fs.existsSync(CLI_DIST_ENTRY)) {
+    while (!fs.existsSync(CLI_DIST_ENTRY) || !fs.existsSync(CORE_DIST_ENTRY)) {
       if (Date.now() - start > 120_000) {
-        throw new Error(`Timed out waiting for CLI build output at ${CLI_DIST_ENTRY}`);
+        throw new Error(`Timed out waiting for build outputs at ${CLI_DIST_ENTRY} and ${CORE_DIST_ENTRY}`);
       }
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250);
+      sleepMs(250);
     }
   }, 120_000);
 
   it(
-    "supports planning and view command workflow",
+    "hardens full Phase 2 workflow (planning, capacity risk, scoring, views)",
     () => {
       const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-phase2-e2e-"));
       try {
         assertSuccess(runCoop(tempRoot, ["init"]));
-        fs.writeFileSync(
-          path.join(tempRoot, ".coop", "resources", "backend_team.yml"),
-          [
-            "id: backend_team",
-            "type: human",
-            "members:",
-            "  - id: dev1",
-            "    hours_per_week: 40",
-            "overhead:",
-            "  meetings_percent: 15",
-            "  context_switch_percent: 10",
-            "",
-          ].join("\n"),
-          "utf8",
-        );
+        writeBackendResourceProfile(tempRoot);
         assertSuccess(
           runCoop(tempRoot, [
             "create",
             "track",
             "--id",
-            "BACKEND",
+            "backend",
             "--name",
             "Backend",
             "--profiles",
             "backend_team",
-            "--max-wip",
-            "2",
+            "--max-wip", "6",
           ]),
         );
 
-        const ids = ["P2-1", "P2-2", "P2-3", "P2-4"];
-        for (const id of ids) {
+        const baselineTasks = [
+          { id: "P2-201", priority: "p1", hours: 8, depends: [] as string[] },
+          { id: "P2-202", priority: "p1", hours: 8, depends: ["P2-201"] },
+          { id: "P2-203", priority: "p1", hours: 8, depends: ["P2-202"] },
+          { id: "P2-204", priority: "p1", hours: 8, depends: ["P2-203"] },
+          { id: "P2-205", priority: "p2", hours: 8, depends: ["P2-201"] },
+          { id: "P2-206", priority: "p2", hours: 8, depends: ["P2-205"] },
+          { id: "P2-207", priority: "p1", hours: 8, depends: [] as string[] },
+          { id: "P2-208", priority: "p3", hours: 8, depends: [] as string[] },
+        ];
+
+        for (const task of baselineTasks) {
+          assertSuccess(
+            runCoop(tempRoot, [
+              "create",
+              "task",
+              "--id",
+              task.id,
+              "--title",
+              `Task ${task.id}`,
+              "--type",
+              "feature",
+              "--status",
+              "todo",
+              "--track",
+              "backend",
+              "--priority",
+              task.priority,
+            ]),
+          );
+          setDependsOn(tempRoot, task.id, task.depends);
+          setHumanHours(tempRoot, task.id, task.hours);
+        }
+
+        const initialScope = ["P2-201", "P2-202", "P2-203", "P2-204", "P2-207", "P2-208"];
+
+        assertSuccess(
+          runCoop(tempRoot, [
+            "create",
+            "delivery",
+            "--id",
+            "MVP",
+            "--name",
+            "MVP",
+            "--target-date",
+            "2026-05-05",
+            "--budget-hours",
+            "2000",
+            "--profiles",
+            "backend_team",
+            "--scope",
+            initialScope.join(","),
+          ]),
+        );
+
+        const planDelivery = runCoop(tempRoot, ["plan", "delivery", "MVP", "--today", "2026-03-10"]);
+        assertSuccess(planDelivery);
+        expect(planDelivery.output).toContain("Delivery Feasibility");
+        expect(planDelivery.output).toContain("Critical Path");
+        expect(planDelivery.output).toMatch(/Status:\s+.*FEASIBLE/);
+
+        const criticalPath = runCoop(tempRoot, ["graph", "critical-path", "MVP"]);
+        assertSuccess(criticalPath);
+        expect(criticalPath.output).toContain("Critical Path:");
+        expect(criticalPath.output).toContain("P2-201 -> P2-202 -> P2-203 -> P2-204");
+
+        const timelineFeasible = runCoop(tempRoot, ["view", "timeline", "--delivery", "MVP", "--today", "2026-03-10"]);
+        assertSuccess(timelineFeasible);
+        expect(timelineFeasible.output).toContain("Timeline:");
+        expect(timelineFeasible.output).toContain("W00");
+
+        const largeTaskIds = ["P2-209", "P2-210", "P2-211", "P2-212"];
+        for (const id of largeTaskIds) {
           assertSuccess(
             runCoop(tempRoot, [
               "create",
@@ -132,58 +296,35 @@ describe("Phase 2 CLI E2E", () => {
               "--track",
               "backend",
               "--priority",
-              id === "P2-1" ? "p0" : "p2",
+              "p2",
             ]),
           );
+          setDependsOn(tempRoot, id, []);
+          setHumanHours(tempRoot, id, 300);
         }
+        setDeliveryScope(tempRoot, "MVP", [...initialScope, ...largeTaskIds]);
 
-        setDependsOn(tempRoot, "P2-1", []);
-        setDependsOn(tempRoot, "P2-2", ["P2-1"]);
-        setDependsOn(tempRoot, "P2-3", ["P2-2"]);
-        setDependsOn(tempRoot, "P2-4", ["P2-3"]);
+        const planAfterExpansion = runCoop(tempRoot, ["plan", "delivery", "MVP", "--today", "2026-03-10"]);
+        assertSuccess(planAfterExpansion);
+        expect(planAfterExpansion.output).toMatch(/Status:\s+.*NOT_FEASIBLE/);
+        expect(planAfterExpansion.output).toContain("exceeds capacity");
 
-        assertSuccess(
-          runCoop(tempRoot, [
-            "create",
-            "delivery",
-            "--id",
-            "MVP",
-            "--name",
-            "MVP",
-            "--target-date",
-            "2026-06-01",
-            "--budget-hours",
-            "200",
-            "--profiles",
-            "backend_team",
-            "--scope",
-            ids.join(","),
-          ]),
-        );
-
-        const planDelivery = runCoop(tempRoot, ["plan", "delivery", "MVP", "--today", "2026-03-10"]);
-        assertSuccess(planDelivery);
-        expect(planDelivery.output).toContain("Delivery Feasibility");
-        expect(planDelivery.output).toContain("Critical Path");
-        expect(planDelivery.output).toContain("Status:");
-
-        const criticalPath = runCoop(tempRoot, ["graph", "critical-path", "MVP"]);
-        assertSuccess(criticalPath);
-        expect(criticalPath.output).toContain("Critical Path:");
-        expect(criticalPath.output).toContain("P2-1");
-
-        const next = runCoop(tempRoot, ["graph", "next", "--today", "2026-03-10"]);
+        const next = runCoop(tempRoot, ["graph", "next", "--delivery", "MVP", "--today", "2026-03-10"]);
         assertSuccess(next);
         expect(next.output).toContain("Score");
+        const p201 = next.output.indexOf("P2-201");
+        const p207 = next.output.indexOf("P2-207");
+        const p208 = next.output.indexOf("P2-208");
+        expect(p201).toBeGreaterThan(-1);
+        expect(p207).toBeGreaterThan(-1);
+        expect(p208).toBeGreaterThan(-1);
+        expect(p201 < p208).toBe(true);
+        expect(p201 < p207).toBe(true);
 
         const kanban = runCoop(tempRoot, ["view", "kanban"]);
         assertSuccess(kanban);
         expect(kanban.output).toContain("TODO");
-
-        const timeline = runCoop(tempRoot, ["view", "timeline", "--delivery", "MVP", "--today", "2026-03-10"]);
-        assertSuccess(timeline);
-        expect(timeline.output).toContain("Timeline:");
-        expect(timeline.output).toContain("W00");
+        expect(kanban.output).toContain("P2-201");
       } finally {
         fs.rmSync(tempRoot, { recursive: true, force: true });
       }
