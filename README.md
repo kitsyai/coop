@@ -25,9 +25,9 @@ pnpm test
 
 ## Implementation Status
 
-- Completed: Phase 0, Phase 1, Phase 2, Phase 3.1, Phase 3.2, Phase 3.3
+- Completed: Phase 0, Phase 1, Phase 2, Phase 3.1, Phase 3.2, Phase 3.3, Phase 3.4
 - Quality gates completed: Q.1 (coverage audit), Q.2 (documentation sync), Q.3 (performance benchmark)
-- Next: Phase 3.4 (indexing engine)
+- Next: Phase 3.5 (plugin system)
 
 ## Working Commands
 
@@ -59,6 +59,10 @@ coop plan delivery MVP
 coop plan capacity backend
 coop view kanban
 coop view timeline --delivery MVP
+
+# Index management
+coop index status --verbose
+coop index rebuild
 
 # Schema migration
 coop migrate --dry-run --to 2
@@ -100,7 +104,6 @@ See the `docs/` directory for implementation specs:
 
 ## Known Limitations
 
-- Phase 3+ command groups are placeholders: `run`, `assign`, `index`, `status`, `ext`.
-- Indexing engine from Prompt 3.4 is not implemented yet; command-level index rebuild metrics are therefore pending.
+- Phase 3+ command groups still pending beyond 3.4: `run`, `assign`, `status`, `ext`.
 - AI runtime, UI dashboard, and MCP packages are currently scaffolds only.
 

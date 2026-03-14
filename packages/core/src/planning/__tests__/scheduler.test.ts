@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -232,13 +234,19 @@ describe("phase 2.5 planning pipeline", () => {
 
   it("runs feasibility end-to-end on sample fixture delivery", () => {
     const here = path.dirname(fileURLToPath(import.meta.url));
-    const coopDir = path.resolve(here, "../../__fixtures__/sample-coop/.coop");
-    const graph = load_graph(coopDir);
+    const fixtureRoot = path.resolve(here, "../../__fixtures__/sample-coop");
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-scheduler-fixture-"));
+    try {
+      fs.cpSync(fixtureRoot, tempRoot, { recursive: true });
+      const coopDir = path.join(tempRoot, ".coop");
+      const graph = load_graph(coopDir);
 
-    const result = analyze_feasibility("DEL-01", graph, "2026-03-10");
-    expect(result.summary.total_tasks).toBeGreaterThanOrEqual(8);
-    expect(result.summary.critical_path.length).toBeGreaterThan(0);
-    expect(result.simulation.schedule["PM-100"]).toBeDefined();
+      const result = analyze_feasibility("DEL-01", graph, "2026-03-10");
+      expect(result.summary.total_tasks).toBeGreaterThanOrEqual(8);
+      expect(result.summary.critical_path.length).toBeGreaterThan(0);
+      expect(result.simulation.schedule["PM-100"]).toBeDefined();
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
   });
 });
-

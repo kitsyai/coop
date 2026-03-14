@@ -13,6 +13,7 @@ Current implemented command families:
 - `coop show task|idea ...`
 - `coop transition task ... [--user <user>] [--force]`
 - `coop graph validate|next|show|critical-path ...`
+- `coop index status|rebuild`
 - `coop plan delivery <name>`
 - `coop plan capacity <track>`
 - `coop view kanban`
@@ -24,7 +25,6 @@ Current implemented command families:
 - `coop config id.naming "<TYPE>-<USER>-<YYMMDD>-<RAND>"`
 
 Known limitations:
-- `run`, `assign`, `index`, `status`, `ext` are placeholders for future phases.
-- Full indexing engine (Prompt 3.4) is not implemented yet.
+- `run`, `assign`, `status`, `ext` are placeholders for future phases.
 - Authorization is advisory and config-driven (`.coop/config.yml -> authorization`).
 

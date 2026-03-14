@@ -296,6 +296,13 @@ describe.sequential("CLI runtime", () => {
 
     assertSuccess(await runInRepo(repoRoot, ["list", "deliveries"]));
     assertSuccess(await runInRepo(repoRoot, ["show", "delivery", "MVP"]));
+    const indexStatusBefore = await runInRepo(repoRoot, ["index", "status"]);
+    assertSuccess(indexStatusBefore);
+    expect(indexStatusBefore.output).toContain("index");
+    assertSuccess(await runInRepo(repoRoot, ["index", "rebuild"]));
+    const indexStatusVerbose = await runInRepo(repoRoot, ["index", "status", "--verbose"]);
+    assertSuccess(indexStatusVerbose);
+    expect(indexStatusVerbose.output).toContain("fresh");
     assertSuccess(await runInRepo(repoRoot, ["run"]));
     assertSuccess(await runInRepo(repoRoot, ["assign"]));
     assertSuccess(await runInRepo(repoRoot, ["index"]));

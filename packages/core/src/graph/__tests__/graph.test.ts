@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -218,15 +220,22 @@ describe("subgraph and loader integration", () => {
 
   it("loads graph from fixture .coop directory", () => {
     const here = path.dirname(fileURLToPath(import.meta.url));
-    const coopDir = path.resolve(here, "../../__fixtures__/sample-coop/.coop");
+    const fixtureRoot = path.resolve(here, "../../__fixtures__/sample-coop");
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-graph-fixture-"));
+    try {
+      fs.cpSync(fixtureRoot, tempRoot, { recursive: true });
+      const coopDir = path.join(tempRoot, ".coop");
 
-    const graph = load_graph(coopDir);
-    expect(graph.nodes.size).toBeGreaterThanOrEqual(10);
-    expect(graph.tracks.has("backend")).toBe(true);
-    expect(graph.resources.has("backend_team")).toBe(true);
-    expect(graph.deliveries.has("DEL-01")).toBe(true);
+      const graph = load_graph(coopDir);
+      expect(graph.nodes.size).toBeGreaterThanOrEqual(10);
+      expect(graph.tracks.has("backend")).toBe(true);
+      expect(graph.resources.has("backend_team")).toBe(true);
+      expect(graph.deliveries.has("DEL-01")).toBe(true);
 
-    const tasks = Array.from(graph.nodes.values());
-    expectTopologicalValidity(tasks, graph.topological_order);
+      const tasks = Array.from(graph.nodes.values());
+      expectTopologicalValidity(tasks, graph.topological_order);
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
   });
 });

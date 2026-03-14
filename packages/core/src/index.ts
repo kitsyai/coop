@@ -13,6 +13,7 @@ export type {
 } from "./types";
 
 export * from "./graph";
+export * from "./index/index-manager";
 export * from "./events";
 export * from "./auth";
 export * from "./models";

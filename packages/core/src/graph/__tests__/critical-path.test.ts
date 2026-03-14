@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -91,24 +93,31 @@ describe("critical path", () => {
 
   it("works against fixture graph and maintains invariants", () => {
     const here = path.dirname(fileURLToPath(import.meta.url));
-    const coopDir = path.resolve(here, "../../__fixtures__/sample-coop/.coop");
-    const graph = load_graph(coopDir);
-    const delivery = graph.deliveries.get("DEL-01");
-    if (!delivery) {
-      throw new Error("Fixture delivery DEL-01 missing.");
+    const fixtureRoot = path.resolve(here, "../../__fixtures__/sample-coop");
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-cpm-fixture-"));
+    try {
+      fs.cpSync(fixtureRoot, tempRoot, { recursive: true });
+      const coopDir = path.join(tempRoot, ".coop");
+      const graph = load_graph(coopDir);
+      const delivery = graph.deliveries.get("DEL-01");
+      if (!delivery) {
+        throw new Error("Fixture delivery DEL-01 missing.");
+      }
+
+      const result = compute_critical_path(delivery, graph);
+      expect(result.per_task.length).toBeGreaterThanOrEqual(8);
+      expect(result.critical_path.length).toBeGreaterThan(0);
+
+      for (const entry of result.per_task) {
+        expect(entry.slack).toBeGreaterThanOrEqual(-1e-9);
+        expect(entry.EF).toBeGreaterThanOrEqual(entry.ES);
+        expect(entry.LF).toBeGreaterThanOrEqual(entry.LS);
+      }
+
+      const sumDurations = result.per_task.reduce((sum, entry) => sum + (entry.EF - entry.ES), 0);
+      expect(result.project_duration_hours).toBeLessThanOrEqual(sumDurations);
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
     }
-
-    const result = compute_critical_path(delivery, graph);
-    expect(result.per_task.length).toBeGreaterThanOrEqual(8);
-    expect(result.critical_path.length).toBeGreaterThan(0);
-
-    for (const entry of result.per_task) {
-      expect(entry.slack).toBeGreaterThanOrEqual(-1e-9);
-      expect(entry.EF).toBeGreaterThanOrEqual(entry.ES);
-      expect(entry.LF).toBeGreaterThanOrEqual(entry.LS);
-    }
-
-    const sumDurations = result.per_task.reduce((sum, entry) => sum + (entry.EF - entry.ES), 0);
-    expect(result.project_duration_hours).toBeLessThanOrEqual(sumDurations);
   });
 });
