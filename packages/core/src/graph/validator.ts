@@ -1,3 +1,4 @@
+import type { CoopEventEmitter } from "../events/emitter";
 import { detect_cycle } from "./dag";
 import type { GraphValidationResult, TaskGraph } from "./types";
 
@@ -75,11 +76,22 @@ function checkTerminalConvergence(graph: TaskGraph): GraphValidationResult[] {
   return issues;
 }
 
-export function validate_graph(graph: TaskGraph): GraphValidationResult[] {
+export interface GraphValidationContext {
+  eventEmitter?: CoopEventEmitter;
+}
+
+export function validate_graph(graph: TaskGraph, context: GraphValidationContext = {}): GraphValidationResult[] {
   const issues: GraphValidationResult[] = [];
 
   const cycle = detect_cycle(graph);
   if (cycle) {
+    context.eventEmitter?.emit({
+      type: "graph.cycle_detected",
+      timestamp: new Date().toISOString(),
+      payload: {
+        cycle,
+      },
+    });
     issues.push(error("acyclicity", `Dependency cycle detected: ${cycle.join(" -> ")}.`, cycle));
   }
 

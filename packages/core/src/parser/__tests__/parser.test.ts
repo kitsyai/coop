@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { CoopEventEmitter } from "../../events";
 import { parseDeliveryContent } from "../delivery-parser";
 import { parseFrontmatterContent } from "../frontmatter";
 import { parseIdeaContent } from "../idea-parser";
@@ -215,6 +216,27 @@ Body line 2
 
     const readBack = fs.readFileSync(filePath, "utf8");
     expect(readBack).toContain("id: PM-200");
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it("emits task.created when writing a new task file with event emitter", () => {
+    const parsed = parseTaskContent(MINIMAL_SCHEMA_EXAMPLE, "write-event.md");
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "coop-parser-created-"));
+    const filePath = path.join(tempDir, "PM-200.md");
+    const emitter = new CoopEventEmitter();
+    const events: string[] = [];
+    emitter.on("task.created", (event) => {
+      events.push(`${event.payload.task_id}:${event.payload.task_type}`);
+    });
+
+    writeTask(parsed.task, {
+      body: parsed.body,
+      raw: parsed.raw,
+      filePath,
+      eventEmitter: emitter,
+    });
+
+    expect(events).toEqual(["PM-200:bug"]);
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 });

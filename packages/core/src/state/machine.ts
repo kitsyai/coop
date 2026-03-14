@@ -1,3 +1,4 @@
+import type { CoopEventEmitter } from "../events/emitter";
 import type { TaskStatus } from "../models/enums";
 import type { Task } from "../models/task";
 
@@ -5,6 +6,7 @@ export type TransitionContext = {
   actor?: string;
   dependencyStatuses?: Map<string, TaskStatus> | Record<string, TaskStatus>;
   now?: string | Date;
+  eventEmitter?: CoopEventEmitter;
 };
 
 export type TransitionResult = {
@@ -36,6 +38,15 @@ function toIsoDate(now?: string | Date): string {
   }
   const date = now instanceof Date ? now : new Date();
   return date.toISOString().slice(0, 10);
+}
+
+function toIsoTimestamp(now?: string | Date): string {
+  if (typeof now === "string") {
+    if (now.includes("T")) return now;
+    return `${now}T00:00:00.000Z`;
+  }
+  const date = now instanceof Date ? now : new Date();
+  return date.toISOString();
 }
 
 function validateGovernanceAndDeps(
@@ -85,12 +96,27 @@ export function transition(task: Task, targetStatus: TaskStatus, context: Transi
     };
   }
 
+  const nextTask: Task = {
+    ...task,
+    status: targetStatus,
+    updated: toIsoDate(context.now),
+  };
+
+  if (targetStatus !== task.status) {
+    context.eventEmitter?.emit({
+      type: "task.transitioned",
+      timestamp: toIsoTimestamp(context.now),
+      payload: {
+        task_id: task.id,
+        from: task.status,
+        to: targetStatus,
+        actor: context.actor,
+      },
+    });
+  }
+
   return {
     success: true,
-    task: {
-      ...task,
-      status: targetStatus,
-      updated: toIsoDate(context.now),
-    },
+    task: nextTask,
   };
 }

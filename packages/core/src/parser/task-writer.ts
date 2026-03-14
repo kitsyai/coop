@@ -1,5 +1,6 @@
 import fs from "node:fs";
 
+import type { CoopEventEmitter } from "../events/emitter";
 import type { Task } from "../models/task";
 import { stringifyFrontmatter } from "./frontmatter";
 
@@ -35,6 +36,7 @@ export interface WriteTaskOptions {
   body?: string;
   raw?: Record<string, unknown>;
   filePath?: string;
+  eventEmitter?: CoopEventEmitter;
 }
 
 function buildOrderedFrontmatter(task: Task, raw?: Record<string, unknown>): Record<string, unknown> {
@@ -74,7 +76,20 @@ export function writeTask(task: Task, options: WriteTaskOptions = {}): string {
   const frontmatter = buildOrderedFrontmatter(task, options.raw);
   const output = stringifyFrontmatter(frontmatter, options.body ?? "");
   if (options.filePath) {
+    const existedBeforeWrite = fs.existsSync(options.filePath);
     fs.writeFileSync(options.filePath, output, "utf8");
+    if (!existedBeforeWrite) {
+      options.eventEmitter?.emit({
+        type: "task.created",
+        timestamp: new Date().toISOString(),
+        payload: {
+          task_id: task.id,
+          title: task.title,
+          task_type: task.type,
+          file_path: options.filePath,
+        },
+      });
+    }
   }
   return output;
 }

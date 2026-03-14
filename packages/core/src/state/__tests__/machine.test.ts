@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { CoopEventEmitter } from "../../events";
 import type { Task } from "../../models/task";
 import { check_blocked, check_unblocked } from "../auto-transitions";
 import { transition, VALID_TASK_TRANSITIONS } from "../machine";
@@ -90,6 +91,33 @@ describe("state transition()", () => {
     const result = transition(task({ status: "canceled" }), "todo");
     expect(result.success).toBe(true);
     expect(result.task.status).toBe("todo");
+  });
+
+  it("emits task.transitioned event on successful transition when emitter is provided", () => {
+    const emitter = new CoopEventEmitter();
+    const events: Array<{ from: string; to: string; taskId: string }> = [];
+    emitter.on("task.transitioned", (event) => {
+      events.push({
+        from: event.payload.from,
+        to: event.payload.to,
+        taskId: event.payload.task_id,
+      });
+    });
+
+    const result = transition(task({ id: "PM-201", status: "todo" }), "in_progress", {
+      actor: "pkv",
+      now: "2026-03-12",
+      eventEmitter: emitter,
+    });
+
+    expect(result.success).toBe(true);
+    expect(events).toEqual([
+      {
+        from: "todo",
+        to: "in_progress",
+        taskId: "PM-201",
+      },
+    ]);
   });
 });
 

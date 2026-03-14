@@ -14,6 +14,7 @@ import {
   transitive_dependents,
   validate_graph,
 } from "..";
+import { CoopEventEmitter } from "../../events";
 import type { Task } from "../../models/task";
 
 function makeTask(id: string, depends_on: string[] = [], status: Task["status"] = "todo"): Task {
@@ -159,6 +160,12 @@ describe("graph validator invariants", () => {
   });
 
   it("flags acyclicity and terminal convergence on cycle component", () => {
+    const emitter = new CoopEventEmitter();
+    const cycles: string[][] = [];
+    emitter.on("graph.cycle_detected", (event) => {
+      cycles.push(event.payload.cycle);
+    });
+
     const graph = {
       nodes: new Map([
         ["A", makeTask("A", ["C"])],
@@ -180,9 +187,11 @@ describe("graph validator invariants", () => {
       resources: new Map(),
       deliveries: new Map(),
     };
-    const issues = validate_graph(graph);
+    const issues = validate_graph(graph, { eventEmitter: emitter });
     expect(issues.some((issue) => issue.invariant === "acyclicity")).toBe(true);
     expect(issues.some((issue) => issue.invariant === "terminal_convergence")).toBe(true);
+    expect(cycles.length).toBe(1);
+    expect(cycles[0]?.length).toBeGreaterThan(2);
   });
 });
 
