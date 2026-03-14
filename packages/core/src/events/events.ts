@@ -1,15 +1,18 @@
 import type { DeliveryStatus, TaskStatus } from "../models/enums";
 
-export type CoopEventType =
-  | "task.created"
-  | "task.transitioned"
-  | "task.assigned"
-  | "delivery.committed"
-  | "delivery.at_risk"
-  | "run.started"
-  | "run.completed"
-  | "run.failed"
-  | "graph.cycle_detected";
+export const COOP_EVENT_TYPES = [
+  "task.created",
+  "task.transitioned",
+  "task.assigned",
+  "delivery.committed",
+  "delivery.at_risk",
+  "run.started",
+  "run.completed",
+  "run.failed",
+  "graph.cycle_detected",
+] as const;
+
+export type CoopEventType = (typeof COOP_EVENT_TYPES)[number];
 
 type BaseEvent<TType extends CoopEventType, TPayload> = {
   type: TType;

@@ -128,6 +128,24 @@ function writeBackendResourceProfile(repoDir: string): void {
   );
 }
 
+function writeConsolePlugin(repoDir: string): void {
+  fs.writeFileSync(
+    path.join(repoDir, ".coop", "plugins", "console-log.yml"),
+    [
+      "id: console-log",
+      "name: Console Log",
+      "version: \"1.0.0\"",
+      "triggers:",
+      "  - event: task.transitioned",
+      "    action:",
+      "      type: console",
+      "      template: \"PLUGIN {{ task.id }} -> {{ event.to }} by {{ event.actor }}\"",
+      "",
+    ].join("\n"),
+    "utf8",
+  );
+}
+
 async function runInRepo(repoRoot: string, args: string[]): Promise<CliResult> {
   const previousCwd = process.cwd();
   const previousArgv = [...process.argv];
@@ -327,6 +345,40 @@ describe.sequential("CLI runtime", () => {
     const verbose = await runInRepo(repoRoot, ["log", "--last", "--verbose"]);
     assertSuccess(verbose);
     expect(verbose.output).toMatch(/\n\s*at\s+/);
+  });
+
+  it("fires plugin triggers on task transition events", async () => {
+    const repoRoot = makeRepo("coop-cli-plugins-");
+    tempRoots.push(repoRoot);
+
+    assertSuccess(await runInRepo(repoRoot, ["init"]));
+    writeConsolePlugin(repoRoot);
+    assertSuccess(
+      await runInRepo(repoRoot, [
+        "create",
+        "task",
+        "--id",
+        "PLUG-101",
+        "--title",
+        "Plugin transition",
+        "--type",
+        "feature",
+        "--status",
+        "todo",
+        "--track",
+        "backend",
+      ]),
+    );
+
+    const transitioned = await runInRepo(repoRoot, ["transition", "task", "PLUG-101", "in_progress", "--actor", "alice"]);
+    assertSuccess(transitioned);
+    expect(transitioned.output).toContain("[COOP][plugin:console-log] PLUGIN PLUG-101 -> in_progress by alice");
+
+    const logPath = path.join(repoRoot, ".coop", "runs", "plugin-events.log");
+    expect(fs.existsSync(logPath)).toBe(true);
+    const log = fs.readFileSync(logPath, "utf8");
+    expect(log).toContain("\"plugin_id\":\"console-log\"");
+    expect(log).toContain("\"success\":true");
   });
 
   it("enforces advisory authorization on transitions and delivery commit", async () => {

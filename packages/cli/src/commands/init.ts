@@ -96,6 +96,16 @@ What problem are you solving?
 What do you believe will happen?
 `;
 
+const PLUGIN_CONSOLE_TEMPLATE = `id: console-log
+name: "Console Logger"
+version: "1.0.0"
+triggers:
+  - event: task.transitioned
+    action:
+      type: console
+      template: "Task {{ task.id }} moved to {{ event.to }} by {{ event.actor }}"
+`;
+
 function ensureDir(dirPath: string): void {
   fs.mkdirSync(dirPath, { recursive: true });
 }
@@ -199,6 +209,7 @@ export function registerInitCommand(program: Command): void {
       }
       writeIfMissing(path.join(coop, "templates/task.md"), TASK_TEMPLATE);
       writeIfMissing(path.join(coop, "templates/idea.md"), IDEA_TEMPLATE);
+      writeIfMissing(path.join(coop, "plugins/console-log.yml"), PLUGIN_CONSOLE_TEMPLATE);
       ensureGitignoreEntry(root, ".coop/.index/");
       const preCommitHook = installPreCommitHook(root);
       const postMergeHook = installPostMergeHook(root);

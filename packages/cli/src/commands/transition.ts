@@ -1,6 +1,17 @@
 import path from "node:path";
 
-import { TaskStatus, check_permission, load_auth_config, load_graph, parseTaskFile, transition, validateStructural, writeTask } from "@kitsy/coop-core";
+import {
+  CoopEventEmitter,
+  TaskStatus,
+  check_permission,
+  load_auth_config,
+  load_graph,
+  parseTaskFile,
+  run_plugins_for_event,
+  transition,
+  validateStructural,
+  writeTask,
+} from "@kitsy/coop-core";
 import type { Command } from "commander";
 
 import { resolveReference } from "../utils/aliases";
@@ -37,14 +48,15 @@ export function registerTransitionCommand(program: Command): void {
     .option("--actor <actor>", "Actor performing the transition")
     .option("--user <user>", "Current user for advisory authorization checks")
     .option("--force", "Override advisory authorization checks")
-    .action((id: string, status: string, options: TransitionTaskOptions) => {
+    .action(async (id: string, status: string, options: TransitionTaskOptions) => {
       const target = status.toLowerCase();
       if (!Object.values(TaskStatus).includes(target as (typeof TaskStatus)[keyof typeof TaskStatus])) {
         throw new Error(`Invalid target status '${status}'.`);
       }
 
       const root = resolveRepoRoot();
-      const graph = load_graph(coopDir(root));
+      const coopPath = coopDir(root);
+      const graph = load_graph(coopPath);
       const reference = resolveReference(root, id, "task");
       const existing = graph.nodes.get(reference.id);
       if (!existing) {
@@ -67,9 +79,23 @@ export function registerTransitionCommand(program: Command): void {
 
       const filePath = path.join(root, ...reference.file.split("/"));
       const parsed = parseTaskFile(filePath);
+      const emitter = new CoopEventEmitter();
+      const pluginRuns: Promise<void>[] = [];
+      emitter.on("task.transitioned", (event) => {
+        pluginRuns.push(
+          run_plugins_for_event(coopPath, event, { graph }).then((results) => {
+            for (const result of results) {
+              if (!result.success) {
+                console.warn(`[COOP][plugin:${result.plugin_id}] ${result.error ?? "trigger execution failed."}`);
+              }
+            }
+          }),
+        );
+      });
       const result = transition(parsed.task, target as (typeof TaskStatus)[keyof typeof TaskStatus], {
         actor: options.actor ?? user,
         dependencyStatuses: dependencyStatusMapForTask(reference.id, graph),
+        eventEmitter: emitter,
       });
 
       if (!result.success) {
@@ -87,6 +113,7 @@ export function registerTransitionCommand(program: Command): void {
         raw: parsed.raw,
         filePath,
       });
+      await Promise.allSettled(pluginRuns);
 
       console.log(`Updated ${result.task.id}: ${parsed.task.status} -> ${result.task.status}`);
     });

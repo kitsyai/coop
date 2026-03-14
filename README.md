@@ -25,9 +25,9 @@ pnpm test
 
 ## Implementation Status
 
-- Completed: Phase 0, Phase 1, Phase 2, Phase 3.1, Phase 3.2, Phase 3.3, Phase 3.4
+- Completed: Phase 0, Phase 1, Phase 2, Phase 3.1, Phase 3.2, Phase 3.3, Phase 3.4, Phase 3.5
 - Quality gates completed: Q.1 (coverage audit), Q.2 (documentation sync), Q.3 (performance benchmark)
-- Next: Phase 3.5 (plugin system)
+- Next: Phase 3.6 (assign + status dashboard)
 
 ## Working Commands
 
@@ -50,6 +50,8 @@ coop show idea IDEA-100
 # Workflow and graph
 coop transition task PM-100 in_progress
 coop transition task PM-100 done --user contrib-user --force
+# Plugin trigger example (from .coop/plugins/console-log.yml)
+coop transition task PM-100 in_review --actor prashant
 coop graph validate
 coop graph next --delivery MVP
 coop graph critical-path MVP
@@ -104,6 +106,6 @@ See the `docs/` directory for implementation specs:
 
 ## Known Limitations
 
-- Phase 3+ command groups still pending beyond 3.4: `run`, `assign`, `status`, `ext`.
+- Phase 3+ command groups still pending beyond 3.5: `run`, `assign`, `status`, `ext`.
 - AI runtime, UI dashboard, and MCP packages are currently scaffolds only.
 

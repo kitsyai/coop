@@ -27,4 +27,5 @@ Current implemented command families:
 Known limitations:
 - `run`, `assign`, `status`, `ext` are placeholders for future phases.
 - Authorization is advisory and config-driven (`.coop/config.yml -> authorization`).
+- Plugin runtime supports manifest triggers under `.coop/plugins/*.yml` (webhook + console actions).
 
