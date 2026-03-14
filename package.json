@@ -7,7 +7,8 @@
     "build": "pnpm -r --filter ./packages/* run build",
     "typecheck": "pnpm -r --filter ./packages/* run typecheck",
     "lint": "eslint . --ext .ts --max-warnings 0",
-    "test": "vitest run"
+    "test": "vitest run",
+    "bench:phase2": "pnpm --filter @kitsy/coop-core run build && node packages/core/src/__benchmarks__/run-phase2.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.12.0",

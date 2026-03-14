@@ -126,6 +126,10 @@ function resolve_cpm(graph: TaskGraph, options: ScheduleOptions): CriticalPathRe
   return compute_critical_path(preferred, graph);
 }
 
+/**
+ * Returns ranked ready tasks with score, capacity-fit, and WIP-fit annotations.
+ * [SPEC: Scheduler v2.0 §3 Stage 3-5]
+ */
 export function schedule_next(graph: TaskGraph, options: ScheduleOptions = {}): ScoredTask[] {
   const ready_tasks = Array.from(graph.nodes.values()).filter(
     (task) => compute_readiness(task, graph) === "ready",

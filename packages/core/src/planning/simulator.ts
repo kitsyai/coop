@@ -150,6 +150,10 @@ function compute_utilization(
   return utilization;
 }
 
+/**
+ * Simulates week-by-week task placement under dependency, capacity, and WIP constraints.
+ * [SPEC: Scheduler v2.0 §5]
+ */
 export function simulate_schedule(
   tasks: Task[],
   graph: TaskGraph,

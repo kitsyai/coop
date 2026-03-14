@@ -59,6 +59,10 @@ function leavesOf(graph: TaskGraph): string[] {
   return leaves;
 }
 
+/**
+ * Computes CPM earliest/latest times and slack over delivery-scoped task subgraph.
+ * [SPEC: Scheduler v2.0 §6]
+ */
 export function compute_critical_path(delivery: Delivery, graph: TaskGraph): CriticalPathResult {
   const include = new Set(delivery.scope.include ?? []);
   for (const excluded of delivery.scope.exclude ?? []) {
@@ -145,4 +149,3 @@ export function compute_critical_path(delivery: Delivery, graph: TaskGraph): Cri
     per_task,
   };
 }
-

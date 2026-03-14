@@ -1,0 +1,66 @@
+{
+  "generated_at": "2026-03-12T07:13:30.819Z",
+  "targets": {
+    "graph_next_proxy_ms": {
+      "100": 20,
+      "1000": 100,
+      "10000": 300
+    },
+    "graph_validate_proxy_ms": {
+      "100": 30,
+      "1000": 150,
+      "10000": 500
+    },
+    "plan_delivery_proxy_ms": {
+      "100": 50,
+      "1000": 250,
+      "10000": 1000
+    },
+    "index_rebuild_ms": {
+      "100": 100,
+      "1000": 500,
+      "10000": 3000
+    }
+  },
+  "results": [
+    {
+      "size": 100,
+      "graph_load_ms": 80.9,
+      "topological_sort_ms": 0.45,
+      "readiness_ms": 0.11,
+      "graph_validate_ms": 0.72,
+      "schedule_next_ms": 2.75,
+      "feasibility_ms": 6.59,
+      "graph_next_proxy_ms": 83.76,
+      "graph_validate_proxy_ms": 81.62,
+      "plan_delivery_proxy_ms": 87.49,
+      "index_rebuild_ms": null
+    },
+    {
+      "size": 1000,
+      "graph_load_ms": 478.84,
+      "topological_sort_ms": 4.83,
+      "readiness_ms": 0.35,
+      "graph_validate_ms": 3.62,
+      "schedule_next_ms": 10.55,
+      "feasibility_ms": 21.35,
+      "graph_next_proxy_ms": 489.74,
+      "graph_validate_proxy_ms": 482.46,
+      "plan_delivery_proxy_ms": 500.19,
+      "index_rebuild_ms": null
+    },
+    {
+      "size": 10000,
+      "graph_load_ms": 5470.71,
+      "topological_sort_ms": 60.3,
+      "readiness_ms": 2.71,
+      "graph_validate_ms": 24.41,
+      "schedule_next_ms": 101.69,
+      "feasibility_ms": 203.51,
+      "graph_next_proxy_ms": 5575.11,
+      "graph_validate_proxy_ms": 5495.12,
+      "plan_delivery_proxy_ms": 5674.22,
+      "index_rebuild_ms": null
+    }
+  ]
+}

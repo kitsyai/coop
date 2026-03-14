@@ -23,6 +23,46 @@ pnpm build
 pnpm test
 ```
 
+## Implementation Status
+
+- Completed: Phase 0, Phase 1, Phase 2
+- Quality gates completed: Q.1 (coverage audit), Q.2 (documentation sync), Q.3 (performance benchmark)
+- Next: Phase 3.1 (event system)
+
+## Working Commands
+
+```bash
+# Workspace bootstrap
+coop init
+
+# Create entities
+coop create task "Implement webhook pipeline"
+coop create idea "Subscription page"
+coop create track --name "Backend" --profiles backend_team --max-wip 6
+coop create delivery --name MVP --scope PM-100,PM-101 --target-date 2026-06-01
+
+# Query and inspect
+coop list tasks --status todo
+coop list ideas
+coop show task PM-100
+coop show idea IDEA-100
+
+# Workflow and graph
+coop transition task PM-100 in_progress
+coop graph validate
+coop graph next --delivery MVP
+coop graph critical-path MVP
+
+# Planning and views
+coop plan delivery MVP
+coop plan capacity backend
+coop view kanban
+coop view timeline --delivery MVP
+
+# Schema migration
+coop migrate --dry-run --to 2
+```
+
 ## Alias And Config Usage
 
 ```bash
@@ -43,16 +83,6 @@ coop config index.data json
 # Customize ID naming template
 coop config id.naming "<TYPE>-<USER>-<YYMMDD>-<RAND>"
 coop config id.naming "<TRACK>-<SEQ>"
-
-# Phase 2 planning/view commands
-coop create track --name "Backend" --profiles backend_team --max-wip 6
-coop create delivery --name MVP --scope PM-100,PM-101 --target-date 2026-06-01
-coop plan delivery MVP
-coop plan capacity backend
-coop graph critical-path MVP
-coop view kanban
-coop view timeline --delivery MVP
-coop migrate --dry-run --to 2
 ```
 
 ## Specifications
@@ -63,4 +93,10 @@ See the `docs/` directory for implementation specs:
 - `docs/coop_task_schema_v2.md`
 - `docs/coop_scheduler_spec_v2.md`
 - `docs/aliasing.md`
+
+## Known Limitations
+
+- Phase 3+ command groups are placeholders: `run`, `assign`, `index`, `status`, `ext`.
+- Indexing engine from Prompt 3.4 is not implemented yet; command-level index rebuild metrics are therefore pending.
+- AI runtime, UI dashboard, and MCP packages are currently scaffolds only.
 

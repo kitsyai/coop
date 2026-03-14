@@ -57,6 +57,10 @@ function repoRootByPackage(cwd: string): string | null {
   }
 }
 
+/**
+ * Finds the nearest workspace root that contains package + workspace metadata.
+ * [SPEC: Architecture v2.0 §2]
+ */
 export function findRepoRoot(cwd: string = process.cwd()): string | null {
   return repoRootByPackage(cwd);
 }
@@ -215,6 +219,10 @@ export interface CompletionResult {
   alreadyComplete: boolean;
 }
 
+/**
+ * Marks an item as done and appends release-note metadata when status changes.
+ * [SPEC: Architecture v2.0 §2]
+ */
 export function completeItem(rootDir: string, id: string): CompletionResult {
   const state = loadState(rootDir);
   const existing = getItemById(state, id);
@@ -434,6 +442,10 @@ function nextGeneratedId(config: RepoConfig, title: string, existing: Map<string
   throw new Error(`Unable to generate unique id for title "${title}". Provide --id explicitly.`);
 }
 
+/**
+ * Ensures the canonical .coop workspace layout and default config exist.
+ * [SPEC: Architecture v2.0 §2, §3]
+ */
 export function ensureCoopLayout(rootDir: string): void {
   const workspaceDir = preferredWorkspaceDir(rootDir);
   const root = path.join(rootDir, workspaceDir);
@@ -452,6 +464,10 @@ export function ensureCoopLayout(rootDir: string): void {
   }
 }
 
+/**
+ * Loads repository config and backlog state from disk into an indexed in-memory view.
+ * [SPEC: Architecture v2.0 §2]
+ */
 export function loadState(rootDir: string): RepoState {
   const workspaceDir = detectWorkspaceDir(rootDir);
   if (!workspaceDir) throw missingConfigError(rootDir);
@@ -478,6 +494,10 @@ export function loadState(rootDir: string): RepoState {
   return { rootDir, workspaceDir, config, items, itemsById };
 }
 
+/**
+ * Filters and sorts backlog items by status/owner/label/type/search.
+ * [SPEC: Architecture v2.0 §23]
+ */
 export function queryItems(state: RepoState, filter: FilterSpec): BacklogItem[] {
   const status = filter.status?.toLowerCase();
   const owner = filter.owner?.toLowerCase();
@@ -511,10 +531,18 @@ export function queryItems(state: RepoState, filter: FilterSpec): BacklogItem[] 
     });
 }
 
+/**
+ * Resolves an item by case-insensitive identifier.
+ * [SPEC: Architecture v2.0 §2]
+ */
 export function getItemById(state: RepoState, id: string): BacklogItem | null {
   return state.itemsById.get(toIdKey(id)) ?? null;
 }
 
+/**
+ * Creates and persists a new backlog item with generated or explicit identifier.
+ * [SPEC: Schema v2.0 §3]
+ */
 export function createItem(rootDir: string, params: CreateItemParams): BacklogItem {
   const state = loadState(rootDir);
   const { config } = state;
@@ -577,6 +605,10 @@ export function createItem(rootDir: string, params: CreateItemParams): BacklogIt
   };
 }
 
+/**
+ * Updates mutable backlog fields and rewrites frontmatter/body atomically.
+ * [SPEC: Schema v2.0 §3]
+ */
 export function updateItem(rootDir: string, id: string, patch: UpdateItemParams): BacklogItem {
   const state = loadState(rootDir);
   const existing = getItemById(state, id);
@@ -612,6 +644,10 @@ export function updateItem(rootDir: string, id: string, patch: UpdateItemParams)
   };
 }
 
+/**
+ * Deletes an item if it has no remaining child references.
+ * [SPEC: Architecture v2.0 §2]
+ */
 export function deleteItem(rootDir: string, id: string): BacklogItem {
   const state = loadState(rootDir);
   const existing = getItemById(state, id);
@@ -627,6 +663,10 @@ export function deleteItem(rootDir: string, id: string): BacklogItem {
   return existing;
 }
 
+/**
+ * Renders a plain-text agent prompt from task metadata and acceptance criteria.
+ * [SPEC: Architecture v2.0 §13]
+ */
 export function renderAgentPrompt(item: BacklogItem): string {
   const lines = [
     `Task ${item.id}: ${item.title}`,
@@ -661,6 +701,10 @@ export function renderAgentPrompt(item: BacklogItem): string {
   return lines.join("\n");
 }
 
+/**
+ * Performs repository-wide structural and referential checks for backlog files.
+ * [SPEC: Schema v2.0 §12]
+ */
 export function validateRepo(rootDir: string): { valid: boolean; errors: string[]; warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];

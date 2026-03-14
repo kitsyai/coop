@@ -123,6 +123,10 @@ function runTimeline(options: TimelineOptions): void {
   console.log(formatTable(headers, rows));
 }
 
+/**
+ * Registers read-only visualization commands (kanban/timeline).
+ * [SPEC: Architecture v2.0 §23]
+ */
 export function registerViewCommand(program: Command): void {
   const view = program.command("view").description("Read-only views");
 
@@ -142,4 +146,3 @@ export function registerViewCommand(program: Command): void {
       runTimeline(options);
     });
 }
-

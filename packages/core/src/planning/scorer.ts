@@ -39,6 +39,10 @@ export interface ScoreContext {
   config?: CoopConfig;
 }
 
+/**
+ * Default readiness ranking weights used by `compute_score`.
+ * [SPEC: Scheduler v2.0 §4.6]
+ */
 export const DEFAULT_SCORE_WEIGHTS: ScoreWeights = {
   priority: {
     p0: 100,
@@ -205,12 +209,14 @@ function unresolved_dependencies(task: Task, graph: TaskGraph): string[] {
   });
 }
 
+/** [SPEC: Scheduler v2.0 §4.6] */
 export function priority_weight(task: Task, config?: CoopConfig): number {
   const weights = configured_weights(config);
   const priority = task.priority ?? "p2";
   return weights.priority[priority];
 }
 
+/** [SPEC: Scheduler v2.0 §4.6] */
 export function urgency_weight(
   task: Task,
   deliveries: Map<string, Delivery> | Delivery[],
@@ -229,6 +235,7 @@ export function urgency_weight(
   return 0;
 }
 
+/** [SPEC: Scheduler v2.0 §4.6] */
 export function dependency_unlock_weight(taskId: string, graph: TaskGraph, config?: CoopConfig): number {
   const weights = configured_weights(config);
   const reverse = graph.reverse.get(taskId) ?? new Set<string>();
@@ -270,6 +277,7 @@ export function dependency_unlock_weight(taskId: string, graph: TaskGraph, confi
   return directWeight + transitiveWeight;
 }
 
+/** [SPEC: Scheduler v2.0 §4.6] */
 export function critical_path_weight(taskId: string, cpm: CriticalPathResult | undefined, config?: CoopConfig): number {
   if (!cpm) return 0;
   const weights = configured_weights(config);
@@ -277,6 +285,7 @@ export function critical_path_weight(taskId: string, cpm: CriticalPathResult | u
   return isCritical ? weights.critical_path : 0;
 }
 
+/** [SPEC: Scheduler v2.0 §4.6] */
 export function determinism_weight(task: Task, config?: CoopConfig): number {
   const weights = configured_weights(config);
   const defaultDeterminism = config?.defaults?.task?.determinism ?? "medium";
@@ -284,6 +293,7 @@ export function determinism_weight(task: Task, config?: CoopConfig): number {
   return weights.determinism[determinism];
 }
 
+/** [SPEC: Scheduler v2.0 §4.6] */
 export function executor_fit_weight(task: Task, targetExecutor?: ExecutorType, config?: CoopConfig): number {
   if (!targetExecutor) return 0;
   const weights = configured_weights(config);
@@ -311,23 +321,30 @@ export function executor_fit_weight(task: Task, targetExecutor?: ExecutorType, c
   return 0;
 }
 
+/** [SPEC: Scheduler v2.0 §4.6] */
 export function type_weight(task: Task, config?: CoopConfig): number {
   const weights = configured_weights(config);
   return weights.type[task.type];
 }
 
+/** [SPEC: Scheduler v2.0 §4.6] */
 export function complexity_penalty(task: Task, config?: CoopConfig): number {
   const weights = configured_weights(config);
   const complexity = task.complexity ?? config?.defaults?.task?.complexity ?? "medium";
   return weights.complexity_penalty[complexity];
 }
 
+/** [SPEC: Scheduler v2.0 §4.6] */
 export function risk_penalty(task: Task, config?: CoopConfig): number {
   const weights = configured_weights(config);
   const level = task.risk?.level ?? "low";
   return weights.risk_penalty[level];
 }
 
+/**
+ * Computes composite scheduling score for one ready task.
+ * [SPEC: Scheduler v2.0 §4.6]
+ */
 export function compute_score(task: Task, graph: TaskGraph, context: ScoreContext = {}): number {
   const deliveries = context.deliveries ?? graph.deliveries;
   const today = context.today ?? new Date();

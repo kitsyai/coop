@@ -159,6 +159,10 @@ function track_effort(tasks: Task[]): Map<string, number> {
   return out;
 }
 
+/**
+ * Evaluates delivery feasibility from scope, dependencies, capacity, and schedule simulation.
+ * [SPEC: Scheduler v2.0 §9]
+ */
 export function analyze_feasibility(
   deliveryId: string,
   graph: TaskGraph,

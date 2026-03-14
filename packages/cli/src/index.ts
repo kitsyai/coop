@@ -41,6 +41,10 @@ function registerPhasePlaceholder(program: Command, name: string, phase: number,
     });
 }
 
+/**
+ * Builds the root Commander program and registers implemented command groups.
+ * [SPEC: Architecture v2.0 §23]
+ */
 export function createProgram(): Command {
   const program = new Command();
   program.name("coop");
@@ -105,6 +109,10 @@ function printErrorAndExit(program: Command, error: unknown): void {
   process.exitCode = 1;
 }
 
+/**
+ * Executes CLI parsing and centralized error rendering/logging.
+ * [SPEC: Architecture v2.0 §23]
+ */
 export async function runCli(argv: string[] = process.argv): Promise<void> {
   const program = createProgram();
   await program.parseAsync(argv).catch((error: unknown) => {

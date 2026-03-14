@@ -25,6 +25,10 @@ function complexity_fallback_hours(complexity: Task["complexity"] | undefined): 
   return COMPLEXITY_FALLBACK_HOURS[complexity];
 }
 
+/**
+ * Returns PERT expected effort from optimistic/expected/pessimistic triplet.
+ * [SPEC: Scheduler v2.0 §4.2]
+ */
 export function pert_hours(estimate: TaskEstimate): number {
   validateEstimateValue(estimate.optimistic_hours, "optimistic_hours");
   validateEstimateValue(estimate.expected_hours, "expected_hours");
@@ -32,12 +36,20 @@ export function pert_hours(estimate: TaskEstimate): number {
   return (estimate.optimistic_hours + 4 * estimate.expected_hours + estimate.pessimistic_hours) / 6;
 }
 
+/**
+ * Returns PERT standard deviation used for uncertainty calculations.
+ * [SPEC: Scheduler v2.0 §4.2]
+ */
 export function pert_stddev(estimate: TaskEstimate): number {
   validateEstimateValue(estimate.optimistic_hours, "optimistic_hours");
   validateEstimateValue(estimate.pessimistic_hours, "pessimistic_hours");
   return (estimate.pessimistic_hours - estimate.optimistic_hours) / 6;
 }
 
+/**
+ * Resolves effective task effort from estimate/resources/fallback heuristics.
+ * [SPEC: Scheduler v2.0 §4.1]
+ */
 export function task_effort_hours(task: Task): number {
   const humanHours = task.resources?.human_hours;
   if (typeof humanHours === "number" && Number.isFinite(humanHours)) {
@@ -54,6 +66,10 @@ export function task_effort_hours(task: Task): number {
   return complexity_fallback_hours(task.complexity);
 }
 
+/**
+ * Returns task effort with complexity-based defaults when explicit estimate is absent.
+ * [SPEC: Scheduler v2.0 §4.1]
+ */
 export function effort_or_default(task: Task, config: CoopConfig): number {
   const humanHours = task.resources?.human_hours;
   if (typeof humanHours === "number" && Number.isFinite(humanHours)) {
@@ -70,4 +86,3 @@ export function effort_or_default(task: Task, config: CoopConfig): number {
   const defaultComplexity = config.defaults?.task?.complexity;
   return complexity_fallback_hours(task.complexity ?? defaultComplexity);
 }
-

@@ -115,6 +115,10 @@ function dailyHours(memberHoursPerWeek: number): number {
   return memberHoursPerWeek / 5;
 }
 
+/**
+ * Computes net weekly human capacity after calendar and overhead adjustments.
+ * [SPEC: Architecture v2.0 §9]
+ */
 export function effective_weekly_hours(profile: HumanResource, week_start: string | Date, week_end: string | Date): number {
   const weekStart = toDate(week_start);
   const weekEnd = toDate(week_end);
@@ -156,6 +160,10 @@ function addSlot(slots: Map<string, Map<number, number>>, trackId: string, week:
   slots.set(key, byWeek);
 }
 
+/**
+ * Builds per-track weekly capacity and AI token ledgers for a delivery horizon.
+ * [SPEC: Scheduler v2.0 §3 Stage 4]
+ */
 export function build_capacity_ledger(
   delivery: Delivery,
   resources: Map<string, ResourceProfile> | ResourceProfile[],
@@ -211,6 +219,10 @@ function findTrackSlots(ledger: CapacityLedger, trackId: string | undefined): Ma
   return ledger.slots.get(normalized) ?? ledger.slots.get("unassigned") ?? null;
 }
 
+/**
+ * Attempts to allocate task effort into contiguous weekly slots for its track.
+ * [SPEC: Scheduler v2.0 §3 Stage 4]
+ */
 export function allocate(ledger: CapacityLedger, task: Task, start_week: number): AllocationResult {
   const trackSlots = findTrackSlots(ledger, task.track);
   if (!trackSlots) {
@@ -241,6 +253,10 @@ export function allocate(ledger: CapacityLedger, task: Task, start_week: number)
   };
 }
 
+/**
+ * Validates current in-progress count against track max concurrent limit.
+ * [SPEC: Architecture v2.0 §8]
+ */
 export function check_wip(track: Track | undefined, graph: TaskGraph): boolean {
   if (!track) return true;
   const limit = track.constraints?.max_concurrent_tasks;
@@ -257,6 +273,10 @@ export function check_wip(track: Track | undefined, graph: TaskGraph): boolean {
   return inProgressCount < Number(limit);
 }
 
+/**
+ * Reserves AI token budget for an AI/hybrid task on a given execution day.
+ * [SPEC: Scheduler v2.0 §4.6]
+ */
 export function allocate_ai(ledger: CapacityLedger, task: Task, day: string, fallback_tokens = 50_000): AllocationResult {
   const tokensNeeded =
     task.resources?.ai_tokens ?? task.execution?.constraints?.max_tokens ?? fallback_tokens;

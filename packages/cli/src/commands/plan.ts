@@ -152,6 +152,10 @@ function runPlanCapacity(trackArg: string, options: PlanCapacityOptions): void {
   );
 }
 
+/**
+ * Registers delivery feasibility and capacity planning commands.
+ * [SPEC: Architecture v2.0 §23, Scheduler v2.0 §9]
+ */
 export function registerPlanCommand(program: Command): void {
   const plan = program.command("plan").description("Planning commands");
 
@@ -173,4 +177,3 @@ export function registerPlanCommand(program: Command): void {
       runPlanCapacity(track, options);
     });
 }
-
