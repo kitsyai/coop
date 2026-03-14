@@ -9,6 +9,7 @@ Current implemented command families:
 - `coop create idea ...`
 - `coop create track ...`
 - `coop create delivery ... [--commit] [--user <user>] [--force]`
+- `coop assign task <id> --to <assignee> [--actor <actor>]`
 - `coop list tasks|ideas|alias ...`
 - `coop show task|idea ...`
 - `coop transition task ... [--user <user>] [--force]`
@@ -16,6 +17,7 @@ Current implemented command families:
 - `coop index status|rebuild`
 - `coop plan delivery <name>`
 - `coop plan capacity <track>`
+- `coop status [--today <date>]`
 - `coop view kanban`
 - `coop view timeline --delivery <name>`
 - `coop migrate --dry-run --to 2`
@@ -25,7 +27,7 @@ Current implemented command families:
 - `coop config id.naming "<TYPE>-<USER>-<YYMMDD>-<RAND>"`
 
 Known limitations:
-- `run`, `assign`, `status`, `ext` are placeholders for future phases.
+- `run` and `ext` are placeholders for future phases.
 - Authorization is advisory and config-driven (`.coop/config.yml -> authorization`).
 - Plugin runtime supports manifest triggers under `.coop/plugins/*.yml` (webhook + console actions).
 

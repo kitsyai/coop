@@ -322,9 +322,9 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(indexStatusVerbose);
     expect(indexStatusVerbose.output).toContain("fresh");
     assertSuccess(await runInRepo(repoRoot, ["run"]));
-    assertSuccess(await runInRepo(repoRoot, ["assign"]));
+    assertSuccess(await runInRepo(repoRoot, ["assign", "task", "T-101", "--to", "dev1", "--actor", "lead-user"]));
     assertSuccess(await runInRepo(repoRoot, ["index"]));
-    assertSuccess(await runInRepo(repoRoot, ["status"]));
+    assertSuccess(await runInRepo(repoRoot, ["status", "--today", "2026-03-10"]));
     assertSuccess(await runInRepo(repoRoot, ["ext"]));
   });
 

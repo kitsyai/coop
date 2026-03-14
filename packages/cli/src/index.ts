@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Command } from "commander";
 
 import { registerAliasCommand } from "./commands/alias";
+import { registerAssignCommand } from "./commands/assign";
 import { registerConfigCommand } from "./commands/config";
 import { registerCreateCommand } from "./commands/create";
 import { registerGraphCommand } from "./commands/graph";
@@ -16,6 +17,7 @@ import { registerLogCommand } from "./commands/log";
 import { registerMigrateCommand } from "./commands/migrate";
 import { registerPlanCommand } from "./commands/plan";
 import { registerShowCommand } from "./commands/show";
+import { registerStatusCommand } from "./commands/status";
 import { registerTransitionCommand } from "./commands/transition";
 import { registerViewCommand } from "./commands/view";
 import { runPostMergeValidate } from "./hooks/post-merge-validate";
@@ -57,6 +59,7 @@ export function createProgram(): Command {
 
   registerInitCommand(program);
   registerCreateCommand(program);
+  registerAssignCommand(program);
   registerAliasCommand(program);
   registerConfigCommand(program);
   registerListCommand(program);
@@ -67,11 +70,10 @@ export function createProgram(): Command {
   registerLogCommand(program);
   registerMigrateCommand(program);
   registerPlanCommand(program);
+  registerStatusCommand(program);
   registerViewCommand(program);
 
   registerPhasePlaceholder(program, "run", 4, "Runbook execution commands");
-  registerPhasePlaceholder(program, "assign", 3, "Task assignment commands");
-  registerPhasePlaceholder(program, "status", 3, "Project status dashboard");
   registerPhasePlaceholder(program, "ext", 3, "Plugin extension commands");
 
   const hooks = program.command("hook");
