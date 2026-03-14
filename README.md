@@ -25,9 +25,9 @@ pnpm test
 
 ## Implementation Status
 
-- Completed: Phase 0, Phase 1, Phase 2
+- Completed: Phase 0, Phase 1, Phase 2, Phase 3.1, Phase 3.2, Phase 3.3
 - Quality gates completed: Q.1 (coverage audit), Q.2 (documentation sync), Q.3 (performance benchmark)
-- Next: Phase 3.1 (event system)
+- Next: Phase 3.4 (indexing engine)
 
 ## Working Commands
 
@@ -49,6 +49,7 @@ coop show idea IDEA-100
 
 # Workflow and graph
 coop transition task PM-100 in_progress
+coop transition task PM-100 done --user contrib-user --force
 coop graph validate
 coop graph next --delivery MVP
 coop graph critical-path MVP
@@ -83,6 +84,9 @@ coop config index.data json
 # Customize ID naming template
 coop config id.naming "<TYPE>-<USER>-<YYMMDD>-<RAND>"
 coop config id.naming "<TRACK>-<SEQ>"
+
+# Advisory authorization checks (config-driven)
+coop create delivery --name "Q2 Release" --commit --user lead-user
 ```
 
 ## Specifications

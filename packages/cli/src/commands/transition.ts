@@ -1,13 +1,15 @@
 import path from "node:path";
 
-import { TaskStatus, load_graph, parseTaskFile, transition, validateStructural, writeTask } from "@kitsy/coop-core";
+import { TaskStatus, check_permission, load_auth_config, load_graph, parseTaskFile, transition, validateStructural, writeTask } from "@kitsy/coop-core";
 import type { Command } from "commander";
 
 import { resolveReference } from "../utils/aliases";
-import { coopDir, resolveRepoRoot } from "../utils/repo";
+import { coopDir, defaultCoopAuthor, readCoopConfig, resolveRepoRoot } from "../utils/repo";
 
 type TransitionTaskOptions = {
   actor?: string;
+  user?: string;
+  force?: boolean;
 };
 
 function dependencyStatusMapForTask(
@@ -33,6 +35,8 @@ export function registerTransitionCommand(program: Command): void {
     .argument("<id>", "Task ID")
     .argument("<status>", "Target status")
     .option("--actor <actor>", "Actor performing the transition")
+    .option("--user <user>", "Current user for advisory authorization checks")
+    .option("--force", "Override advisory authorization checks")
     .action((id: string, status: string, options: TransitionTaskOptions) => {
       const target = status.toLowerCase();
       if (!Object.values(TaskStatus).includes(target as (typeof TaskStatus)[keyof typeof TaskStatus])) {
@@ -46,11 +50,25 @@ export function registerTransitionCommand(program: Command): void {
       if (!existing) {
         throw new Error(`Task '${reference.id}' not found.`);
       }
+      const user = options.user?.trim() || defaultCoopAuthor(root);
+      const auth = load_auth_config(readCoopConfig(root).raw);
+      const allowed = check_permission(user, "transition_task", {
+        config: auth,
+        taskOwner: existing.assignee ?? null,
+      });
+      if (!allowed) {
+        if (!options.force) {
+          throw new Error(
+            `User '${user}' is not permitted to transition task '${reference.id}'. Re-run with --force to override.`,
+          );
+        }
+        console.warn(`[COOP][auth] override: user '${user}' forced transition_task on '${reference.id}'.`);
+      }
 
       const filePath = path.join(root, ...reference.file.split("/"));
       const parsed = parseTaskFile(filePath);
       const result = transition(parsed.task, target as (typeof TaskStatus)[keyof typeof TaskStatus], {
-        actor: options.actor,
+        actor: options.actor ?? user,
         dependencyStatuses: dependencyStatusMapForTask(reference.id, graph),
       });
 

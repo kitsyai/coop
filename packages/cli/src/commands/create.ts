@@ -7,6 +7,8 @@ import {
   IdeaStatus,
   TaskStatus,
   TaskType,
+  check_permission,
+  load_auth_config,
   parseTaskFile,
   writeYamlFile,
   stringifyFrontmatter,
@@ -66,12 +68,15 @@ type CreateDeliveryOptions = {
   id?: string;
   name?: string;
   status?: string;
+  commit?: boolean;
   targetDate?: string;
   budgetHours?: string;
   budgetCost?: string;
   profiles?: string;
   scope?: string;
   exclude?: string;
+  user?: string;
+  force?: boolean;
   interactive?: boolean;
 };
 
@@ -329,24 +334,54 @@ export function registerCreateCommand(program: Command): void {
     .option("--id <id>", "Delivery id")
     .option("--name <name>", "Delivery name")
     .option("--status <status>", `Delivery status (${Object.values(DeliveryStatus).join(", ")})`)
+    .option("--commit", "Create delivery directly in committed state")
     .option("--target-date <date>", "Target date (YYYY-MM-DD)")
     .option("--budget-hours <hours>", "Engineering budget hours")
     .option("--budget-cost <usd>", "Cost budget in USD")
     .option("--profiles <profiles>", "Comma-separated capacity profile ids")
     .option("--scope <ids>", "Comma-separated task ids to include in scope")
     .option("--exclude <ids>", "Comma-separated task ids to exclude from scope")
+    .option("--user <user>", "Current user for advisory authorization checks")
+    .option("--force", "Override advisory authorization checks")
     .option("--interactive", "Prompt for optional fields")
     .action(async (nameArg: string | undefined, options: CreateDeliveryOptions) => {
       const root = resolveRepoRoot();
       const coop = ensureCoopInitialized(root);
       const interactive = Boolean(options.interactive);
+      const user = options.user?.trim() || defaultCoopAuthor(root);
+      const config = readCoopConfig(root);
+      const auth = load_auth_config(config.raw);
 
       const name = options.name?.trim() || nameArg?.trim() || (await ask("Delivery name"));
       if (!name) throw new Error("Delivery name is required.");
 
-      const status = (options.status?.trim() || (interactive ? await ask("Delivery status", "planning") : "planning")).toLowerCase();
+      const requestedStatus = (
+        options.status?.trim() || (interactive ? await ask("Delivery status", "planning") : "planning")
+      ).toLowerCase();
+      if (options.commit && options.status && requestedStatus !== DeliveryStatus.committed) {
+        throw new Error("Cannot combine --commit with --status that is not 'committed'.");
+      }
+      const status = options.commit ? DeliveryStatus.committed : requestedStatus;
       if (!Object.values(DeliveryStatus).includes(status as Delivery["status"])) {
         throw new Error(`Invalid delivery status '${status}'.`);
+      }
+      const canCreateDelivery = check_permission(user, "create_delivery", { config: auth });
+      if (!canCreateDelivery) {
+        if (!options.force) {
+          throw new Error(`User '${user}' is not permitted to create deliveries. Re-run with --force to override.`);
+        }
+        console.warn(`[COOP][auth] override: user '${user}' forced create_delivery for '${name}'.`);
+      }
+      if (status === DeliveryStatus.committed) {
+        const canCommitDelivery = check_permission(user, "commit_delivery", { config: auth });
+        if (!canCommitDelivery) {
+          if (!options.force) {
+            throw new Error(
+              `User '${user}' is not permitted to commit deliveries. Re-run with --force to override.`,
+            );
+          }
+          console.warn(`[COOP][auth] override: user '${user}' forced commit_delivery for '${name}'.`);
+        }
       }
 
       const targetDate =
@@ -417,7 +452,6 @@ export function registerCreateCommand(program: Command): void {
       const existingIds = listDeliveryFiles(root).map((filePath) =>
         path.basename(filePath).replace(/\.(yml|yaml|md)$/i, ""),
       );
-      const config = readCoopConfig(root);
       const idPrefixesRaw =
         typeof config.raw.id_prefixes === "object" && config.raw.id_prefixes !== null
           ? (config.raw.id_prefixes as Record<string, unknown>)

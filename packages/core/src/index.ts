@@ -14,6 +14,7 @@ export type {
 
 export * from "./graph";
 export * from "./events";
+export * from "./auth";
 export * from "./models";
 export * from "./parser";
 export * from "./planning";

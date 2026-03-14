@@ -59,6 +59,55 @@ function setDependsOn(repoDir: string, taskId: string, dependsOn: string[]): voi
   fs.writeFileSync(filePath, ["---", ...normalized, "---", ...bodyLines].join("\n"), "utf8");
 }
 
+function setTaskAssignee(repoDir: string, taskId: string, assignee: string): void {
+  const filePath = path.join(repoDir, ".coop", "tasks", `${taskId}.md`);
+  const content = fs.readFileSync(filePath, "utf8");
+  const lines = content.split(/\r?\n/);
+  const open = lines.indexOf("---");
+  const close = lines.indexOf("---", open + 1);
+  if (open !== 0 || close < 0) {
+    throw new Error(`Invalid frontmatter in ${filePath}`);
+  }
+
+  const frontmatterLines = lines.slice(open + 1, close);
+  const bodyLines = lines.slice(close + 1);
+  const normalized: string[] = [];
+  for (let i = 0; i < frontmatterLines.length; i += 1) {
+    const line = frontmatterLines[i] ?? "";
+    if (line.startsWith("assignee:")) {
+      continue;
+    }
+    normalized.push(line);
+  }
+
+  const trackIndex = normalized.findIndex((line) => line.startsWith("track:"));
+  if (trackIndex >= 0) {
+    normalized.splice(trackIndex + 1, 0, `assignee: ${assignee}`);
+  } else {
+    normalized.push(`assignee: ${assignee}`);
+  }
+  fs.writeFileSync(filePath, ["---", ...normalized, "---", ...bodyLines].join("\n"), "utf8");
+}
+
+function enableAuthorization(repoDir: string): void {
+  const configPath = path.join(repoDir, ".coop", "config.yml");
+  fs.appendFileSync(
+    configPath,
+    [
+      "",
+      "authorization:",
+      "  enabled: true",
+      "  assignments:",
+      "    admin-user: admin",
+      "    lead-user: lead",
+      "    contrib-user: contributor",
+      "    viewer-user: viewer",
+      "",
+    ].join("\n"),
+    "utf8",
+  );
+}
+
 function writeBackendResourceProfile(repoDir: string): void {
   fs.writeFileSync(
     path.join(repoDir, ".coop", "resources", "backend_team.yml"),
@@ -88,11 +137,15 @@ async function runInRepo(repoRoot: string, args: string[]): Promise<CliResult> {
   const stderr: string[] = [];
   const originalLog = console.log;
   const originalError = console.error;
+  const originalWarn = console.warn;
 
   console.log = (...values: unknown[]) => {
     stdout.push(util.format(...values));
   };
   console.error = (...values: unknown[]) => {
+    stderr.push(util.format(...values));
+  };
+  console.warn = (...values: unknown[]) => {
     stderr.push(util.format(...values));
   };
 
@@ -106,6 +159,7 @@ async function runInRepo(repoRoot: string, args: string[]): Promise<CliResult> {
   } finally {
     console.log = originalLog;
     console.error = originalError;
+    console.warn = originalWarn;
     process.chdir(previousCwd);
     process.argv = previousArgv;
     process.env.COOP_ID_NAMESPACE = previousNamespace;
@@ -266,5 +320,111 @@ describe.sequential("CLI runtime", () => {
     const verbose = await runInRepo(repoRoot, ["log", "--last", "--verbose"]);
     assertSuccess(verbose);
     expect(verbose.output).toMatch(/\n\s*at\s+/);
+  });
+
+  it("enforces advisory authorization on transitions and delivery commit", async () => {
+    const repoRoot = makeRepo("coop-cli-auth-");
+    tempRoots.push(repoRoot);
+
+    assertSuccess(await runInRepo(repoRoot, ["init"]));
+    enableAuthorization(repoRoot);
+
+    assertSuccess(
+      await runInRepo(repoRoot, [
+        "create",
+        "task",
+        "--id",
+        "AUTH-101",
+        "--title",
+        "Secure transition",
+        "--type",
+        "feature",
+        "--status",
+        "todo",
+        "--track",
+        "backend",
+      ]),
+    );
+    setTaskAssignee(repoRoot, "AUTH-101", "contrib-user");
+
+    const contributorOwn = await runInRepo(repoRoot, ["transition", "task", "AUTH-101", "in_progress", "--user", "contrib-user"]);
+    assertSuccess(contributorOwn);
+
+    setTaskAssignee(repoRoot, "AUTH-101", "lead-user");
+    const contributorOther = await runInRepo(repoRoot, ["transition", "task", "AUTH-101", "in_review", "--user", "contrib-user"]);
+    expect(contributorOther.code).toBe(1);
+    expect(contributorOther.output).toContain("is not permitted to transition task");
+
+    const viewerTransition = await runInRepo(repoRoot, ["transition", "task", "AUTH-101", "in_review", "--user", "viewer-user"]);
+    expect(viewerTransition.code).toBe(1);
+    expect(viewerTransition.output).toContain("is not permitted to transition task");
+
+    const forcedTransition = await runInRepo(repoRoot, [
+      "transition",
+      "task",
+      "AUTH-101",
+      "in_review",
+      "--user",
+      "viewer-user",
+      "--force",
+    ]);
+    assertSuccess(forcedTransition);
+    expect(forcedTransition.output).toContain("[COOP][auth] override: user 'viewer-user' forced transition_task");
+
+    const viewerCreateDelivery = await runInRepo(repoRoot, [
+      "create",
+      "delivery",
+      "--id",
+      "AUTH-DEL-1",
+      "--name",
+      "Restricted delivery",
+      "--user",
+      "viewer-user",
+    ]);
+    expect(viewerCreateDelivery.code).toBe(1);
+    expect(viewerCreateDelivery.output).toContain("is not permitted to create deliveries");
+
+    const adminCommitDelivery = await runInRepo(repoRoot, [
+      "create",
+      "delivery",
+      "--id",
+      "AUTH-DEL-2",
+      "--name",
+      "Admin committed delivery",
+      "--commit",
+      "--user",
+      "admin-user",
+    ]);
+    assertSuccess(adminCommitDelivery);
+
+    const viewerCommitDenied = await runInRepo(repoRoot, [
+      "create",
+      "delivery",
+      "--id",
+      "AUTH-DEL-3",
+      "--name",
+      "Viewer committed delivery",
+      "--commit",
+      "--user",
+      "viewer-user",
+    ]);
+    expect(viewerCommitDenied.code).toBe(1);
+    expect(viewerCommitDenied.output).toContain("is not permitted to create deliveries");
+
+    const forcedViewerCommit = await runInRepo(repoRoot, [
+      "create",
+      "delivery",
+      "--id",
+      "AUTH-DEL-4",
+      "--name",
+      "Viewer forced delivery",
+      "--commit",
+      "--user",
+      "viewer-user",
+      "--force",
+    ]);
+    assertSuccess(forcedViewerCommit);
+    expect(forcedViewerCommit.output).toContain("[COOP][auth] override: user 'viewer-user' forced create_delivery");
+    expect(forcedViewerCommit.output).toContain("[COOP][auth] override: user 'viewer-user' forced commit_delivery");
   });
 });
