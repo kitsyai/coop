@@ -17,7 +17,9 @@ import { registerPlanCommand } from "./commands/plan";
 import { registerShowCommand } from "./commands/show";
 import { registerTransitionCommand } from "./commands/transition";
 import { registerViewCommand } from "./commands/view";
+import { runPostMergeValidate } from "./hooks/post-merge-validate";
 import { runPreCommitChecks } from "./hooks/pre-commit";
+import { runMergeDriver } from "./merge-driver";
 import { logCliError } from "./utils/logger";
 import { printNotImplemented } from "./utils/not-implemented";
 
@@ -88,6 +90,34 @@ export function createProgram(): Command {
       if (result.errors.length === 0) {
         console.log("[COOP] pre-commit checks passed.");
       }
+    });
+
+  hooks
+    .command("post-merge")
+    .option("--repo <path>", "Repository root", process.cwd())
+    .action((options: { repo?: string }) => {
+      const repoRoot = options.repo ?? process.cwd();
+      const result = runPostMergeValidate(repoRoot);
+      for (const warning of result.warnings) {
+        console.warn(warning);
+      }
+      if (result.warnings.length === 0) {
+        console.log("[COOP] post-merge validation passed.");
+      }
+    });
+
+  program
+    .command("merge-driver")
+    .description("Internal merge driver command")
+    .argument("<kind>", "Entity kind: task|delivery")
+    .argument("<ancestor>", "Path to ancestor file")
+    .argument("<ours>", "Path to our version")
+    .argument("<theirs>", "Path to their version")
+    .action((kind: string, ancestor: string, ours: string, theirs: string) => {
+      if (kind !== "task" && kind !== "delivery") {
+        throw new Error(`Unsupported merge kind '${kind}'. Expected task|delivery.`);
+      }
+      process.exitCode = runMergeDriver(kind, ancestor, ours, theirs);
     });
 
   return program;

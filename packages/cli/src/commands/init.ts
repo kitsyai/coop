@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 
 import { CURRENT_SCHEMA_VERSION, write_schema_version } from "@kitsy/coop-core";
 import type { Command } from "commander";
 
 import { installPreCommitHook } from "../hooks/pre-commit";
+import { installPostMergeHook } from "../hooks/post-merge-validate";
 import { coopDir, resolveRepoRoot } from "../utils/repo";
 
 const DEFAULT_CONFIG = `version: 2
@@ -118,6 +120,51 @@ function ensureGitignoreEntry(root: string, entry: string): void {
   }
 }
 
+function ensureGitattributesEntry(root: string, entry: string): void {
+  const attrsPath = path.join(root, ".gitattributes");
+  if (!fs.existsSync(attrsPath)) {
+    fs.writeFileSync(attrsPath, `${entry}\n`, "utf8");
+    return;
+  }
+  const content = fs.readFileSync(attrsPath, "utf8");
+  const lines = content.split(/\r?\n/).map((line) => line.trim());
+  if (!lines.includes(entry)) {
+    const suffix = content.endsWith("\n") ? "" : "\n";
+    fs.writeFileSync(attrsPath, `${content}${suffix}${entry}\n`, "utf8");
+  }
+}
+
+function setGitConfig(root: string, key: string, value: string): boolean {
+  const result = spawnSync("git", ["config", "--local", key, value], {
+    cwd: root,
+    encoding: "utf8",
+    windowsHide: true,
+  });
+  return (result.status ?? 1) === 0;
+}
+
+function installMergeDrivers(root: string): string {
+  const entries = [
+    ".coop/tasks/*.md merge=coop-task",
+    ".coop/deliveries/*.yml merge=coop-delivery",
+  ];
+  for (const entry of entries) {
+    ensureGitattributesEntry(root, entry);
+  }
+
+  const configured = [
+    setGitConfig(root, "merge.coop-task.name", "COOP task merge driver"),
+    setGitConfig(root, "merge.coop-task.driver", "coop merge-driver task %O %A %B"),
+    setGitConfig(root, "merge.coop-delivery.name", "COOP delivery merge driver"),
+    setGitConfig(root, "merge.coop-delivery.driver", "coop merge-driver delivery %O %A %B"),
+  ];
+
+  if (configured.every(Boolean)) {
+    return "Registered git merge drivers (coop-task, coop-delivery).";
+  }
+  return "Updated .gitattributes but could not register merge drivers in git config.";
+}
+
 export function registerInitCommand(program: Command): void {
   program
     .command("init")
@@ -153,14 +200,21 @@ export function registerInitCommand(program: Command): void {
       writeIfMissing(path.join(coop, "templates/task.md"), TASK_TEMPLATE);
       writeIfMissing(path.join(coop, "templates/idea.md"), IDEA_TEMPLATE);
       ensureGitignoreEntry(root, ".coop/.index/");
-      const hook = installPreCommitHook(root);
+      const preCommitHook = installPreCommitHook(root);
+      const postMergeHook = installPostMergeHook(root);
+      const mergeDrivers = installMergeDrivers(root);
 
       console.log("Initialized COOP workspace.");
       console.log(`- Root: ${root}`);
-      console.log(`- ${hook.message}`);
-      if (hook.installed) {
-        console.log(`- Hook: ${path.relative(root, hook.hookPath)}`);
+      console.log(`- ${preCommitHook.message}`);
+      if (preCommitHook.installed) {
+        console.log(`- Hook: ${path.relative(root, preCommitHook.hookPath)}`);
       }
+      console.log(`- ${postMergeHook.message}`);
+      if (postMergeHook.installed) {
+        console.log(`- Hook: ${path.relative(root, postMergeHook.hookPath)}`);
+      }
+      console.log(`- ${mergeDrivers}`);
       console.log("- Next steps:");
       console.log('  1. coop create idea "Describe the idea"');
       console.log('  2. coop create task "Describe the task"');
