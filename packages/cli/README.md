@@ -17,6 +17,7 @@ Current implemented command families:
 - `coop graph validate|next|show|critical-path ...`
 - `coop index status|rebuild`
 - `coop plan delivery <name>`
+- `coop plan delivery <name> --monte-carlo [--iterations <n>]`
 - `coop plan capacity <track>`
 - `coop status [--today <date>]`
 - `coop view kanban`

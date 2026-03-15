@@ -1,6 +1,6 @@
 import chalk from "chalk";
 import type { Command } from "commander";
-import { analyze_feasibility, load_graph } from "@kitsy/coop-core";
+import { analyze_feasibility, load_graph, monte_carlo_forecast } from "@kitsy/coop-core";
 
 import { coopDir, resolveRepoRoot } from "../utils/repo";
 import { formatTable } from "../utils/table";
@@ -8,6 +8,9 @@ import { resolveDelivery } from "../utils/delivery";
 
 type PlanDeliveryOptions = {
   today?: string;
+  monteCarlo?: boolean;
+  iterations?: string;
+  workers?: string;
 };
 
 type PlanCapacityOptions = {
@@ -104,6 +107,49 @@ function runPlanDelivery(deliveryName: string, options: PlanDeliveryOptions): vo
     }
   }
 
+  if (options.monteCarlo) {
+    const iterations =
+      options.iterations && options.iterations.trim().length > 0 ? Number(options.iterations) : undefined;
+    const workers =
+      options.workers && options.workers.trim().length > 0 ? Number(options.workers) : undefined;
+    const forecast = monte_carlo_forecast(delivery, graph, {
+      today: options.today ?? new Date(),
+      iterations: Number.isInteger(iterations) && Number(iterations) > 0 ? Number(iterations) : undefined,
+      workers: Number.isInteger(workers) && Number(workers) > 0 ? Number(workers) : undefined,
+    });
+
+    lines.push("");
+    lines.push(`Monte Carlo Forecast (${forecast.successful_iterations}/${forecast.iterations} successful)`);
+    lines.push(`P50: ${forecast.p50 ?? "-"}`);
+    lines.push(`P75: ${forecast.p75 ?? "-"}`);
+    lines.push(`P85: ${forecast.p85 ?? "-"}`);
+    lines.push(`P95: ${forecast.p95 ?? "-"}`);
+    lines.push(`Mean: ${forecast.mean_date ?? "-"} | Stddev: ${forecast.stddev_days.toFixed(2)} days`);
+    if (forecast.probability_by_target != null && result.summary.dates.target) {
+      lines.push(
+        `Probability by target (${result.summary.dates.target}): ${Math.round(
+          forecast.probability_by_target * 100,
+        )}%`,
+      );
+    }
+    if (forecast.histogram.length > 0) {
+      lines.push("");
+      lines.push("Histogram");
+      lines.push(
+        formatTable(
+          ["Week", "Start", "End", "Runs", "Probability"],
+          forecast.histogram.slice(0, 12).map((bucket) => [
+            String(bucket.week_index),
+            bucket.start_date,
+            bucket.end_date,
+            String(bucket.count),
+            formatPercent(bucket.probability),
+          ]),
+        ),
+      );
+    }
+  }
+
   console.log(lines.join("\n"));
 }
 
@@ -164,6 +210,9 @@ export function registerPlanCommand(program: Command): void {
     .description("Analyze delivery feasibility")
     .argument("<name>", "Delivery id or name")
     .option("--today <date>", "Evaluation date (YYYY-MM-DD)")
+    .option("--monte-carlo", "Run Monte Carlo schedule forecast")
+    .option("--iterations <n>", "Monte Carlo iterations (default 10000)")
+    .option("--workers <n>", "Worker count hint (default 4)")
     .action((name: string, options: PlanDeliveryOptions) => {
       runPlanDelivery(name, options);
     });

@@ -1,6 +1,14 @@
+import { fileURLToPath } from "node:url";
+
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      "@kitsy/coop-core": fileURLToPath(new URL("./packages/core/src/index.ts", import.meta.url)),
+      "@kitsy/coop-ai": fileURLToPath(new URL("./packages/ai/src/index.ts", import.meta.url)),
+    },
+  },
   test: {
     include: ["packages/**/src/**/__tests__/**/*.test.ts"],
     environment: "node",

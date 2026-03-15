@@ -61,6 +61,7 @@ coop graph critical-path MVP
 
 # Planning and views
 coop plan delivery MVP
+coop plan delivery MVP --monte-carlo --iterations 5000
 coop plan capacity backend
 coop view kanban
 coop view timeline --delivery MVP

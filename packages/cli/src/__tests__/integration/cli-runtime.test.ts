@@ -316,6 +316,18 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(await runInRepo(repoRoot, ["graph", "next", "--delivery", "MVP", "--today", "2026-03-10"]));
     assertSuccess(await runInRepo(repoRoot, ["graph", "critical-path", "MVP"]));
     assertSuccess(await runInRepo(repoRoot, ["plan", "delivery", "MVP", "--today", "2026-03-10"]));
+    const monteCarlo = await runInRepo(repoRoot, [
+      "plan",
+      "delivery",
+      "MVP",
+      "--today",
+      "2026-03-10",
+      "--monte-carlo",
+      "--iterations",
+      "200",
+    ]);
+    assertSuccess(monteCarlo);
+    expect(monteCarlo.output).toContain("Monte Carlo Forecast");
     assertSuccess(await runInRepo(repoRoot, ["plan", "capacity", "backend", "--today", "2026-03-10"]));
     assertSuccess(await runInRepo(repoRoot, ["view", "kanban"]));
     assertSuccess(await runInRepo(repoRoot, ["view", "timeline", "--delivery", "MVP", "--today", "2026-03-10"]));

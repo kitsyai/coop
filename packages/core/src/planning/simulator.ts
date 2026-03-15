@@ -2,6 +2,7 @@ import type { Delivery } from "../models/delivery";
 import type { Task } from "../models/task";
 import type { TaskGraph } from "../graph/types";
 import { allocate, build_capacity_ledger, type CapacityLedger } from "./capacity";
+import { sample_task_hours } from "./sampling";
 
 const DEFAULT_COMPLEXITY: NonNullable<Task["complexity"]> = "medium";
 
@@ -31,6 +32,34 @@ export interface SimulationResult {
   };
 }
 
+export interface MonteCarloOptions {
+  iterations?: number;
+  workers?: number;
+  today?: string | Date;
+  rng?: () => number;
+}
+
+export interface MonteCarloHistogramBucket {
+  week_index: number;
+  start_date: string;
+  end_date: string;
+  count: number;
+  probability: number;
+}
+
+export interface MonteCarloResult {
+  iterations: number;
+  successful_iterations: number;
+  p50: string | null;
+  p75: string | null;
+  p85: string | null;
+  p95: string | null;
+  mean_date: string | null;
+  stddev_days: number;
+  probability_by_target: number | null;
+  histogram: MonteCarloHistogramBucket[];
+}
+
 function asDate(value: string | Date): Date {
   if (value instanceof Date) return new Date(value.getTime());
   const parsed = new Date(`${value}T00:00:00.000Z`);
@@ -57,6 +86,10 @@ function addDays(date: Date, days: number): Date {
   const out = new Date(date.getTime());
   out.setUTCDate(out.getUTCDate() + days);
   return out;
+}
+
+function addWeeks(date: Date, weeks: number): Date {
+  return addDays(date, weeks * 7);
 }
 
 function week_to_date(today: string | Date, week: number): string {
@@ -283,5 +316,148 @@ export function simulate_schedule(
     projected_completion: latestEnd >= 0 ? week_to_date(today, latestEnd) : isoDate(asDate(today)),
     total_weeks: latestEnd >= 0 ? latestEnd + 1 : 0,
     utilization_by_track: compute_utilization(initialLedger, ledger, tracks),
+  };
+}
+
+function percentile(sorted: number[], ratio: number): number {
+  if (sorted.length === 0) return Number.NaN;
+  const index = Math.min(sorted.length - 1, Math.max(0, Math.floor((sorted.length - 1) * ratio)));
+  return sorted[index] ?? Number.NaN;
+}
+
+function mean(values: number[]): number {
+  if (values.length === 0) return Number.NaN;
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function stddev(values: number[], avg: number): number {
+  if (values.length === 0) return Number.NaN;
+  const variance =
+    values.reduce((sum, value) => sum + Math.pow(value - avg, 2), 0) / values.length;
+  return Math.sqrt(variance);
+}
+
+function toDayOffset(origin: Date, value: string): number {
+  const target = asDate(value);
+  return Math.round((target.getTime() - origin.getTime()) / (24 * 60 * 60 * 1000));
+}
+
+function fromDayOffset(origin: Date, offset: number): string {
+  return isoDate(addDays(origin, offset));
+}
+
+function cloneSampledGraph(graph: TaskGraph, rng: () => number): TaskGraph {
+  const nodes = new Map<string, Task>();
+  for (const [taskId, task] of graph.nodes.entries()) {
+    const sampledHours = sample_task_hours(task, rng);
+    const resources = {
+      ...(task.resources ?? {}),
+      human_hours: sampledHours,
+    };
+    nodes.set(taskId, {
+      ...task,
+      resources,
+    });
+  }
+
+  return {
+    nodes,
+    forward: graph.forward,
+    reverse: graph.reverse,
+    topological_order: graph.topological_order,
+    tracks: graph.tracks,
+    resources: graph.resources,
+    deliveries: graph.deliveries,
+  };
+}
+
+function buildHistogram(
+  offsets: number[],
+  origin: Date,
+  total: number,
+): MonteCarloHistogramBucket[] {
+  if (offsets.length === 0 || total <= 0) return [];
+  const buckets = new Map<number, number>();
+  for (const offset of offsets) {
+    const week = Math.max(0, Math.floor(offset / 7));
+    buckets.set(week, (buckets.get(week) ?? 0) + 1);
+  }
+
+  return Array.from(buckets.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([week, count]) => ({
+      week_index: week,
+      start_date: isoDate(addWeeks(origin, week)),
+      end_date: isoDate(addDays(addWeeks(origin, week + 1), -1)),
+      count,
+      probability: count / total,
+    }));
+}
+
+/**
+ * Runs Monte Carlo schedule simulations and returns probabilistic completion forecasts.
+ * [SPEC: Scheduler v2.0 Â§10.1]
+ */
+export function monte_carlo_forecast(
+  delivery: Delivery,
+  graph: TaskGraph,
+  options: MonteCarloOptions = {},
+): MonteCarloResult {
+  const iterations =
+    typeof options.iterations === "number" && Number.isInteger(options.iterations) && options.iterations > 0
+      ? options.iterations
+      : 10_000;
+  const today = options.today ?? new Date();
+  const origin = startOfWeek(asDate(today));
+  const rng = options.rng ?? Math.random;
+
+  const include = new Set(delivery.scope.include);
+  for (const excluded of delivery.scope.exclude) {
+    include.delete(excluded);
+  }
+
+  const completionOffsets: number[] = [];
+  for (let i = 0; i < iterations; i += 1) {
+    const sampledGraph = cloneSampledGraph(graph, rng);
+    const sampledTasks = Array.from(include)
+      .map((id) => sampledGraph.nodes.get(id))
+      .filter((task): task is Task => Boolean(task))
+      .filter((task) => task.status !== "done" && task.status !== "canceled");
+    if (sampledTasks.length === 0) {
+      completionOffsets.push(0);
+      continue;
+    }
+
+    const simulated = simulate_schedule(sampledTasks, sampledGraph, delivery, today);
+    if (!simulated.projected_completion || simulated.error) {
+      continue;
+    }
+    completionOffsets.push(toDayOffset(origin, simulated.projected_completion));
+  }
+
+  const sorted = [...completionOffsets].sort((a, b) => a - b);
+  const p50Value = percentile(sorted, 0.5);
+  const p75Value = percentile(sorted, 0.75);
+  const p85Value = percentile(sorted, 0.85);
+  const p95Value = percentile(sorted, 0.95);
+  const avg = mean(sorted);
+  const sigma = stddev(sorted, avg);
+
+  const targetProbability =
+    delivery.target_date && sorted.length > 0
+      ? sorted.filter((offset) => fromDayOffset(origin, offset) <= delivery.target_date!).length / sorted.length
+      : null;
+
+  return {
+    iterations,
+    successful_iterations: sorted.length,
+    p50: Number.isFinite(p50Value) ? fromDayOffset(origin, p50Value) : null,
+    p75: Number.isFinite(p75Value) ? fromDayOffset(origin, p75Value) : null,
+    p85: Number.isFinite(p85Value) ? fromDayOffset(origin, p85Value) : null,
+    p95: Number.isFinite(p95Value) ? fromDayOffset(origin, p95Value) : null,
+    mean_date: Number.isFinite(avg) ? fromDayOffset(origin, Math.round(avg)) : null,
+    stddev_days: Number.isFinite(sigma) ? sigma : 0,
+    probability_by_target: targetProbability,
+    histogram: buildHistogram(sorted, origin, sorted.length),
   };
 }
