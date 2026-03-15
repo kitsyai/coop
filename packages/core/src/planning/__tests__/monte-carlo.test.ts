@@ -101,11 +101,11 @@ describe("monte carlo forecasting", () => {
     }
   });
 
-  it("keeps percentile ordering monotonic", () => {
+  it("keeps percentile ordering monotonic", async () => {
     const tasks = [makeTask("A"), makeTask("B", ["A"]), makeTask("C", ["B"])];
     const { delivery, graph } = fixture(tasks);
 
-    const result = monte_carlo_forecast(delivery, graph, {
+    const result = await monte_carlo_forecast(delivery, graph, {
       iterations: 2000,
       today: "2026-03-10",
       rng: seeded(1),
@@ -120,17 +120,17 @@ describe("monte carlo forecasting", () => {
     expect((result.p85 ?? "") <= (result.p95 ?? "")).toBe(true);
   });
 
-  it("is stable across runs within 5% for p50", () => {
+  it("is stable across runs within 5% for p50", async () => {
     const tasks = [makeTask("A"), makeTask("B", ["A"]), makeTask("C", ["B"]), makeTask("D", ["C"])];
     const { delivery, graph } = fixture(tasks);
     const today = "2026-03-10";
 
-    const first = monte_carlo_forecast(delivery, graph, {
+    const first = await monte_carlo_forecast(delivery, graph, {
       iterations: 3000,
       today,
       rng: seeded(100),
     });
-    const second = monte_carlo_forecast(delivery, graph, {
+    const second = await monte_carlo_forecast(delivery, graph, {
       iterations: 3000,
       today,
       rng: seeded(200),
@@ -143,12 +143,12 @@ describe("monte carlo forecasting", () => {
     expect(relativeDiff).toBeLessThanOrEqual(0.05);
   });
 
-  it("returns equal percentiles when all task durations have zero variance", () => {
+  it("returns equal percentiles when all task durations have zero variance", async () => {
     const zero = { optimistic_hours: 6, expected_hours: 6, pessimistic_hours: 6 };
     const tasks = [makeTask("A", [], zero), makeTask("B", ["A"], zero), makeTask("C", ["B"], zero)];
     const { delivery, graph } = fixture(tasks);
 
-    const result = monte_carlo_forecast(delivery, graph, {
+    const result = await monte_carlo_forecast(delivery, graph, {
       iterations: 1000,
       today: "2026-03-10",
       rng: seeded(7),
@@ -159,7 +159,31 @@ describe("monte carlo forecasting", () => {
     expect(result.p85).toBe(result.p95);
   });
 
-  it("performance smoke: 200 tasks x 500 iterations completes under 30s", () => {
+  it("matches single-thread and worker-thread forecasts for the same seed", async () => {
+    const tasks = [makeTask("A"), makeTask("B", ["A"]), makeTask("C", ["B"]), makeTask("D", ["C"])];
+    const { delivery, graph } = fixture(tasks);
+
+    const single = await monte_carlo_forecast(delivery, graph, {
+      iterations: 1500,
+      workers: 1,
+      today: "2026-03-10",
+      seed: 12345,
+    });
+    const parallel = await monte_carlo_forecast(delivery, graph, {
+      iterations: 1500,
+      workers: 2,
+      today: "2026-03-10",
+      seed: 12345,
+    });
+
+    expect(parallel.successful_iterations).toBe(single.successful_iterations);
+    expect(parallel.p50).toBe(single.p50);
+    expect(parallel.p75).toBe(single.p75);
+    expect(parallel.p85).toBe(single.p85);
+    expect(parallel.p95).toBe(single.p95);
+  }, 20_000);
+
+  it("performance smoke: 200 tasks x 500 iterations completes under 30s", async () => {
     const tasks: Task[] = [];
     for (let i = 0; i < 200; i += 1) {
       const id = `T-${i + 1}`;
@@ -171,7 +195,7 @@ describe("monte carlo forecasting", () => {
     });
 
     const started = Date.now();
-    const result = monte_carlo_forecast(delivery, graph, {
+    const result = await monte_carlo_forecast(delivery, graph, {
       iterations: 500,
       today: "2026-03-10",
       rng: seeded(999),

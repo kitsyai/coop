@@ -40,7 +40,7 @@ function riskLine(message: string): string {
   return `${chalk.yellow("WARN")} ${message}`;
 }
 
-function runPlanDelivery(deliveryName: string, options: PlanDeliveryOptions): void {
+async function runPlanDelivery(deliveryName: string, options: PlanDeliveryOptions): Promise<void> {
   const root = resolveRepoRoot();
   const graph = load_graph(coopDir(root));
   const delivery = resolveDelivery(graph, deliveryName);
@@ -112,7 +112,7 @@ function runPlanDelivery(deliveryName: string, options: PlanDeliveryOptions): vo
       options.iterations && options.iterations.trim().length > 0 ? Number(options.iterations) : undefined;
     const workers =
       options.workers && options.workers.trim().length > 0 ? Number(options.workers) : undefined;
-    const forecast = monte_carlo_forecast(delivery, graph, {
+    const forecast = await monte_carlo_forecast(delivery, graph, {
       today: options.today ?? new Date(),
       iterations: Number.isInteger(iterations) && Number(iterations) > 0 ? Number(iterations) : undefined,
       workers: Number.isInteger(workers) && Number(workers) > 0 ? Number(workers) : undefined,
@@ -213,8 +213,8 @@ export function registerPlanCommand(program: Command): void {
     .option("--monte-carlo", "Run Monte Carlo schedule forecast")
     .option("--iterations <n>", "Monte Carlo iterations (default 10000)")
     .option("--workers <n>", "Worker count hint (default 4)")
-    .action((name: string, options: PlanDeliveryOptions) => {
-      runPlanDelivery(name, options);
+    .action(async (name: string, options: PlanDeliveryOptions) => {
+      await runPlanDelivery(name, options);
     });
 
   plan

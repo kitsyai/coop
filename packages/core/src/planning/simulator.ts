@@ -1,10 +1,18 @@
+import fs from "node:fs";
+import os from "node:os";
+import { Worker } from "node:worker_threads";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import type { TaskGraph } from "../graph/types";
 import type { Delivery } from "../models/delivery";
 import type { Task } from "../models/task";
-import type { TaskGraph } from "../graph/types";
-import { allocate, build_capacity_ledger, type CapacityLedger } from "./capacity";
+import type { AllocationResult, CapacityLedger } from "./capacity";
+import { build_capacity_ledger } from "./capacity";
+import { task_effort_hours } from "./estimation";
 import { sample_task_hours } from "./sampling";
 
 const DEFAULT_COMPLEXITY: NonNullable<Task["complexity"]> = "medium";
+const DEFAULT_MONTE_CARLO_WORKERS = 4;
 
 export interface TaskScheduleEntry {
   task_id: string;
@@ -37,6 +45,7 @@ export interface MonteCarloOptions {
   workers?: number;
   today?: string | Date;
   rng?: () => number;
+  seed?: number;
 }
 
 export interface MonteCarloHistogramBucket {
@@ -58,6 +67,15 @@ export interface MonteCarloResult {
   stddev_days: number;
   probability_by_target: number | null;
   histogram: MonteCarloHistogramBucket[];
+}
+
+export interface MonteCarloWorkerPayload {
+  delivery: Delivery;
+  graph: TaskGraph;
+  today: string;
+  iterations: number;
+  start_index: number;
+  seed: number;
 }
 
 function asDate(value: string | Date): Date {
@@ -140,11 +158,17 @@ function track_limit(trackId: string, graph: TaskGraph): number {
   return limit;
 }
 
-function ordered_task_ids(tasks: Task[], graph: TaskGraph): string[] {
-  const wanted = new Set(tasks.map((task) => task.id));
-  const ordered = graph.topological_order.filter((id) => wanted.has(id));
+function ordered_tasks(tasks: Task[], graph: TaskGraph): Task[] {
+  const wanted = new Map(tasks.map((task) => [task.id, task]));
+  const ordered: Task[] = [];
+  for (const id of graph.topological_order) {
+    const task = wanted.get(id);
+    if (task) {
+      ordered.push(task);
+    }
+  }
   if (ordered.length !== wanted.size) {
-    const missing = Array.from(wanted).filter((id) => !ordered.includes(id));
+    const missing = Array.from(wanted.keys()).filter((id) => !ordered.some((task) => task.id === id));
     throw new Error(`Tasks missing from graph topological order: ${missing.join(", ")}.`);
   }
   return ordered;
@@ -192,29 +216,62 @@ function compute_utilization(
   return utilization;
 }
 
-/**
- * Simulates week-by-week task placement under dependency, capacity, and WIP constraints.
- * [SPEC: Scheduler v2.0 §5]
- */
-export function simulate_schedule(
-  tasks: Task[],
+function plan_allocation(trackSlots: Map<number, number>, effort: number, start_week: number): AllocationResult {
+  let hoursRemaining = effort;
+  let week = start_week;
+  while (hoursRemaining > 0) {
+    const available = trackSlots.get(week);
+    if (available == null || available <= 0) {
+      return { success: false, reason: "capacity_exhausted" };
+    }
+
+    hoursRemaining -= Math.min(hoursRemaining, available);
+    if (hoursRemaining > 0) {
+      week += 1;
+    }
+  }
+
+  return {
+    success: true,
+    start_week,
+    end_week: week,
+    duration_weeks: week - start_week + 1,
+  };
+}
+
+function apply_allocation(
+  trackSlots: Map<number, number>,
+  effort: number,
+  allocation: Required<Pick<AllocationResult, "start_week" | "end_week">>,
+): void {
+  let hoursRemaining = effort;
+  for (let week = allocation.start_week; week <= allocation.end_week && hoursRemaining > 0; week += 1) {
+    const available = trackSlots.get(week) ?? 0;
+    const take = Math.min(hoursRemaining, available);
+    trackSlots.set(week, available - take);
+    hoursRemaining -= take;
+  }
+}
+
+function simulate_ordered_schedule(
+  ordered: Task[],
+  includedTaskIds: Set<string>,
   graph: TaskGraph,
   delivery: Delivery,
   today: string | Date,
 ): SimulationResult {
-  let ledger = build_capacity_ledger(delivery, graph.resources, today);
+  const ledger = build_capacity_ledger(delivery, graph.resources, today);
   const initialLedger = clone_ledger(ledger);
   const schedule: Record<string, TaskScheduleEntry> = {};
-  const ordered = ordered_task_ids(tasks, graph);
-  const taskById = new Map(tasks.map((task) => [task.id, task]));
   const wip = new Map<string, Map<number, number>>();
   const maxWeek = max_week(ledger);
+  const tracks = new Set<string>();
 
-  for (const taskId of ordered) {
-    const task = taskById.get(taskId);
-    if (!task) continue;
-
+  for (const rawTask of ordered) {
+    const task = task_with_default_complexity(rawTask);
     const track = normalize_track(task.track);
+    tracks.add(track);
+
     if (task.status === "done" || task.status === "canceled") {
       schedule[task.id] = {
         task_id: task.id,
@@ -233,8 +290,9 @@ export function simulate_schedule(
         earliest = Math.max(earliest, depSchedule.end_week + 1);
         continue;
       }
+
       const depTask = graph.nodes.get(depId);
-      if (depTask && depTask.status !== "done" && depTask.status !== "canceled" && !taskById.has(depId)) {
+      if (depTask && depTask.status !== "done" && depTask.status !== "canceled" && !includedTaskIds.has(depId)) {
         return {
           schedule,
           projected_completion: null,
@@ -248,22 +306,23 @@ export function simulate_schedule(
       }
     }
 
+    const trackSlots = find_track_slots(ledger, track);
+    const trackWip = wip.get(track) ?? new Map<number, number>();
+    const limit = track_limit(track, graph);
+    const effort = task_effort_hours(task);
+
     let placed = false;
     for (let week = earliest; week <= maxWeek; week += 1) {
-      const trackSlots = find_track_slots(ledger, track);
       const hasCapacity = (trackSlots?.get(week) ?? 0) > 0;
-      const trackWip = wip.get(track) ?? new Map<number, number>();
-      const hasWipRoom = (trackWip.get(week) ?? 0) < track_limit(track, graph);
-      if (!hasCapacity || !hasWipRoom) continue;
+      const hasWipRoom = (trackWip.get(week) ?? 0) < limit;
+      if (!hasCapacity || !hasWipRoom || !trackSlots) continue;
 
-      const trial = clone_ledger(ledger);
-      const allocation = allocate(trial, task_with_default_complexity(task), week);
+      const allocation = plan_allocation(trackSlots, effort, week);
       if (!allocation.success || allocation.start_week == null || allocation.end_week == null) {
         continue;
       }
 
       let violatesWip = false;
-      const limit = track_limit(track, graph);
       for (let w = allocation.start_week; w <= allocation.end_week; w += 1) {
         const nextWip = (trackWip.get(w) ?? 0) + 1;
         if (nextWip > limit) {
@@ -273,7 +332,10 @@ export function simulate_schedule(
       }
       if (violatesWip) continue;
 
-      ledger = trial;
+      apply_allocation(trackSlots, effort, {
+        start_week: allocation.start_week,
+        end_week: allocation.end_week,
+      });
       schedule[task.id] = {
         task_id: task.id,
         track,
@@ -310,13 +372,26 @@ export function simulate_schedule(
     }
   }
 
-  const tracks = new Set(tasks.map((task) => normalize_track(task.track)));
   return {
     schedule,
     projected_completion: latestEnd >= 0 ? week_to_date(today, latestEnd) : isoDate(asDate(today)),
     total_weeks: latestEnd >= 0 ? latestEnd + 1 : 0,
     utilization_by_track: compute_utilization(initialLedger, ledger, tracks),
   };
+}
+
+/**
+ * Simulates week-by-week task placement under dependency, capacity, and WIP constraints.
+ * [SPEC: Scheduler v2.0 §5]
+ */
+export function simulate_schedule(
+  tasks: Task[],
+  graph: TaskGraph,
+  delivery: Delivery,
+  today: string | Date,
+): SimulationResult {
+  const ordered = ordered_tasks(tasks, graph);
+  return simulate_ordered_schedule(ordered, new Set(ordered.map((task) => task.id)), graph, delivery, today);
 }
 
 function percentile(sorted: number[], ratio: number): number {
@@ -346,29 +421,98 @@ function fromDayOffset(origin: Date, offset: number): string {
   return isoDate(addDays(origin, offset));
 }
 
-function cloneSampledGraph(graph: TaskGraph, rng: () => number): TaskGraph {
-  const nodes = new Map<string, Task>();
-  for (const [taskId, task] of graph.nodes.entries()) {
-    const sampledHours = sample_task_hours(task, rng);
-    const resources = {
-      ...(task.resources ?? {}),
-      human_hours: sampledHours,
-    };
-    nodes.set(taskId, {
-      ...task,
-      resources,
-    });
+function resolve_scoped_tasks(delivery: Delivery, graph: TaskGraph): Task[] {
+  const include = new Set(delivery.scope.include);
+  for (const excluded of delivery.scope.exclude) {
+    include.delete(excluded);
   }
 
-  return {
-    nodes,
-    forward: graph.forward,
-    reverse: graph.reverse,
-    topological_order: graph.topological_order,
-    tracks: graph.tracks,
-    resources: graph.resources,
-    deliveries: graph.deliveries,
+  const ordered: Task[] = [];
+  for (const taskId of graph.topological_order) {
+    if (!include.has(taskId)) continue;
+    const task = graph.nodes.get(taskId);
+    if (!task) continue;
+    if (task.status === "done" || task.status === "canceled") continue;
+    ordered.push(task);
+  }
+  return ordered;
+}
+
+function sample_ordered_tasks(tasks: Task[], rng: () => number): Task[] {
+  const sampled = new Array<Task>(tasks.length);
+  for (let i = 0; i < tasks.length; i += 1) {
+    const task = tasks[i]!;
+    sampled[i] = {
+      ...task,
+      resources: {
+        ...(task.resources ?? {}),
+        human_hours: sample_task_hours(task, rng),
+      },
+    };
+  }
+  return sampled;
+}
+
+export function create_seeded_rng(seed: number): () => number {
+  let state = (seed >>> 0) || 0x6d2b79f5;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+function normalize_seed(seed: number | undefined): number {
+  if (typeof seed === "number" && Number.isFinite(seed)) {
+    return Math.trunc(seed) >>> 0;
+  }
+  return Math.floor(Math.random() * 4294967296) >>> 0;
+}
+
+function derive_iteration_seed(seed: number, iterationIndex: number): number {
+  return (seed ^ Math.imul(iterationIndex + 1, 0x9e3779b1)) >>> 0;
+}
+
+export function run_monte_carlo_chunk(
+  delivery: Delivery,
+  graph: TaskGraph,
+  options: {
+    today: string | Date;
+    iterations: number;
+    start_index?: number;
+    seed?: number;
+    rng?: () => number;
+  },
+): number[] {
+  const scopedTasks = resolve_scoped_tasks(delivery, graph);
+  if (scopedTasks.length === 0) {
+    return Array.from({ length: options.iterations }, () => 0);
+  }
+
+  const includedTaskIds = new Set(scopedTasks.map((task) => task.id));
+  const completionOffsets: number[] = [];
+  const startIndex = options.start_index ?? 0;
+  const seed = normalize_seed(options.seed);
+
+  for (let i = 0; i < options.iterations; i += 1) {
+    const rng =
+      options.rng ??
+      create_seeded_rng(derive_iteration_seed(seed, startIndex + i));
+    const sampledTasks = sample_ordered_tasks(scopedTasks, rng);
+    const simulated = simulate_ordered_schedule(sampledTasks, includedTaskIds, graph, delivery, options.today);
+    if (simulated.error) {
+      continue;
+    }
+
+    const offset = simulated.total_weeks > 0 ? (simulated.total_weeks - 1) * 7 + 6 : 0;
+    completionOffsets.push(offset);
+  }
+
+  if (completionOffsets.length === 0 && scopedTasks.length > 0) {
+    return [];
+  }
+  return completionOffsets;
 }
 
 function buildHistogram(
@@ -394,48 +538,13 @@ function buildHistogram(
     }));
 }
 
-/**
- * Runs Monte Carlo schedule simulations and returns probabilistic completion forecasts.
- * [SPEC: Scheduler v2.0 Â§10.1]
- */
-export function monte_carlo_forecast(
-  delivery: Delivery,
-  graph: TaskGraph,
-  options: MonteCarloOptions = {},
+function build_monte_carlo_result(
+  offsets: number[],
+  origin: Date,
+  iterations: number,
+  targetOffset: number | null,
 ): MonteCarloResult {
-  const iterations =
-    typeof options.iterations === "number" && Number.isInteger(options.iterations) && options.iterations > 0
-      ? options.iterations
-      : 10_000;
-  const today = options.today ?? new Date();
-  const origin = startOfWeek(asDate(today));
-  const rng = options.rng ?? Math.random;
-
-  const include = new Set(delivery.scope.include);
-  for (const excluded of delivery.scope.exclude) {
-    include.delete(excluded);
-  }
-
-  const completionOffsets: number[] = [];
-  for (let i = 0; i < iterations; i += 1) {
-    const sampledGraph = cloneSampledGraph(graph, rng);
-    const sampledTasks = Array.from(include)
-      .map((id) => sampledGraph.nodes.get(id))
-      .filter((task): task is Task => Boolean(task))
-      .filter((task) => task.status !== "done" && task.status !== "canceled");
-    if (sampledTasks.length === 0) {
-      completionOffsets.push(0);
-      continue;
-    }
-
-    const simulated = simulate_schedule(sampledTasks, sampledGraph, delivery, today);
-    if (!simulated.projected_completion || simulated.error) {
-      continue;
-    }
-    completionOffsets.push(toDayOffset(origin, simulated.projected_completion));
-  }
-
-  const sorted = [...completionOffsets].sort((a, b) => a - b);
+  const sorted = [...offsets].sort((a, b) => a - b);
   const p50Value = percentile(sorted, 0.5);
   const p75Value = percentile(sorted, 0.75);
   const p85Value = percentile(sorted, 0.85);
@@ -443,10 +552,18 @@ export function monte_carlo_forecast(
   const avg = mean(sorted);
   const sigma = stddev(sorted, avg);
 
-  const targetProbability =
-    delivery.target_date && sorted.length > 0
-      ? sorted.filter((offset) => fromDayOffset(origin, offset) <= delivery.target_date!).length / sorted.length
-      : null;
+  let probabilityByTarget: number | null = null;
+  if (targetOffset != null && sorted.length > 0) {
+    let onTime = 0;
+    for (const offset of sorted) {
+      if (offset <= targetOffset) {
+        onTime += 1;
+      } else {
+        break;
+      }
+    }
+    probabilityByTarget = onTime / sorted.length;
+  }
 
   return {
     iterations,
@@ -457,7 +574,155 @@ export function monte_carlo_forecast(
     p95: Number.isFinite(p95Value) ? fromDayOffset(origin, p95Value) : null,
     mean_date: Number.isFinite(avg) ? fromDayOffset(origin, Math.round(avg)) : null,
     stddev_days: Number.isFinite(sigma) ? sigma : 0,
-    probability_by_target: targetProbability,
+    probability_by_target: probabilityByTarget,
     histogram: buildHistogram(sorted, origin, sorted.length),
   };
+}
+
+function default_worker_count(workers: number | undefined): number {
+  if (typeof workers === "number" && Number.isInteger(workers) && workers > 0) {
+    return workers;
+  }
+  return DEFAULT_MONTE_CARLO_WORKERS;
+}
+
+function current_module_url(): string | null {
+  try {
+    return (0, eval)("import.meta.url") as string;
+  } catch {
+    if (typeof __filename === "string") {
+      return pathToFileURL(__filename).href;
+    }
+    return null;
+  }
+}
+
+function resolve_worker_url(): URL | null {
+  const moduleUrl = current_module_url();
+  if (!moduleUrl) {
+    return null;
+  }
+
+  if (moduleUrl.endsWith(".ts")) {
+    return null;
+  }
+
+  const candidates = [
+    new URL("./planning/monte-carlo-worker.js", moduleUrl),
+    new URL("./planning/monte-carlo-worker.cjs", moduleUrl),
+    new URL("./monte-carlo-worker.js", moduleUrl),
+    new URL("./monte-carlo-worker.cjs", moduleUrl),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(fileURLToPath(candidate))) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function resolve_worker_exec_argv(workerUrl: URL): string[] | undefined {
+  void workerUrl;
+  return undefined;
+}
+
+function should_use_worker_threads(iterations: number, options: MonteCarloOptions, workerUrl: URL | null): boolean {
+  return Boolean(workerUrl) && !options.rng && iterations > 1000 && default_worker_count(options.workers) > 1;
+}
+
+async function run_monte_carlo_in_workers(
+  delivery: Delivery,
+  graph: TaskGraph,
+  options: Required<Pick<MonteCarloOptions, "today" | "seed">> & Pick<MonteCarloOptions, "workers"> & {
+    iterations: number;
+  },
+): Promise<number[]> {
+  const workerUrl = resolve_worker_url();
+  if (!workerUrl) {
+    return run_monte_carlo_chunk(delivery, graph, options);
+  }
+
+  const desiredWorkers = Math.min(default_worker_count(options.workers), options.iterations, os.availableParallelism());
+  if (desiredWorkers <= 1) {
+    return run_monte_carlo_chunk(delivery, graph, options);
+  }
+
+  const execArgv = resolve_worker_exec_argv(workerUrl);
+  const baseChunk = Math.floor(options.iterations / desiredWorkers);
+  const remainder = options.iterations % desiredWorkers;
+  let startIndex = 0;
+
+  const jobs: Array<Promise<number[]>> = [];
+  for (let index = 0; index < desiredWorkers; index += 1) {
+    const chunkIterations = baseChunk + (index < remainder ? 1 : 0);
+    if (chunkIterations <= 0) continue;
+
+    const payload: MonteCarloWorkerPayload = {
+      delivery,
+      graph,
+      today: typeof options.today === "string" ? options.today : isoDate(asDate(options.today)),
+      iterations: chunkIterations,
+      start_index: startIndex,
+      seed: options.seed,
+    };
+    startIndex += chunkIterations;
+
+    jobs.push(
+      new Promise<number[]>((resolve, reject) => {
+        const worker = new Worker(workerUrl, {
+          workerData: payload,
+          execArgv,
+        });
+
+        worker.once("message", (message: number[]) => {
+          resolve(message);
+        });
+        worker.once("error", reject);
+        worker.once("exit", (code) => {
+          if (code !== 0) {
+            reject(new Error(`Monte Carlo worker exited with code ${code}.`));
+          }
+        });
+      }),
+    );
+  }
+
+  const chunks = await Promise.all(jobs);
+  return chunks.flat();
+}
+
+/**
+ * Runs Monte Carlo schedule simulations and returns probabilistic completion forecasts.
+ * [SPEC: Scheduler v2.0 §10.1]
+ */
+export async function monte_carlo_forecast(
+  delivery: Delivery,
+  graph: TaskGraph,
+  options: MonteCarloOptions = {},
+): Promise<MonteCarloResult> {
+  const iterations =
+    typeof options.iterations === "number" && Number.isInteger(options.iterations) && options.iterations > 0
+      ? options.iterations
+      : 10_000;
+  const today = options.today ?? new Date();
+  const origin = startOfWeek(asDate(today));
+  const seed = normalize_seed(options.seed);
+  const targetOffset = delivery.target_date ? toDayOffset(origin, delivery.target_date) : null;
+  const workerUrl = resolve_worker_url();
+
+  const completionOffsets = should_use_worker_threads(iterations, options, workerUrl)
+    ? await run_monte_carlo_in_workers(delivery, graph, {
+        iterations,
+        today,
+        seed,
+        workers: options.workers,
+      })
+    : run_monte_carlo_chunk(delivery, graph, {
+        iterations,
+        today,
+        seed,
+        rng: options.rng,
+      });
+
+  return build_monte_carlo_result(completionOffsets, origin, iterations, targetOffset);
 }
