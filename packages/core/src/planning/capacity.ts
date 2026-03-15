@@ -9,6 +9,8 @@ export interface CapacityLedger {
   slots: Map<string, Map<number, number>>;
   weeks: Map<number, { start: string; end: string }>;
   ai_tokens: Map<string, number>;
+  ai_tokens_by_agent: Map<string, Map<string, number>>;
+  ai_tokens_consumed_by_agent: Map<string, Map<string, number>>;
 }
 
 export interface AllocationResult {
@@ -85,6 +87,10 @@ function normalizeTrackKey(input: string): string {
   return input.trim().toLowerCase();
 }
 
+function normalizeAgentKey(input: string): string {
+  return input.trim().toLowerCase();
+}
+
 function simplifiedTrackKeyFromProfile(profileId: string): string | null {
   const lower = profileId.toLowerCase();
   if (lower.endsWith("_team")) return lower.slice(0, -5);
@@ -153,6 +159,14 @@ function effective_ai_tokens_per_day(profile: ResourceProfile): number {
   return profile.agents.reduce((sum, agent) => sum + Math.max(0, agent.token_limit_per_day ?? 0), 0);
 }
 
+function ai_tokens_per_agent(profile: ResourceProfile): Array<{ id: string; limit: number }> {
+  if (profile.type !== "ai") return [];
+  return profile.agents.map((agent) => ({
+    id: normalizeAgentKey(agent.id),
+    limit: Math.max(0, agent.token_limit_per_day ?? 0),
+  }));
+}
+
 function addSlot(slots: Map<string, Map<number, number>>, trackId: string, week: number, hours: number): void {
   const key = normalizeTrackKey(trackId);
   const byWeek = slots.get(key) ?? new Map<number, number>();
@@ -177,6 +191,8 @@ export function build_capacity_ledger(
   const weeks = new Map<number, { start: string; end: string }>();
   const slots = new Map<string, Map<number, number>>();
   const ai_tokens = new Map<string, number>();
+  const ai_tokens_by_agent = new Map<string, Map<string, number>>();
+  const ai_tokens_consumed_by_agent = new Map<string, Map<string, number>>();
 
   const humans = selectedHumanProfiles(delivery, allResources);
   const selected = selectedProfiles(delivery, allResources);
@@ -204,13 +220,23 @@ export function build_capacity_ledger(
   const defaultTokensPerDay = aiProfiles.reduce((sum, profile) => sum + effective_ai_tokens_per_day(profile), 0);
   const tokenWindowEnd = delivery.target_date ? toDate(delivery.target_date) : addDays(start, 7 * 8);
   for (let day = new Date(start.getTime()); day <= tokenWindowEnd; day = addDays(day, 1)) {
-    ai_tokens.set(isoDate(day), defaultTokensPerDay);
+    const dayKey = isoDate(day);
+    ai_tokens.set(dayKey, defaultTokensPerDay);
+    for (const profile of aiProfiles) {
+      for (const agent of ai_tokens_per_agent(profile)) {
+        const byDay = ai_tokens_by_agent.get(agent.id) ?? new Map<string, number>();
+        byDay.set(dayKey, (byDay.get(dayKey) ?? 0) + agent.limit);
+        ai_tokens_by_agent.set(agent.id, byDay);
+      }
+    }
   }
 
   return {
     slots,
     weeks,
     ai_tokens,
+    ai_tokens_by_agent,
+    ai_tokens_consumed_by_agent,
   };
 }
 
@@ -280,11 +306,74 @@ export function check_wip(track: Track | undefined, graph: TaskGraph): boolean {
 export function allocate_ai(ledger: CapacityLedger, task: Task, day: string, fallback_tokens = 50_000): AllocationResult {
   const tokensNeeded =
     task.resources?.ai_tokens ?? task.execution?.constraints?.max_tokens ?? fallback_tokens;
-  const available = ledger.ai_tokens.get(day) ?? 0;
+  const preferredAgent = task.execution?.agent?.trim().toLowerCase();
+  const dayKey = day;
+
+  if (preferredAgent && ledger.ai_tokens_by_agent.size > 0) {
+    const allocated = allocate_ai_tokens(ledger, preferredAgent, tokensNeeded, dayKey);
+    if (allocated) {
+      return { success: true };
+    }
+  }
+
+  if (ledger.ai_tokens_by_agent.size > 0) {
+    const candidates = Array.from(ledger.ai_tokens_by_agent.keys()).sort((a, b) => a.localeCompare(b));
+    for (const agentId of candidates) {
+      if (preferredAgent && agentId === preferredAgent) continue;
+      const allocated = allocate_ai_tokens(ledger, agentId, tokensNeeded, dayKey);
+      if (allocated) {
+        return { success: true };
+      }
+    }
+  }
+
+  const available = ledger.ai_tokens.get(dayKey) ?? 0;
   if (tokensNeeded > available) {
     return { success: false, reason: "ai_capacity_exhausted" };
   }
 
-  ledger.ai_tokens.set(day, available - tokensNeeded);
+  ledger.ai_tokens.set(dayKey, available - tokensNeeded);
   return { success: true };
+}
+
+/**
+ * Reserves AI tokens for a specific agent on a specific day.
+ * [SPEC: Scheduler v2.0 Â§4.6]
+ */
+export function allocate_ai_tokens(
+  ledger: CapacityLedger,
+  agent: string,
+  tokens: number,
+  day: string,
+): boolean {
+  const normalizedAgent = normalizeAgentKey(agent);
+  if (tokens <= 0) return true;
+
+  const byDay = ledger.ai_tokens_by_agent.get(normalizedAgent);
+  if (!byDay) return false;
+
+  const available = byDay.get(day) ?? 0;
+  if (tokens > available) return false;
+
+  byDay.set(day, available - tokens);
+  ledger.ai_tokens_by_agent.set(normalizedAgent, byDay);
+
+  const consumed = ledger.ai_tokens_consumed_by_agent.get(normalizedAgent) ?? new Map<string, number>();
+  consumed.set(day, (consumed.get(day) ?? 0) + tokens);
+  ledger.ai_tokens_consumed_by_agent.set(normalizedAgent, consumed);
+
+  const totalAvailable = ledger.ai_tokens.get(day) ?? 0;
+  ledger.ai_tokens.set(day, Math.max(0, totalAvailable - tokens));
+  return true;
+}
+
+/**
+ * Returns remaining AI tokens for an agent/day pair from the capacity ledger.
+ * [SPEC: Scheduler v2.0 Â§4.6]
+ */
+export function get_remaining_tokens(ledger: CapacityLedger, agent: string, day: string): number {
+  const normalizedAgent = normalizeAgentKey(agent);
+  const byDay = ledger.ai_tokens_by_agent.get(normalizedAgent);
+  if (!byDay) return 0;
+  return byDay.get(day) ?? 0;
 }

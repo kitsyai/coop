@@ -7,6 +7,7 @@ import type { Task, TaskGraph } from "@kitsy/coop-core";
 
 import { build_contract } from "../contracts/contract-builder";
 import { execute_task } from "../executor/executor";
+import { create_run } from "../logging/run-logger";
 import { select_agent } from "../routing/router";
 import {
   enforce_constraints,
@@ -256,6 +257,10 @@ describe("Phase 4.2 execution", () => {
       const log = fs.readFileSync(result.log_path, "utf8");
       expect(log).toContain("task: P4-LOG");
       expect(log).toContain("status: completed");
+      expect(result.run.steps.length).toBe(1);
+      expect(result.run.steps[0]?.duration_seconds).toBeGreaterThanOrEqual(0);
+      expect(result.run.steps[0]?.started).toMatch(/T/);
+      expect(result.run.steps[0]?.completed).toMatch(/T/);
     } finally {
       fs.rmSync(tempRoot, { recursive: true, force: true });
     }
@@ -311,5 +316,15 @@ describe("Phase 4.2 execution", () => {
     } finally {
       fs.rmSync(tempRoot, { recursive: true, force: true });
     }
+  });
+
+  it("generates unique run ids", () => {
+    const task = baseTask();
+    const first = create_run(task, "claude-sonnet", new Date("2026-03-10T00:00:00.000Z"));
+    const second = create_run(task, "claude-sonnet", new Date("2026-03-10T00:00:00.000Z"));
+
+    expect(first.id).not.toBe(second.id);
+    expect(first.id.startsWith("RUN-")).toBe(true);
+    expect(second.id.startsWith("RUN-")).toBe(true);
   });
 });

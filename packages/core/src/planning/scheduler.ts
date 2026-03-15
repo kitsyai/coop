@@ -52,6 +52,15 @@ function clone_ledger(ledger: CapacityLedger): CapacityLedger {
     ),
     weeks: new Map(ledger.weeks),
     ai_tokens: new Map(ledger.ai_tokens),
+    ai_tokens_by_agent: new Map(
+      Array.from(ledger.ai_tokens_by_agent.entries(), ([agent, byDay]) => [agent, new Map(byDay)]),
+    ),
+    ai_tokens_consumed_by_agent: new Map(
+      Array.from(ledger.ai_tokens_consumed_by_agent.entries(), ([agent, byDay]) => [
+        agent,
+        new Map(byDay),
+      ]),
+    ),
   };
 }
 

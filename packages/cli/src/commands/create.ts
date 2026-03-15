@@ -5,6 +5,7 @@ import type { Command } from "commander";
 import {
   DeliveryStatus,
   IdeaStatus,
+  parseIdeaFile,
   TaskStatus,
   TaskType,
   check_permission,
@@ -15,11 +16,14 @@ import {
   validateStructural,
   writeTask,
   type Delivery,
+  type Idea,
   type Task,
   type Track,
 } from "@kitsy/coop-core";
+import { create_provider_idea_decomposer, decompose_idea_to_tasks } from "@kitsy/coop-ai";
 
 import { ask } from "../utils/prompt";
+import { resolveReference } from "../utils/aliases";
 import {
   ensureCoopInitialized,
   defaultCoopAuthor,
@@ -35,6 +39,8 @@ import {
 
 type CreateTaskOptions = {
   id?: string;
+  from?: string;
+  ai?: boolean;
   title?: string;
   type?: string;
   status?: string;
@@ -107,6 +113,47 @@ function unique(values: string[]): string[] {
   return Array.from(new Set(values));
 }
 
+type TaskDraft = {
+  title: string;
+  type: Task["type"];
+  status: Task["status"];
+  track: string;
+  priority: NonNullable<Task["priority"]>;
+  body: string;
+};
+
+function resolveIdeaFile(root: string, idOrAlias: string): string {
+  const target = resolveReference(root, idOrAlias, "idea");
+  return path.join(root, ...target.file.split("/"));
+}
+
+function updateIdeaLinkedTasks(filePath: string, idea: Idea, raw: Record<string, unknown>, body: string, linked: string[]): void {
+  const next = unique([...(idea.linked_tasks ?? []), ...linked]).sort((a, b) => a.localeCompare(b));
+  const nextRaw = {
+    ...raw,
+    linked_tasks: next,
+  };
+  fs.writeFileSync(filePath, stringifyFrontmatter(nextRaw, body), "utf8");
+}
+
+function makeTaskDraft(input: {
+  title: string;
+  type: string;
+  status: string;
+  track: string;
+  priority: string;
+  body: string;
+}): TaskDraft {
+  return {
+    title: input.title,
+    type: input.type as Task["type"],
+    status: input.status as Task["status"],
+    track: input.track,
+    priority: input.priority as NonNullable<Task["priority"]>,
+    body: input.body,
+  };
+}
+
 export function registerCreateCommand(program: Command): void {
   const create = program.command("create").description("Create COOP entities");
 
@@ -115,6 +162,8 @@ export function registerCreateCommand(program: Command): void {
     .description("Create a task")
     .argument("[title]", "Task title")
     .option("--id <id>", "Task id")
+    .option("--from <idea>", "Create task(s) from an idea id/alias")
+    .option("--ai", "Use AI-assisted decomposition for --from")
     .option("--title <title>", "Task title")
     .option("--type <type>", `Task type (${Object.values(TaskType).join(", ")})`)
     .option("--status <status>", `Task status (${Object.values(TaskStatus).join(", ")})`)
@@ -127,9 +176,6 @@ export function registerCreateCommand(program: Command): void {
       const coop = ensureCoopInitialized(root);
       const interactive = Boolean(options.interactive);
 
-      const title = options.title?.trim() || titleArg?.trim() || (await ask("Task title"));
-      if (!title) throw new Error("Task title is required.");
-
       const typeInput = (
         options.type?.trim() || (interactive ? await ask("Task type", "feature") : "feature")
       ).toLowerCase();
@@ -140,47 +186,142 @@ export function registerCreateCommand(program: Command): void {
       const priority = options.priority?.trim() || (interactive ? await ask("Priority", "p2") : "p2");
       const body = options.body ?? (interactive ? await ask("Task body (optional)", "") : "");
       const date = todayIsoDate();
-      const existingIds = listTaskFiles(root).map((filePath) => path.basename(filePath, ".md"));
-      const id =
-        options.id?.trim()?.toUpperCase() ||
-        generateConfiguredId(root, existingIds, {
-          entityType: "task",
-          title,
-          taskType: typeInput,
-          track,
-          status: statusInput,
-          fields: {
-            track,
+
+      const drafts: TaskDraft[] = [];
+      let sourceIdeaPath: string | null = null;
+      let sourceIdeaParsed: ReturnType<typeof parseIdeaFile> | null = null;
+
+      if (options.from?.trim()) {
+        sourceIdeaPath = resolveIdeaFile(root, options.from.trim());
+        sourceIdeaParsed = parseIdeaFile(sourceIdeaPath);
+        if (options.ai) {
+          const providerDecomposer = create_provider_idea_decomposer(readCoopConfig(root).raw);
+          const aiDrafts = await decompose_idea_to_tasks({
+            idea_id: sourceIdeaParsed.idea.id,
+            title: sourceIdeaParsed.idea.title,
+            body: sourceIdeaParsed.body,
+          }, providerDecomposer);
+          for (const draft of aiDrafts) {
+            const draftTitle = draft.title.trim();
+            if (!draftTitle) continue;
+            const draftType = Object.values(TaskType).includes((draft.type ?? typeInput) as Task["type"])
+              ? (draft.type ?? typeInput)
+              : typeInput;
+            const draftPriority = /^(p0|p1|p2|p3)$/i.test(draft.priority ?? "")
+              ? (draft.priority ?? priority).toLowerCase()
+              : priority;
+            drafts.push(
+              makeTaskDraft({
+                title: draftTitle,
+                type: draftType,
+                status: statusInput,
+                track: draft.track?.trim() || track,
+                priority: draftPriority,
+                body:
+                  draft.body?.trim() ||
+                  `Derived from idea ${sourceIdeaParsed.idea.id}: ${sourceIdeaParsed.idea.title}`,
+              }),
+            );
+          }
+          if (drafts.length === 0) {
+            throw new Error(`AI decomposition produced no task drafts for idea '${sourceIdeaParsed.idea.id}'.`);
+          }
+        } else {
+          const derivedTitle =
+            options.title?.trim() || titleArg?.trim() || `Implement ${sourceIdeaParsed.idea.title}`;
+          if (!derivedTitle) {
+            throw new Error("Task title is required.");
+          }
+          drafts.push(
+            makeTaskDraft({
+              title: derivedTitle,
+              type: typeInput,
+              status: statusInput,
+              track,
+              priority,
+              body: body || `Derived from idea ${sourceIdeaParsed.idea.id}: ${sourceIdeaParsed.idea.title}`,
+            }),
+          );
+        }
+      } else {
+        const title = options.title?.trim() || titleArg?.trim() || (await ask("Task title"));
+        if (!title) throw new Error("Task title is required.");
+        drafts.push(
+          makeTaskDraft({
+            title,
             type: typeInput,
-            feature: track || typeInput,
-          },
-        });
-
-      const task: Task = {
-        id,
-        title,
-        type: typeInput as Task["type"],
-        status: statusInput as Task["status"],
-        created: date,
-        updated: date,
-        aliases: [],
-        track,
-        priority: priority as Task["priority"],
-      };
-
-      const filePath = path.join(coop, "tasks", `${id}.md`);
-      const structuralIssues = validateStructural(task, { filePath });
-      if (structuralIssues.length > 0) {
-        const message = structuralIssues.map((issue) => `- ${issue.message}`).join("\n");
-        throw new Error(`Task failed structural validation:\n${message}`);
+            status: statusInput,
+            track,
+            priority,
+            body,
+          }),
+        );
       }
 
-      writeTask(task, {
-        body,
-        filePath,
-      });
+      if (options.id && drafts.length > 1) {
+        throw new Error("Cannot combine --id with multi-task creation. Remove --id or disable --ai decomposition.");
+      }
 
-      console.log(`Created task: ${path.relative(root, filePath)}`);
+      const existingIds = listTaskFiles(root).map((filePath) => path.basename(filePath, ".md"));
+      const createdIds: string[] = [];
+
+      for (let index = 0; index < drafts.length; index += 1) {
+        const draft = drafts[index];
+        if (!draft) continue;
+
+        const id =
+          options.id?.trim()?.toUpperCase() ||
+          generateConfiguredId(root, [...existingIds, ...createdIds], {
+            entityType: "task",
+            title: draft.title,
+            taskType: draft.type,
+            track: draft.track,
+            status: draft.status,
+            fields: {
+              track: draft.track,
+              type: draft.type,
+              feature: draft.track || draft.type,
+            },
+          });
+
+        const task: Task = {
+          id,
+          title: draft.title,
+          type: draft.type,
+          status: draft.status,
+          created: date,
+          updated: date,
+          aliases: [],
+          track: draft.track,
+          priority: draft.priority,
+        };
+
+        const filePath = path.join(coop, "tasks", `${id}.md`);
+        const structuralIssues = validateStructural(task, { filePath });
+        if (structuralIssues.length > 0) {
+          const message = structuralIssues.map((issue) => `- ${issue.message}`).join("\n");
+          throw new Error(`Task failed structural validation:\n${message}`);
+        }
+
+        writeTask(task, {
+          body: draft.body,
+          filePath,
+        });
+
+        createdIds.push(id);
+        console.log(`Created task: ${path.relative(root, filePath)}`);
+      }
+
+      if (sourceIdeaPath && sourceIdeaParsed && createdIds.length > 0) {
+        updateIdeaLinkedTasks(
+          sourceIdeaPath,
+          sourceIdeaParsed.idea,
+          sourceIdeaParsed.raw,
+          sourceIdeaParsed.body,
+          createdIds,
+        );
+        console.log(`Linked ${createdIds.length} task(s) to idea: ${sourceIdeaParsed.idea.id}`);
+      }
     });
 
   create

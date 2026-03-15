@@ -6,7 +6,7 @@ COOP is a Git-native engineering orchestration toolkit that models work as files
 
 - `packages/core` (`@kitsy/coop-core`): core models, parsing, validation, graph, and planning logic.
 - `packages/cli` (`@kitsy/coop`): command-line interface and published `coop` binary.
-- `packages/ai` (`@kitsy/coop-ai`): agent runtime shell (to be implemented in later phases).
+- `packages/ai` (`@kitsy/coop-ai`): agent contract, routing, sandbox, execution, and decomposition runtime.
 - `packages/ui` (`@kitsy/coop-ui`): dashboard shell (to be implemented in later phases).
 - `packages/mcp` (`@kitsy/coop-mcp`): MCP server shell (to be implemented in later phases).
 
@@ -25,9 +25,9 @@ pnpm test
 
 ## Implementation Status
 
-- Completed: Phase 0, Phase 1, Phase 2, Phase 3.1, Phase 3.2, Phase 3.3, Phase 3.4, Phase 3.5, Phase 3.6
+- Completed: Phase 0, Phase 1, Phase 2, Phase 3.1, Phase 3.2, Phase 3.3, Phase 3.4, Phase 3.5, Phase 3.6, Phase 4.1, Phase 4.2, Phase 4.3 (core items)
 - Quality gates completed: Q.1 (coverage audit), Q.2 (documentation sync), Q.3 (performance benchmark)
-- Next: Phase 4.1 (agent contract builder)
+- Next: Phase 5.1 (Monte Carlo simulator enhancements)
 
 ## Working Commands
 
@@ -37,6 +37,7 @@ coop init
 
 # Create entities
 coop create task "Implement webhook pipeline"
+coop create task --from IDEA-101 --ai
 coop create idea "Subscription page"
 coop create track --name "Backend" --profiles backend_team --max-wip 6
 coop create delivery --name MVP --scope PM-100,PM-101 --target-date 2026-06-01
@@ -63,6 +64,8 @@ coop plan delivery MVP
 coop plan capacity backend
 coop view kanban
 coop view timeline --delivery MVP
+coop run task PM-100 --dry-run
+coop run task PM-100
 
 # Index management
 coop index status --verbose
@@ -92,6 +95,25 @@ coop config index.data json
 # Customize ID naming template
 coop config id.naming "<TYPE>-<USER>-<YYMMDD>-<RAND>"
 coop config id.naming "<TRACK>-<SEQ>"
+coop config ai.provider openai
+coop config ai.model gpt-5-mini
+
+# Provider env vars (depending on ai.provider)
+# OPENAI_API_KEY | ANTHROPIC_API_KEY | GEMINI_API_KEY
+
+# Example provider config in .coop/config.yml
+# ai:
+#   provider: openai   # openai | anthropic | gemini | ollama | mock
+#   model: gpt-5-mini
+#   timeout_ms: 60000
+#   openai:
+#     api_key_env: OPENAI_API_KEY
+#   anthropic:
+#     api_key_env: ANTHROPIC_API_KEY
+#   gemini:
+#     api_key_env: GEMINI_API_KEY
+#   ollama:
+#     base_url: http://localhost:11434
 
 # Advisory authorization checks (config-driven)
 coop create delivery --name "Q2 Release" --commit --user lead-user
@@ -108,6 +130,6 @@ See the `docs/` directory for implementation specs:
 
 ## Known Limitations
 
-- Phase 3+ command groups still pending beyond 3.6: `run`, `ext`.
-- AI runtime, UI dashboard, and MCP packages are currently scaffolds only.
+- `coop run task` currently uses a local mock AI client (no external provider integration yet).
+- UI dashboard and MCP packages are still scaffolds.
 

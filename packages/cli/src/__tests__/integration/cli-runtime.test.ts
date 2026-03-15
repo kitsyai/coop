@@ -268,7 +268,23 @@ describe.sequential("CLI runtime", () => {
     );
     setDependsOn(repoRoot, "T-102", ["T-101"]);
 
-    assertSuccess(await runInRepo(repoRoot, ["create", "idea", "--id", "IDEA-101", "Subscription page"]));
+    assertSuccess(
+      await runInRepo(repoRoot, [
+        "create",
+        "idea",
+        "--id",
+        "IDEA-101",
+        "--body",
+        "- Define signup form\n- Implement submission endpoint\n- Validate subscription flow",
+        "Subscription page",
+      ]),
+    );
+    const tasksBeforeFromIdea = fs.readdirSync(path.join(repoRoot, ".coop", "tasks")).length;
+    const fromIdea = await runInRepo(repoRoot, ["create", "task", "--from", "IDEA-101", "--ai"]);
+    assertSuccess(fromIdea);
+    expect(fromIdea.output).toContain("Linked");
+    const tasksAfterFromIdea = fs.readdirSync(path.join(repoRoot, ".coop", "tasks")).length;
+    expect(tasksAfterFromIdea).toBeGreaterThan(tasksBeforeFromIdea);
     assertSuccess(await runInRepo(repoRoot, ["alias", "T-101", "PAY_UPI"]));
     assertSuccess(await runInRepo(repoRoot, ["list", "tasks"]));
     assertSuccess(await runInRepo(repoRoot, ["list", "ideas"]));
@@ -311,6 +327,8 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(await runInRepo(repoRoot, ["config", "index.data", "json"]));
     assertSuccess(await runInRepo(repoRoot, ["config", "index.data", "yaml"]));
     assertSuccess(await runInRepo(repoRoot, ["config", "id.naming", "<TRACK>-<SEQ>"]));
+    assertSuccess(await runInRepo(repoRoot, ["config", "ai.provider", "mock"]));
+    assertSuccess(await runInRepo(repoRoot, ["config", "ai.model", "mock-local"]));
     assertSuccess(await runInRepo(repoRoot, ["create", "task", "Billing one", "--track", "billing"]));
     assertSuccess(await runInRepo(repoRoot, ["create", "task", "Billing two", "--track", "billing"]));
     assertSuccess(await runInRepo(repoRoot, ["migrate", "--dry-run", "--to", "2"]));

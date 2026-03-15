@@ -38,6 +38,8 @@ scheduling:
   overhead_factor: 1.2
 
 ai:
+  provider: mock
+  model: mock-local
   default_executor: claude-sonnet
   sandbox: true
   max_concurrent_agents: 4

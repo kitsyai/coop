@@ -5,7 +5,16 @@ import type { HumanResource, ResourceProfile } from "../../models/resource";
 import type { Task } from "../../models/task";
 import type { Track } from "../../models/track";
 import type { TaskGraph } from "../../graph/types";
-import { allocate, allocate_ai, build_capacity_ledger, check_wip, effective_weekly_hours, type CapacityLedger } from "../capacity";
+import {
+  allocate,
+  allocate_ai,
+  allocate_ai_tokens,
+  build_capacity_ledger,
+  check_wip,
+  effective_weekly_hours,
+  get_remaining_tokens,
+  type CapacityLedger,
+} from "../capacity";
 
 function baseTask(overrides: Partial<Task> = {}): Task {
   return {
@@ -114,6 +123,8 @@ describe("capacity planning", () => {
         [1, { start: "2026-03-16", end: "2026-03-22" }],
       ]),
       ai_tokens: new Map(),
+      ai_tokens_by_agent: new Map(),
+      ai_tokens_consumed_by_agent: new Map(),
     };
 
     const result = allocate(
@@ -160,6 +171,8 @@ describe("capacity planning", () => {
       slots: new Map(),
       weeks: new Map(),
       ai_tokens: new Map([["2026-03-10", 100]]),
+      ai_tokens_by_agent: new Map(),
+      ai_tokens_consumed_by_agent: new Map(),
     };
 
     const first = allocate_ai(
@@ -181,5 +194,24 @@ describe("capacity planning", () => {
     );
     expect(second.success).toBe(false);
     expect(second.reason).toBe("ai_capacity_exhausted");
+  });
+
+  it("tracks per-agent token allocation and remaining capacity", () => {
+    const ledger: CapacityLedger = {
+      slots: new Map(),
+      weeks: new Map(),
+      ai_tokens: new Map([["2026-03-10", 150]]),
+      ai_tokens_by_agent: new Map([
+        ["claude-sonnet", new Map([["2026-03-10", 120]])],
+        ["claude-opus", new Map([["2026-03-10", 30]])],
+      ]),
+      ai_tokens_consumed_by_agent: new Map(),
+    };
+
+    expect(get_remaining_tokens(ledger, "claude-sonnet", "2026-03-10")).toBe(120);
+    expect(allocate_ai_tokens(ledger, "claude-sonnet", 80, "2026-03-10")).toBe(true);
+    expect(get_remaining_tokens(ledger, "claude-sonnet", "2026-03-10")).toBe(40);
+    expect(ledger.ai_tokens.get("2026-03-10")).toBe(70);
+    expect(allocate_ai_tokens(ledger, "claude-opus", 40, "2026-03-10")).toBe(false);
   });
 });

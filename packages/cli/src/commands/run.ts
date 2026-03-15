@@ -3,7 +3,12 @@ import path from "node:path";
 
 import type { Command } from "commander";
 import { load_graph, parseTaskFile } from "@kitsy/coop-core";
-import { build_contract, execute_task, select_agent } from "@kitsy/coop-ai";
+import {
+  build_contract,
+  create_provider_agent_client,
+  execute_task,
+  select_agent,
+} from "@kitsy/coop-ai";
 
 import { resolveReference } from "../utils/aliases";
 import { coopDir, ensureCoopInitialized, readCoopConfig, resolveRepoRoot } from "../utils/repo";
@@ -61,10 +66,12 @@ export function registerRunCommand(program: Command): void {
 
       const stepLabel = options.step ? ` (step: ${options.step})` : "";
       console.log(`[COOP] running task ${task.id}${stepLabel} with ${contract.executor}`);
+      const agentClient = create_provider_agent_client(config);
       const result = await execute_task(task, contract, graph, {
         repo_root: root,
         coop_dir: coop,
         step: options.step,
+        agent_client: agentClient,
         on_progress: (message) => console.log(`[COOP] ${message}`),
       });
 

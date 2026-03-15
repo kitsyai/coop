@@ -6,6 +6,7 @@ Current implemented command families:
 - `coop`
 - `coop init`
 - `coop create task ...`
+- `coop create task --from <idea> --ai`
 - `coop create idea ...`
 - `coop create track ...`
 - `coop create delivery ... [--commit] [--user <user>] [--force]`
@@ -25,9 +26,22 @@ Current implemented command families:
 - `coop list alias [pattern]`
 - `coop config index.data yaml|json`
 - `coop config id.naming "<TYPE>-<USER>-<YYMMDD>-<RAND>"`
+- `coop config ai.provider mock|openai|anthropic|gemini|ollama`
+- `coop config ai.model <model-name>`
+- `coop run task <id> [--step <step>] [--dry-run]`
 
 Known limitations:
-- `run` and `ext` are placeholders for future phases.
+- `ext` is still a placeholder for future phases.
+- Provider-backed AI is supported for `openai`, `anthropic`, `gemini`, and `ollama` via `.coop/config.yml` + env vars.
 - Authorization is advisory and config-driven (`.coop/config.yml -> authorization`).
 - Plugin runtime supports manifest triggers under `.coop/plugins/*.yml` (webhook + console actions).
+
+Provider config quick example:
+```yaml
+ai:
+  provider: openai
+  model: gpt-5-mini
+  openai:
+    api_key_env: OPENAI_API_KEY
+```
 
