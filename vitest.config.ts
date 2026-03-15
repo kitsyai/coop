@@ -8,7 +8,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text", "html"],
-      include: ["packages/core/src/**/*.ts", "packages/cli/src/**/*.ts"],
+      include: ["packages/core/src/**/*.ts", "packages/cli/src/**/*.ts", "packages/ai/src/**/*.ts"],
       exclude: [
         "**/__tests__/**",
         "**/*.d.ts",
@@ -17,6 +17,7 @@ export default defineConfig({
         "**/coverage/**",
         "**/.turbo/**",
         "packages/cli/bin/**",
+        "packages/ai/src/**/index.ts",
         "packages/core/src/**/index.ts",
         "packages/core/src/**/types.ts",
       ],

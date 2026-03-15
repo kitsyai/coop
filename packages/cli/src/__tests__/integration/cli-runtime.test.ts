@@ -275,6 +275,9 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(await runInRepo(repoRoot, ["list", "alias", "PAY*"]));
     assertSuccess(await runInRepo(repoRoot, ["show", "task", "PAY_UPI"]));
     assertSuccess(await runInRepo(repoRoot, ["show", "idea", "IDEA-101"]));
+    const runDry = await runInRepo(repoRoot, ["run", "task", "T-101", "--dry-run"]);
+    assertSuccess(runDry);
+    expect(runDry.output).toContain("\"task_id\": \"T-101\"");
 
     assertSuccess(
       await runInRepo(repoRoot, [

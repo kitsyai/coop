@@ -5,7 +5,8 @@
     "moduleResolution": "Bundler",
     "baseUrl": ".",
     "paths": {
-      "@kitsy/coop-core": ["packages/core/src/index.ts"]
+      "@kitsy/coop-core": ["packages/core/src/index.ts"],
+      "@kitsy/coop-ai": ["packages/ai/src/index.ts"]
     },
     "strict": true,
     "esModuleInterop": true,

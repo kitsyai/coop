@@ -31,6 +31,7 @@
     "prepack": "pnpm run build"
   },
   "dependencies": {
+    "@kitsy/coop-ai": "workspace:*",
     "@kitsy/coop-core": "workspace:*",
     "chalk": "^5.6.2",
     "commander": "^14.0.0"

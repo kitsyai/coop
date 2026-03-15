@@ -16,6 +16,7 @@ import { registerListCommand } from "./commands/list";
 import { registerLogCommand } from "./commands/log";
 import { registerMigrateCommand } from "./commands/migrate";
 import { registerPlanCommand } from "./commands/plan";
+import { registerRunCommand } from "./commands/run";
 import { registerShowCommand } from "./commands/show";
 import { registerStatusCommand } from "./commands/status";
 import { registerTransitionCommand } from "./commands/transition";
@@ -70,10 +71,10 @@ export function createProgram(): Command {
   registerLogCommand(program);
   registerMigrateCommand(program);
   registerPlanCommand(program);
+  registerRunCommand(program);
   registerStatusCommand(program);
   registerViewCommand(program);
 
-  registerPhasePlaceholder(program, "run", 4, "Runbook execution commands");
   registerPhasePlaceholder(program, "ext", 3, "Plugin extension commands");
 
   const hooks = program.command("hook");

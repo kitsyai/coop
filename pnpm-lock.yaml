@@ -51,6 +51,9 @@ importers:
 
   packages/cli:
     dependencies:
+      '@kitsy/coop-ai':
+        specifier: workspace:*
+        version: link:../ai
       '@kitsy/coop-core':
         specifier: workspace:*
         version: link:../core
