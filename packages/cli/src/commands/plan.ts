@@ -1,6 +1,14 @@
 import chalk from "chalk";
 import type { Command } from "commander";
-import { analyze_feasibility, load_graph, monte_carlo_forecast } from "@kitsy/coop-core";
+import {
+  analyze_feasibility,
+  analyze_what_if,
+  load_graph,
+  monte_carlo_forecast,
+  TaskPriority,
+  type Task,
+  type WhatIfModification,
+} from "@kitsy/coop-core";
 
 import { coopDir, resolveRepoRoot } from "../utils/repo";
 import { formatTable } from "../utils/table";
@@ -11,6 +19,10 @@ type PlanDeliveryOptions = {
   monteCarlo?: boolean;
   iterations?: string;
   workers?: string;
+  without?: string;
+  addMember?: string;
+  target?: string;
+  set?: string;
 };
 
 type PlanCapacityOptions = {
@@ -40,10 +52,77 @@ function riskLine(message: string): string {
   return `${chalk.yellow("WARN")} ${message}`;
 }
 
+function parseSetOption(value: string): WhatIfModification {
+  const separator = value.indexOf(":");
+  const assignment = value.indexOf("=");
+  if (separator <= 0 || assignment <= separator + 1) {
+    throw new Error(`Invalid --set value '${value}'. Expected TASK:priority=p0.`);
+  }
+
+  const taskId = value.slice(0, separator).trim();
+  const field = value.slice(separator + 1, assignment).trim();
+  const rawValue = value.slice(assignment + 1).trim();
+  if (!taskId || !field || !rawValue) {
+    throw new Error(`Invalid --set value '${value}'. Expected TASK:priority=p0.`);
+  }
+  if (field !== "priority") {
+    throw new Error(`Unsupported override field '${field}'. Only priority is supported.`);
+  }
+  if (!Object.values(TaskPriority).includes(rawValue as (typeof TaskPriority)[keyof typeof TaskPriority])) {
+    throw new Error(`Unsupported priority '${rawValue}'. Expected one of ${Object.values(TaskPriority).join(", ")}.`);
+  }
+
+  return {
+    kind: "set_priority",
+    task_id: taskId,
+    priority: rawValue as NonNullable<Task["priority"]>,
+  };
+}
+
+function collectWhatIfModifications(options: PlanDeliveryOptions): WhatIfModification[] {
+  const modifications: WhatIfModification[] = [];
+  if (options.without && options.without.trim().length > 0) {
+    modifications.push({ kind: "without", task_id: options.without.trim() });
+  }
+  if (options.addMember && options.addMember.trim().length > 0) {
+    modifications.push({ kind: "add_member", target: options.addMember.trim() });
+  }
+  if (options.target && options.target.trim().length > 0) {
+    modifications.push({ kind: "target", target_date: options.target.trim() });
+  }
+  if (options.set && options.set.trim().length > 0) {
+    modifications.push(parseSetOption(options.set.trim()));
+  }
+  return modifications;
+}
+
 async function runPlanDelivery(deliveryName: string, options: PlanDeliveryOptions): Promise<void> {
   const root = resolveRepoRoot();
   const graph = load_graph(coopDir(root));
   const delivery = resolveDelivery(graph, deliveryName);
+  const modifications = collectWhatIfModifications(options);
+
+  if (modifications.length > 0) {
+    const comparison = analyze_what_if(
+      {
+        delivery_id: delivery.id,
+        graph,
+        today: options.today ?? new Date(),
+      },
+      modifications,
+    );
+
+    console.log(`What-If Analysis: ${delivery.name} ${comparison.label}`);
+    console.log("");
+    console.log(
+      formatTable(
+        ["Metric", "Original", "Scenario", "Delta"],
+        comparison.rows.map((row) => [row.metric, row.original, row.scenario, row.delta]),
+      ),
+    );
+    return;
+  }
+
   const result = analyze_feasibility(delivery.id, graph, options.today ?? new Date());
 
   const lines: string[] = [];
@@ -213,6 +292,10 @@ export function registerPlanCommand(program: Command): void {
     .option("--monte-carlo", "Run Monte Carlo schedule forecast")
     .option("--iterations <n>", "Monte Carlo iterations (default 10000)")
     .option("--workers <n>", "Worker count hint (default 4)")
+    .option("--without <taskId>", "Remove a task and its exclusive dependencies from scope")
+    .option("--add-member <trackOrProfile>", "Add one default-capacity member to a human profile")
+    .option("--target <date>", "Run scenario with a different target date (YYYY-MM-DD)")
+    .option("--set <override>", "Override one field, for example TASK-1:priority=p0")
     .action(async (name: string, options: PlanDeliveryOptions) => {
       await runPlanDelivery(name, options);
     });

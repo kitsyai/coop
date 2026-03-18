@@ -316,6 +316,10 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(await runInRepo(repoRoot, ["graph", "next", "--delivery", "MVP", "--today", "2026-03-10"]));
     assertSuccess(await runInRepo(repoRoot, ["graph", "critical-path", "MVP"]));
     assertSuccess(await runInRepo(repoRoot, ["plan", "delivery", "MVP", "--today", "2026-03-10"]));
+    const whatIf = await runInRepo(repoRoot, ["plan", "delivery", "MVP", "--today", "2026-03-10", "--target", "2026-11-30"]);
+    assertSuccess(whatIf);
+    expect(whatIf.output).toContain("What-If Analysis");
+    expect(whatIf.output).toContain("Metric");
     const monteCarlo = await runInRepo(repoRoot, [
       "plan",
       "delivery",

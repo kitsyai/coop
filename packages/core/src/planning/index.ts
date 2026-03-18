@@ -6,3 +6,4 @@ export * from "./sampling";
 export * from "./scheduler";
 export * from "./scorer";
 export * from "./simulator";
+export * from "./what-if";
