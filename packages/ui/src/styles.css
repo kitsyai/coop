@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color: #111318;
+  background:
+    radial-gradient(circle at top left, rgba(217, 107, 43, 0.18), transparent 34%),
+    radial-gradient(circle at top right, rgba(41, 89, 74, 0.15), transparent 28%),
+    linear-gradient(180deg, #f4efe2 0%, #f7f4eb 100%);
+  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+.card-grid {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
+
+.metric-grid {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}

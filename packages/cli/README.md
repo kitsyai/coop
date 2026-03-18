@@ -22,6 +22,10 @@ Current implemented command families:
 - `coop status [--today <date>]`
 - `coop view kanban`
 - `coop view timeline --delivery <name>`
+- `coop view velocity [--today <date>]`
+- `coop view burndown --delivery <name> [--today <date>]`
+- `coop view capacity [--today <date>]`
+- `coop ui [--host <host>] [--port <port>] [--no-open]`
 - `coop migrate --dry-run --to 2`
 - `coop alias ...`
 - `coop list alias [pattern]`
@@ -36,6 +40,7 @@ Known limitations:
 - Provider-backed AI is supported for `openai`, `anthropic`, `gemini`, and `ollama` via `.coop/config.yml` + env vars.
 - Authorization is advisory and config-driven (`.coop/config.yml -> authorization`).
 - Plugin runtime supports manifest triggers under `.coop/plugins/*.yml` (webhook + console actions).
+- `coop ui` is read-only and depends on local `.coop/.index` data. The command rebuilds stale indexes before launch.
 
 Provider config quick example:
 ```yaml

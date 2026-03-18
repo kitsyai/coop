@@ -146,6 +146,40 @@ function writeConsolePlugin(repoDir: string): void {
   );
 }
 
+function writeRunLog(
+  repoDir: string,
+  runId: string,
+  taskId: string,
+  started: string,
+  completed: string,
+  durationSeconds: number,
+): void {
+  fs.writeFileSync(
+    path.join(repoDir, ".coop", "runs", `${runId}.yml`),
+    [
+      `id: ${runId}`,
+      `task: ${taskId}`,
+      "executor: mock",
+      "status: completed",
+      `started: ${started}`,
+      `completed: ${completed}`,
+      "steps:",
+      "  - step: generate",
+      "    action: generate",
+      "    status: completed",
+      `    started: ${started}`,
+      `    completed: ${completed}`,
+      `    duration_seconds: ${durationSeconds}`,
+      "resources_consumed:",
+      "  ai_tokens: 0",
+      "  compute_minutes: 0",
+      "  file_changes: 0",
+      "",
+    ].join("\n"),
+    "utf8",
+  );
+}
+
 async function runInRepo(repoRoot: string, args: string[]): Promise<CliResult> {
   const previousCwd = process.cwd();
   const previousArgv = [...process.argv];
@@ -335,6 +369,17 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(await runInRepo(repoRoot, ["plan", "capacity", "backend", "--today", "2026-03-10"]));
     assertSuccess(await runInRepo(repoRoot, ["view", "kanban"]));
     assertSuccess(await runInRepo(repoRoot, ["view", "timeline", "--delivery", "MVP", "--today", "2026-03-10"]));
+    writeRunLog(repoRoot, "RUN-001", "T-101", "2026-03-10T09:00:00.000Z", "2026-03-10T11:00:00.000Z", 7200);
+    writeRunLog(repoRoot, "RUN-002", "T-102", "2026-03-17T09:00:00.000Z", "2026-03-17T10:00:00.000Z", 3600);
+    const velocity = await runInRepo(repoRoot, ["view", "velocity", "--today", "2026-03-18"]);
+    assertSuccess(velocity);
+    expect(velocity.output).toContain("Velocity:");
+    const burndown = await runInRepo(repoRoot, ["view", "burndown", "--delivery", "MVP", "--today", "2026-03-18"]);
+    assertSuccess(burndown);
+    expect(burndown.output).toContain("Burndown:");
+    const capacity = await runInRepo(repoRoot, ["view", "capacity", "--today", "2026-03-18"]);
+    assertSuccess(capacity);
+    expect(capacity.output).toContain("Capacity Heatmap");
 
     assertSuccess(await runInRepo(repoRoot, ["transition", "task", "PAY_UPI", "in_progress"]));
     assertSuccess(await runInRepo(repoRoot, ["transition", "task", "PAY_UPI", "in_review"]));

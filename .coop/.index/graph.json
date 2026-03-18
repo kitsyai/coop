@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "generated_at": "2026-03-18T11:23:22.373Z",
+  "source_max_mtime_ms": 0,
+  "source_files": {},
+  "files": {
+    "tasks": {},
+    "tracks": {},
+    "resources": {},
+    "deliveries": {}
+  },
+  "graph": {
+    "nodes": {},
+    "forward": {},
+    "reverse": {},
+    "topological_order": [],
+    "tracks": {},
+    "resources": {},
+    "deliveries": {}
+  }
+}

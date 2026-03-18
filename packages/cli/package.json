@@ -16,14 +16,24 @@
     "url": "https://github.com/kitsy/coop/issues"
   },
   "homepage": "https://github.com/kitsy/coop#readme",
-  "keywords": ["coop", "cli", "planning", "task-graph", "orchestration"],
+  "keywords": [
+    "coop",
+    "cli",
+    "planning",
+    "task-graph",
+    "orchestration"
+  ],
   "engines": {
     "node": ">=20"
   },
   "bin": {
     "coop": "dist/index.js"
   },
-  "files": ["dist", "README.md", "LICENSE"],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "coop": "tsx src/index.ts",
     "build": "tsup src/index.ts --format esm --dts --clean --out-dir dist",
@@ -33,6 +43,7 @@
   "dependencies": {
     "@kitsy/coop-ai": "workspace:*",
     "@kitsy/coop-core": "workspace:*",
+    "@kitsy/coop-ui": "workspace:^",
     "chalk": "^5.6.2",
     "commander": "^14.0.0"
   },
@@ -43,4 +54,3 @@
     "typescript": "^5.9.3"
   }
 }
-

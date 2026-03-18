@@ -20,6 +20,7 @@ import { registerRunCommand } from "./commands/run";
 import { registerShowCommand } from "./commands/show";
 import { registerStatusCommand } from "./commands/status";
 import { registerTransitionCommand } from "./commands/transition";
+import { registerUiCommand } from "./commands/ui";
 import { registerViewCommand } from "./commands/view";
 import { runPostMergeValidate } from "./hooks/post-merge-validate";
 import { runPreCommitChecks } from "./hooks/pre-commit";
@@ -73,6 +74,7 @@ export function createProgram(): Command {
   registerPlanCommand(program);
   registerRunCommand(program);
   registerStatusCommand(program);
+  registerUiCommand(program);
   registerViewCommand(program);
 
   registerPhasePlaceholder(program, "ext", 3, "Plugin extension commands");

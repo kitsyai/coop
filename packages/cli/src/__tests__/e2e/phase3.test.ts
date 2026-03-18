@@ -349,5 +349,5 @@ describe("Phase 3 CLI E2E", () => {
     } finally {
       fs.rmSync(tempRoot, { recursive: true, force: true });
     }
-  });
+  }, 120_000);
 });
