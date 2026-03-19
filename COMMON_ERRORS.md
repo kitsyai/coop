@@ -1,0 +1,200 @@
+# COOP Common Errors
+
+Common CLI and integration failures, what they mean, and what to check first.
+
+## `Missing .coop directory at ... Run 'coop init'.`
+
+Meaning:
+- the current repository is not initialized for COOP
+
+Fix:
+```bash
+coop init
+```
+
+## `Task 'XYZ' not found.`
+
+Meaning:
+- the task id or alias does not resolve to an existing task file
+
+Check:
+- typo in task id
+- alias not created
+- command run from wrong repository
+
+Useful commands:
+```bash
+coop list tasks
+coop list alias
+```
+
+## `Invalid target status '...'`
+
+Meaning:
+- the requested status is outside the supported task state machine
+
+Use one of:
+- `todo`
+- `in_progress`
+- `blocked`
+- `in_review`
+- `done`
+- `canceled`
+
+## `Invalid transition X -> Y. Allowed: ...`
+
+Meaning:
+- the target status is valid in general, but not valid from the task's current state
+
+Example:
+- `todo -> done` is not allowed directly
+
+Fix:
+- move through the expected path, for example:
+```bash
+coop transition task PM-101 in_progress
+coop transition task PM-101 in_review
+coop transition task PM-101 done
+```
+
+## `blocked -> todo requires all dependencies resolved.`
+
+Meaning:
+- the task still has dependencies not in `done` or `canceled`
+
+Fix:
+- inspect dependencies
+- complete or cancel the dependency tasks first
+
+Useful commands:
+```bash
+coop show task PM-101
+coop graph validate
+coop graph next
+```
+
+## `User '...' is not permitted to ...`
+
+Meaning:
+- advisory authorization denied the operation
+
+Fix:
+- use a user mapped to the correct role in `.coop/config.yml`
+- or override explicitly if you intend to bypass the advisory check
+
+Example:
+```bash
+coop transition task PM-101 in_review --user lead-user
+coop transition task PM-101 in_review --user viewer-user --force
+```
+
+## `Task failed structural validation: ...`
+
+Meaning:
+- the task being created or updated violates schema rules
+
+Common causes:
+- bad id format
+- missing required fields
+- invalid enum values
+- filename/id mismatch
+
+Useful command:
+```bash
+coop graph validate
+```
+
+## `Scope include task '...' does not exist.`
+
+Meaning:
+- a delivery was created with a task id that is not present under `.coop/tasks/`
+
+Fix:
+- create the task first
+- or correct the scope list
+
+## `GitHub integration requires environment variable 'GITHUB_TOKEN'.`
+
+Meaning:
+- GitHub PR sync was triggered but the token env var is not available
+
+Fix:
+```powershell
+$env:GITHUB_TOKEN="..."
+```
+
+Also confirm:
+- `.coop/config.yml -> github.token_env`
+
+## `GitHub integration requires github.owner and github.repo ...`
+
+Meaning:
+- COOP could not resolve the target GitHub repository from config or git remote
+
+Fix:
+- set `github.owner` and `github.repo` in `.coop/config.yml`
+- or configure `origin` to a GitHub remote
+
+## `No linked GitHub PR for ...; merge skipped.`
+
+Meaning:
+- task moved to `done`, but COOP has no stored PR metadata on that task
+
+Typical cause:
+- task was never transitioned to `in_review`
+- or GitHub PR creation failed earlier
+
+Fix:
+- inspect the task
+- move it through `in_review` first
+
+## `Invalid GitHub webhook signature.`
+
+Meaning:
+- inbound GitHub webhook did not match `GITHUB_WEBHOOK_SECRET`
+
+Fix:
+- ensure GitHub webhook secret matches local env
+- confirm `.coop/config.yml -> github.webhook_secret_env`
+
+## `No COOP task linked to PR #...`
+
+Meaning:
+- GitHub webhook arrived, but no task in `.coop/tasks/` has matching stored PR metadata
+
+Typical cause:
+- PR was created outside COOP
+- task metadata was not written
+- wrong repository received the webhook
+
+## `Task PM-101 is in_progress; expected in_review for GitHub sync.`
+
+Meaning:
+- a GitHub review or merge webhook arrived before COOP considered the task review-ready
+
+Fix:
+- transition the task to `in_review` first
+- then let webhook sync complete the `done` transition
+
+## `Plugin action 'github_pr' requires a registered action handler.`
+
+Meaning:
+- the plugin manifest is valid, but it was executed in a context that did not wire the GitHub handler
+
+Typical cause:
+- custom internal code path calling plugin execution directly
+
+Fix:
+- use the CLI transition/webhook paths
+- or register the GitHub plugin action handler in your integration code
+
+## `stack trace saved: ...`
+
+Meaning:
+- COOP handled the error and stored the full stack in `.coop/logs/cli.log`
+
+Useful commands:
+```bash
+coop log --last
+coop log --last --verbose
+```

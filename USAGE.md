@@ -1,0 +1,258 @@
+# COOP Usage
+
+One-stop command reference for the current COOP CLI and MCP workflow.
+
+## Global Prerequisites
+
+- Node.js `>= 20`
+- `pnpm install`
+- `pnpm build` if you want the built binaries
+- Run all `coop` commands from inside a Git repository
+- For most commands, the repository must already contain `.coop/`
+
+## Bootstrap
+
+Requires:
+- a Git repository
+
+Usage:
+```bash
+coop init
+```
+
+What it creates:
+- `.coop/` workspace structure
+- `.coop/config.yml`
+- `.coop/templates/*`
+- `.coop/plugins/console-log.yml`
+- `.coop/plugins/github-pr.yml`
+- Git hooks and merge driver config
+
+## Create Work Items
+
+Requires:
+- `.coop/`
+
+Usage:
+```bash
+coop create idea "Subscription page"
+coop create task "Implement subscription endpoint"
+coop create task --id PM-101 --title "Webhook ingestion" --track backend --priority p1
+coop create task --from IDEA-101 --ai
+coop create track --name "Backend" --profiles backend_team --max-wip 6
+coop create delivery --name MVP --profiles backend_team --scope PM-101,PM-102 --target-date 2026-06-01
+coop create delivery --name "Q2 Release" --commit --user lead-user
+```
+
+Dependencies:
+- `coop create task --from ... --ai` needs AI provider config in `.coop/config.yml`
+- `coop create delivery --commit` may require authorization config
+
+## Inspect Work
+
+Requires:
+- `.coop/`
+- tasks, ideas, or deliveries already created
+
+Usage:
+```bash
+coop list tasks
+coop list tasks --status todo
+coop list ideas
+coop list deliveries
+coop show task PM-101
+coop show idea IDEA-101
+coop show delivery MVP
+coop status --today 2026-03-19
+```
+
+## Task Workflow
+
+Requires:
+- `.coop/`
+- target task exists
+
+Usage:
+```bash
+coop assign task PM-101 --to dev1 --actor lead-user
+coop transition task PM-101 in_progress
+coop transition task PM-101 in_review
+coop transition task PM-101 done
+coop transition task PM-101 done --user contrib-user --force
+```
+
+Dependencies:
+- advisory authorization uses `.coop/config.yml -> authorization`
+- plugin side effects use `.coop/plugins/*.yml`
+
+## Graph And Planning
+
+Requires:
+- `.coop/`
+- tasks, tracks, resources, and deliveries for delivery planning commands
+
+Usage:
+```bash
+coop graph validate
+coop graph show
+coop graph next --delivery MVP
+coop graph critical-path MVP
+
+coop plan delivery MVP
+coop plan delivery MVP --today 2026-03-19
+coop plan delivery MVP --monte-carlo --iterations 5000
+coop plan delivery MVP --without PM-104
+coop plan delivery MVP --add-member backend
+coop plan delivery MVP --target 2026-07-01
+coop plan capacity backend
+```
+
+Dependencies:
+- delivery planning needs a delivery file under `.coop/deliveries/`
+- capacity planning needs resource profiles under `.coop/resources/`
+
+## Views
+
+Requires:
+- `.coop/`
+- index data is rebuilt automatically when needed
+
+Usage:
+```bash
+coop view kanban
+coop view timeline --delivery MVP
+coop view velocity --today 2026-03-19
+coop view burndown --delivery MVP --today 2026-03-19
+coop view capacity --today 2026-03-19
+coop ui
+coop ui --no-open --port 4178
+```
+
+Dependencies:
+- `coop ui` is currently read-only
+
+## Aliases And Config
+
+Requires:
+- `.coop/`
+
+Usage:
+```bash
+coop alias PM-USER-260310-AB12CD34 PAY_UPI FOOD_RECEP-1
+coop list alias PAY*
+coop show task PAY_UPI
+coop transition task PAY_UPI in_progress
+
+coop config index.data yaml
+coop config index.data json
+coop config id.naming "<TYPE>-<USER>-<YYMMDD>-<RAND>"
+coop config id.naming "<TRACK>-<SEQ>"
+coop config ai.provider openai
+coop config ai.model gpt-5-mini
+```
+
+Dependencies:
+- provider-backed AI requires env vars such as `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `GEMINI_API_KEY`
+
+## Index And Migration
+
+Requires:
+- `.coop/`
+
+Usage:
+```bash
+coop index status
+coop index status --verbose
+coop index rebuild
+coop migrate --dry-run --to 2
+coop migrate --to 2
+```
+
+## AI Execution
+
+Requires:
+- `.coop/`
+- task exists
+- task contains enough execution context to be useful
+
+Usage:
+```bash
+coop run task PM-101 --dry-run
+coop run task PM-101
+coop run task PM-101 --step test
+```
+
+Dependencies:
+- current runtime is local and guarded
+- external provider config is optional, depending on your task/config
+
+## GitHub PR Sync
+
+Requires:
+- `.coop/`
+- `.coop/plugins/github-pr.yml`
+- `.coop/config.yml -> github`
+- `GITHUB_TOKEN`
+- branch exists remotely if GitHub should open a real PR
+
+Usage:
+```bash
+coop init
+coop transition task PM-101 in_review
+coop webhook github --port 8787
+```
+
+Recommended config:
+```yaml
+github:
+  owner: kitsy
+  repo: coop
+  base_branch: main
+  token_env: GITHUB_TOKEN
+  webhook_secret_env: GITHUB_WEBHOOK_SECRET
+  merge_method: squash
+```
+
+Behavior:
+- `in_review` creates or updates the linked PR
+- `done` merges the linked PR
+- GitHub review approval or PR merge webhook can transition the task to `done`
+
+## MCP Server
+
+Requires:
+- built MCP package
+- a repository with `.coop/`
+- an MCP-capable client
+
+Usage:
+```bash
+pnpm --filter @kitsy/coop-mcp build
+coop-mcp --repo C:/path/to/repo
+```
+
+Exposed tools:
+- `coop_list_tasks`
+- `coop_show_task`
+- `coop_graph_next`
+- `coop_plan_delivery`
+- `coop_transition_task`
+- `coop_create_task`
+
+Exposed resources:
+- `coop://tasks`
+- `coop://tasks/{id}`
+- `coop://deliveries`
+- `coop://graph`
+
+## Hooks And Internal Commands
+
+Usage:
+```bash
+coop hook pre-commit --repo .
+coop hook post-merge --repo .
+coop merge-driver task %O %A %B
+coop merge-driver delivery %O %A %B
+```
+
+These are mainly for Git automation and internal integration.

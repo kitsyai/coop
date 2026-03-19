@@ -150,6 +150,11 @@ See the `docs/` directory for implementation specs:
 - `docs/coop_scheduler_spec_v2.md`
 - `docs/aliasing.md`
 
+Operator docs:
+
+- `USAGE.md`
+- `COMMON_ERRORS.md`
+
 ## Known Limitations
 
 - `coop run task` still uses a guarded local runtime and does not yet cover the full production agent lifecycle implied by the UI/MCP roadmap.
