@@ -2,6 +2,8 @@ import type { AgentClient, AgentResponse } from "../executor/executor";
 import type { DecomposedTaskDraft, IdeaDecomposerClient } from "../decomposition/decompose";
 import type { IdeaRefinementInput, RefinementClient, TaskRefinementInput } from "../refinement/refine";
 import { parseRefinementDraftResponse } from "../refinement/refine";
+import { resolve_provider_config } from "./config";
+import { CliAgentClient, type CliRuntimeOptions } from "./cli";
 import { create_provider } from "./factory";
 
 function parseJsonArray(text: string): unknown[] | null {
@@ -86,7 +88,11 @@ function asAgentResponse(text: string, tokens?: number): AgentResponse {
  * Creates an executor client backed by configured LLM provider(s).
  * [SPEC: Architecture v2.0 Â§13]
  */
-export function create_provider_agent_client(config: unknown): AgentClient {
+export function create_provider_agent_client(config: unknown, runtime: CliRuntimeOptions = {}): AgentClient {
+  const resolved = resolve_provider_config(config);
+  if (resolved.provider === "codex_cli" || resolved.provider === "claude_cli" || resolved.provider === "gemini_cli") {
+    return new CliAgentClient(resolved, runtime);
+  }
   const provider = create_provider(config);
   return {
     async generate(input) {

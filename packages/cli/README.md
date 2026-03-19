@@ -65,13 +65,14 @@ Current implemented command families:
 - `coop config project.name <name>`
 - `coop config project.id <id>`
 - `coop config project.aliases <csv>`
-- `coop config ai.provider mock|openai|anthropic|gemini|ollama`
+- `coop config ai.provider mock|openai|anthropic|gemini|ollama|codex_cli|claude_cli|gemini_cli`
 - `coop config ai.model <model-name>`
 - `coop run task <id> [--step <step>] [--dry-run]`
 
 Known limitations:
 - `ext` is still a placeholder for future phases.
 - Provider-backed AI is supported for `openai`, `anthropic`, `gemini`, and `ollama` via `.coop/projects/<project.id>/config.yml` + env vars.
+- CLI-backed AI is supported for `codex_cli`, `claude_cli`, and `gemini_cli` via installed/authenticated local CLIs.
 - Authorization is advisory and config-driven (`.coop/projects/<project.id>/config.yml -> authorization`).
 - Plugin runtime supports manifest triggers under `.coop/projects/<project.id>/plugins/*.yml` (webhook + console + `github_pr` actions).
 - `coop ui` is read-only and depends on the active project's `.index` data. The command rebuilds stale indexes before launch.

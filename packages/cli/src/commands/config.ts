@@ -94,8 +94,8 @@ function writeIdNamingValue(root: string, value: string): void {
 
 function writeAiProviderValue(root: string, value: string): void {
   const nextValue = value.trim().toLowerCase();
-  if (!["mock", "openai", "anthropic", "gemini", "ollama"].includes(nextValue)) {
-    throw new Error("Invalid value for ai.provider. Expected one of: mock, openai, anthropic, gemini, ollama.");
+  if (!["mock", "openai", "anthropic", "gemini", "ollama", "codex_cli", "claude_cli", "gemini_cli"].includes(nextValue)) {
+    throw new Error("Invalid value for ai.provider. Expected one of: mock, openai, anthropic, gemini, ollama, codex_cli, claude_cli, gemini_cli.");
   }
 
   const config = readCoopConfig(root).raw;

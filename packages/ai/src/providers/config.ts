@@ -7,15 +7,24 @@ const DEFAULT_MODELS: Record<Exclude<AiProviderName, "mock">, string> = {
   anthropic: "claude-3-5-sonnet-latest",
   gemini: "gemini-2.0-flash",
   ollama: "llama3.2",
+  codex_cli: "gpt-5-codex",
+  claude_cli: "sonnet",
+  gemini_cli: "gemini-2.5-pro",
 };
 
-const DEFAULT_KEY_ENV: Record<Exclude<AiProviderName, "mock" | "ollama">, string> = {
+const DEFAULT_COMMAND: Record<Extract<AiProviderName, "codex_cli" | "claude_cli" | "gemini_cli">, string> = {
+  codex_cli: "codex",
+  claude_cli: "claude",
+  gemini_cli: "gemini",
+};
+
+const DEFAULT_KEY_ENV: Record<Extract<AiProviderName, "openai" | "anthropic" | "gemini">, string> = {
   openai: "OPENAI_API_KEY",
   anthropic: "ANTHROPIC_API_KEY",
   gemini: "GEMINI_API_KEY",
 };
 
-const DEFAULT_BASE_URL: Record<Exclude<AiProviderName, "mock">, string> = {
+const DEFAULT_BASE_URL: Record<Extract<AiProviderName, "openai" | "anthropic" | "gemini" | "ollama">, string> = {
   openai: "https://api.openai.com/v1",
   anthropic: "https://api.anthropic.com/v1",
   gemini: "https://generativelanguage.googleapis.com/v1beta",
@@ -47,7 +56,10 @@ function readProvider(value: unknown): AiProviderName {
     normalized === "anthropic" ||
     normalized === "gemini" ||
     normalized === "ollama" ||
-    normalized === "mock"
+    normalized === "mock" ||
+    normalized === "codex_cli" ||
+    normalized === "claude_cli" ||
+    normalized === "gemini_cli"
   ) {
     return normalized;
   }
@@ -76,9 +88,28 @@ export function resolve_provider_config(config: unknown): ProviderConfig {
     };
   }
 
+  if (provider === "codex_cli" || provider === "claude_cli" || provider === "gemini_cli") {
+    const section = lookupProviderSection(ai, provider);
+    const model = asString(section.model) ?? asString(ai.model) ?? DEFAULT_MODELS[provider];
+    const timeout_ms = asFinite(section.timeout_ms) ?? asFinite(ai.timeout_ms) ?? 300_000;
+    const command = asString(section.command) ?? DEFAULT_COMMAND[provider];
+    const argsRaw = Array.isArray(section.args) ? section.args : Array.isArray(ai.args) ? ai.args : [];
+    const args = argsRaw.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0);
+    return {
+      provider,
+      model,
+      command,
+      args,
+      temperature: 0.2,
+      max_output_tokens: 4096,
+      timeout_ms,
+    };
+  }
+
   const section = lookupProviderSection(ai, provider);
-  const model = asString(section.model) ?? asString(ai.model) ?? DEFAULT_MODELS[provider];
-  const base_url = asString(section.base_url) ?? asString(ai.base_url) ?? DEFAULT_BASE_URL[provider];
+  const cloudProvider = provider as Extract<AiProviderName, "openai" | "anthropic" | "gemini" | "ollama">;
+  const model = asString(section.model) ?? asString(ai.model) ?? DEFAULT_MODELS[cloudProvider];
+  const base_url = asString(section.base_url) ?? asString(ai.base_url) ?? DEFAULT_BASE_URL[cloudProvider];
   const temperature = asFinite(section.temperature) ?? asFinite(ai.temperature) ?? 0.2;
   const max_output_tokens =
     asFinite(section.max_output_tokens) ?? asFinite(ai.max_output_tokens) ?? 1024;
@@ -86,10 +117,11 @@ export function resolve_provider_config(config: unknown): ProviderConfig {
 
   let api_key: string | undefined;
   if (provider !== "ollama") {
+    const keyedProvider = provider as Extract<AiProviderName, "openai" | "anthropic" | "gemini">;
     const envName =
       asString(section.api_key_env) ??
       asString(ai.api_key_env) ??
-      DEFAULT_KEY_ENV[provider as Exclude<AiProviderName, "mock" | "ollama">];
+      DEFAULT_KEY_ENV[keyedProvider];
     const envValue = envName ? asString(process.env[envName]) : null;
     api_key = asString(section.api_key) ?? asString(ai.api_key) ?? envValue ?? undefined;
     if (!api_key) {

@@ -31,6 +31,10 @@ pnpm exec coop --help
 
 Both local and global installs operate on the nearest parent workspace containing `.coop/` or `.git/`.
 
+AI backends now support both direct API providers and installed code-agent CLIs:
+- API/LLM: `openai`, `anthropic`, `gemini`, `ollama`, `mock`
+- CLI/code-agent: `codex_cli`, `claude_cli`, `gemini_cli`
+
 ## Workspace Layout
 
 COOP v2 uses one workspace model for both repo-local and global installs:
@@ -90,6 +94,7 @@ coop create task --title "Lock auth contract" --acceptance "Contract approved,Cl
 coop create task --from-file task-draft.yml
 cat task-draft.md | coop create task --stdin
 coop create task --from IDEA-101 --ai
+coop config ai.provider codex_cli
 coop create idea --from-file idea-draft.yml
 cat idea-draft.md | coop create idea --stdin
 coop refine idea IDEA-101

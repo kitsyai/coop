@@ -1,10 +1,20 @@
-export type AiProviderName = "mock" | "openai" | "anthropic" | "gemini" | "ollama";
+export type AiProviderName =
+  | "mock"
+  | "openai"
+  | "anthropic"
+  | "gemini"
+  | "ollama"
+  | "codex_cli"
+  | "claude_cli"
+  | "gemini_cli";
 
 export interface ProviderConfig {
   provider: AiProviderName;
   model: string;
   base_url?: string;
   api_key?: string;
+  command?: string;
+  args?: string[];
   temperature: number;
   max_output_tokens: number;
   timeout_ms: number;

@@ -81,6 +81,7 @@ coop create delivery --name "Q2 Release" --commit --user lead-user
 Dependencies:
 - `coop create idea --from-file/--stdin` accepts a simple idea draft in YAML or markdown frontmatter and canonicalizes it before writing the final idea file
 - `coop create task --from ... --ai` needs AI provider config in `.coop/projects/<project.id>/config.yml`
+- AI config can use provider-backed models (`openai`, `anthropic`, `gemini`, `ollama`) or installed code-agent CLIs (`codex_cli`, `claude_cli`, `gemini_cli`)
 - `coop create delivery --commit` may require authorization config
 - `coop create task --acceptance/--tests-required/--authority-ref/--derived-ref` writes planning-grade task metadata directly into frontmatter
 - `coop create task --from-file/--stdin` accepts either a simple task draft or a create-only refinement draft, then canonicalizes it through COOP before writing task files
@@ -203,11 +204,15 @@ coop config project.name "Payments Platform"
 coop config project.id payments-platform
 coop config project.aliases pay,ledger.master
 coop config ai.provider openai
+coop config ai.provider codex_cli
+coop config ai.provider claude_cli
+coop config ai.provider gemini_cli
 coop config ai.model gpt-5-mini
 ```
 
 Dependencies:
 - provider-backed AI requires env vars such as `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `GEMINI_API_KEY`
+- CLI-backed AI uses installed/authenticated `codex`, `claude`, or `gemini` binaries on the local machine
 
 ## Index And Migration
 
@@ -241,13 +246,14 @@ coop run task PM-101 --step test
 
 Dependencies:
 - current runtime is local and guarded
-- external provider config is optional, depending on your task/config
+- provider-backed execution uses `ai.provider=openai|anthropic|gemini|ollama|mock`
+- CLI-backed execution uses `ai.provider=codex_cli|claude_cli|gemini_cli`
 
 ## Refinement And Draft Apply
 
 Requires:
 - `.coop/`
-- active AI provider config for provider-backed refinement, or fallback behavior
+- active AI config for either provider-backed refinement or CLI-backed refinement, or fallback behavior
 
 Usage:
 ```bash

@@ -66,7 +66,7 @@ export function registerRunCommand(program: Command): void {
 
       const stepLabel = options.step ? ` (step: ${options.step})` : "";
       console.log(`[COOP] running task ${task.id}${stepLabel} with ${contract.executor}`);
-      const agentClient = create_provider_agent_client(config);
+      const agentClient = create_provider_agent_client(config, { cwd: root });
       const result = await execute_task(task, contract, graph, {
         repo_root: root,
         coop_dir: coop,
