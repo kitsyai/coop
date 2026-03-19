@@ -201,7 +201,7 @@ describe("subgraph and loader integration", () => {
   it("extracts subgraph and identifies external dependencies", () => {
     const tasks = [
       makeTask("A"),
-      makeTask("B", ["A"]),
+      makeTask("B", ["A", "external:platform/PM-500"]),
       makeTask("C", ["A"]),
       makeTask("D", ["B", "C"]),
       makeTask("E", ["D"]),
@@ -215,7 +215,7 @@ describe("subgraph and loader integration", () => {
     expect(Array.from(sub.forward.get("C") ?? [])).toEqual([]);
 
     const external = find_external_dependencies(sub, full);
-    expect(external).toEqual(["A"]);
+    expect(external).toEqual(["A", "external:platform/PM-500"]);
   });
 
   it("loads graph from fixture .coop directory", () => {

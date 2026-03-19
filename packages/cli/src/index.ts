@@ -17,6 +17,7 @@ import { registerLogCommand } from "./commands/log";
 import { registerMigrateCommand } from "./commands/migrate";
 import { registerPlanCommand } from "./commands/plan";
 import { registerRunCommand } from "./commands/run";
+import { registerServeCommand } from "./commands/serve";
 import { registerShowCommand } from "./commands/show";
 import { registerStatusCommand } from "./commands/status";
 import { registerTransitionCommand } from "./commands/transition";
@@ -74,6 +75,7 @@ export function createProgram(): Command {
   registerMigrateCommand(program);
   registerPlanCommand(program);
   registerRunCommand(program);
+  registerServeCommand(program);
   registerStatusCommand(program);
   registerUiCommand(program);
   registerViewCommand(program);

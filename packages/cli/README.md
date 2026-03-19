@@ -26,6 +26,7 @@ Current implemented command families:
 - `coop view burndown --delivery <name> [--today <date>]`
 - `coop view capacity [--today <date>]`
 - `coop ui [--host <host>] [--port <port>] [--no-open]`
+- `coop serve [--host <host>] [--port <port>] [--repo <path>]`
 - `coop webhook github [--host <host>] [--port <port>] [--repo <path>]`
 - `coop migrate --dry-run --to 2`
 - `coop alias ...`
@@ -58,6 +59,21 @@ With `.coop/plugins/github-pr.yml` enabled:
 - `coop transition task PM-101 in_review` creates or updates a PR
 - `coop transition task PM-101 done` merges the linked PR
 - `coop webhook github --port 8787` receives GitHub review/merge webhooks and syncs task status
+
+API server and cross-repo dependency quick example:
+```yaml
+api:
+  host: 127.0.0.1
+  port: 3847
+  remotes:
+    platform-repo:
+      base_url: http://127.0.0.1:3848
+```
+
+With cross-repo task references such as `external:platform-repo/PM-200`:
+- `coop serve --port 3847` exposes the local read-only API
+- remote dependencies resolve through the configured API base URL when reachable
+- unreachable remotes are reported as external dependency risks
 
 Provider config quick example:
 ```yaml

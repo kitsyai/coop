@@ -71,6 +71,7 @@ coop view capacity
 coop ui
 coop run task PM-100 --dry-run
 coop run task PM-100
+coop serve --port 3847
 
 # MCP
 pnpm --filter @kitsy/coop-mcp build
@@ -139,6 +140,14 @@ coop create delivery --name "Q2 Release" --commit --user lead-user
 #   token_env: GITHUB_TOKEN
 #   webhook_secret_env: GITHUB_WEBHOOK_SECRET
 #   merge_method: squash
+
+# Cross-repo API config
+# api:
+#   host: 127.0.0.1
+#   port: 3847
+#   remotes:
+#     platform-repo:
+#       base_url: http://127.0.0.1:3848
 ```
 
 ## Specifications
@@ -160,4 +169,5 @@ Operator docs:
 - `coop run task` still uses a guarded local runtime and does not yet cover the full production agent lifecycle implied by the UI/MCP roadmap.
 - `coop ui` is a local dev server and read-only viewer. It does not support write operations or auth.
 - GitHub sync currently covers pull request lifecycle only; issue sync and richer repo automation remain future work.
+- Cross-repo dependencies resolve through the read-only API server, but the main interactive CLI planning path is still local-first.
 

@@ -56,6 +56,11 @@ github:
   webhook_secret_env: GITHUB_WEBHOOK_SECRET
   merge_method: squash
 
+api:
+  host: 127.0.0.1
+  port: 3847
+  remotes: {}
+
 hooks:
   on_task_transition: .coop/hooks/on-task-transition.sh
   on_delivery_complete: .coop/hooks/on-delivery-complete.sh

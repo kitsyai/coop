@@ -1,4 +1,5 @@
 import { topological_sort } from "./dag";
+import { external_dependencies_for_task } from "./external";
 import type { Task } from "../models/task";
 import type { TaskGraph } from "./types";
 
@@ -34,6 +35,9 @@ export function extract_subgraph(graph: TaskGraph, taskIds: string[]): TaskGraph
     tracks: new Map(graph.tracks),
     resources: new Map(graph.resources),
     deliveries: new Map(graph.deliveries),
+    external_dependencies: new Map(
+      Array.from(selected).map((taskId) => [taskId, external_dependencies_for_task(graph, taskId)]),
+    ),
   };
   subgraph.topological_order = topological_sort(subgraph);
   return subgraph;
@@ -47,6 +51,9 @@ export function find_external_dependencies(subgraph: TaskGraph, fullGraph: TaskG
       if (!subgraph.nodes.has(depId) && fullGraph.nodes.has(depId)) {
         external.add(depId);
       }
+    }
+    for (const dep of external_dependencies_for_task(fullGraph, taskId)) {
+      external.add(dep.raw);
     }
   }
   return Array.from(external).sort((a, b) => a.localeCompare(b));

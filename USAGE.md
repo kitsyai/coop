@@ -218,6 +218,46 @@ Behavior:
 - `done` merges the linked PR
 - GitHub review approval or PR merge webhook can transition the task to `done`
 
+## API Server And Cross-Repo Dependencies
+
+Requires:
+- `.coop/`
+- API config if you want remote dependency resolution
+
+Usage:
+```bash
+coop serve --port 3847
+```
+
+Cross-repo dependency format:
+```yaml
+depends_on:
+  - PM-101
+  - external:platform-repo/PM-200
+```
+
+Recommended config:
+```yaml
+api:
+  host: 127.0.0.1
+  port: 3847
+  remotes:
+    platform-repo:
+      base_url: http://127.0.0.1:3848
+```
+
+Read-only endpoints:
+- `GET /api/tasks`
+- `GET /api/tasks/:id`
+- `GET /api/graph`
+- `GET /api/deliveries`
+- `GET /api/deliveries/:id/feasibility`
+
+Behavior:
+- reachable external task APIs are resolved and reported
+- unreachable remote dependencies are surfaced as risks
+- delivery feasibility marks unresolved external dependencies as not feasible
+
 ## MCP Server
 
 Requires:

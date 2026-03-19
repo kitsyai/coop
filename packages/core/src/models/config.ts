@@ -40,4 +40,14 @@ export interface CoopConfig {
     on_task_transition?: string;
     on_delivery_complete?: string;
   };
+  api?: {
+    host?: string;
+    port?: number;
+    remotes?: Record<
+      string,
+      {
+        base_url: string;
+      }
+    >;
+  };
 }

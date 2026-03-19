@@ -2,7 +2,8 @@ import type { Delivery } from "../models/delivery";
 import type { ResourceProfile } from "../models/resource";
 import type { Task } from "../models/task";
 import type { Track } from "../models/track";
-import type { TaskGraph } from "./types";
+import { parse_external_dependency } from "./external";
+import type { ExternalDependencyRef, TaskGraph } from "./types";
 
 interface BuildGraphContext {
   tracks?: Map<string, Track>;
@@ -152,15 +153,27 @@ export function build_graph(tasks: Task[], context: BuildGraphContext = {}): Tas
 
   const forward = new Map<string, Set<string>>();
   const reverse = new Map<string, Set<string>>();
+  const externalDependencies = new Map<string, ExternalDependencyRef[]>();
 
   for (const nodeId of nodes.keys()) {
     forward.set(nodeId, new Set<string>());
     reverse.set(nodeId, new Set<string>());
+    externalDependencies.set(nodeId, []);
   }
 
   for (const task of tasks) {
-    const deps = new Set(task.depends_on ?? []);
+    const deps = new Set<string>();
+    const externalDeps: ExternalDependencyRef[] = [];
+    for (const depId of task.depends_on ?? []) {
+      const external = parse_external_dependency(depId);
+      if (external) {
+        externalDeps.push(external);
+        continue;
+      }
+      deps.add(depId);
+    }
     forward.set(task.id, deps);
+    externalDependencies.set(task.id, externalDeps);
     for (const depId of deps) {
       if (!nodes.has(depId)) continue;
       reverse.get(depId)?.add(task.id);
@@ -175,6 +188,7 @@ export function build_graph(tasks: Task[], context: BuildGraphContext = {}): Tas
     tracks: context.tracks ? new Map(context.tracks) : new Map(),
     resources: context.resources ? new Map(context.resources) : new Map(),
     deliveries: context.deliveries ? new Map(context.deliveries) : new Map(),
+    external_dependencies: externalDependencies,
   };
 
   graph.topological_order = topological_sort(graph);

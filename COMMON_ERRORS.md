@@ -167,6 +167,29 @@ Typical cause:
 - task metadata was not written
 - wrong repository received the webhook
 
+## `External task 'external:repo/TASK' could not be reached.`
+
+Meaning:
+- COOP tried to resolve a cross-repo dependency through the configured API server and the remote was unavailable
+
+Check:
+- remote repo API server is running
+- `.coop/config.yml -> api.remotes.<repo>.base_url`
+- network/port correctness
+
+Typical local command:
+```bash
+coop serve --port 3847
+```
+
+## `No API base URL configured for external repo '...'`
+
+Meaning:
+- a task uses `external:repo/TASK`, but there is no matching entry under `.coop/config.yml -> api.remotes`
+
+Fix:
+- add the remote repo mapping to config
+
 ## `Task PM-101 is in_progress; expected in_review for GitHub sync.`
 
 Meaning:

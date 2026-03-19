@@ -10,6 +10,7 @@ import { parseDeliveryFile } from "../parser/delivery-parser";
 import { parseTaskFile } from "../parser/task-parser";
 import { parseYamlFile } from "../parser/yaml-parser";
 import { build_graph } from "../graph/dag";
+import type { ExternalDependencyRef } from "../graph/types";
 import type { TaskGraph } from "../graph/types";
 
 type IndexedGraphData = {
@@ -20,6 +21,7 @@ type IndexedGraphData = {
   tracks: Record<string, Track>;
   resources: Record<string, ResourceProfile>;
   deliveries: Record<string, Delivery>;
+  external_dependencies?: Record<string, ExternalDependencyRef[]>;
 };
 
 type IndexedFileMaps = {
@@ -403,6 +405,9 @@ export class IndexManager {
       tracks: toRecordMap(graph.tracks),
       resources: toRecordMap(graph.resources),
       deliveries: toRecordMap(graph.deliveries),
+      external_dependencies: Object.fromEntries(
+        Array.from(graph.external_dependencies?.entries() ?? []).map(([id, deps]) => [id, deps]),
+      ),
     };
   }
 
@@ -419,6 +424,7 @@ export class IndexManager {
       tracks: fromRecordMap(data.tracks ?? {}),
       resources: fromRecordMap(data.resources ?? {}),
       deliveries: fromRecordMap(data.deliveries ?? {}),
+      external_dependencies: new Map(Object.entries(data.external_dependencies ?? {})),
     };
   }
 
