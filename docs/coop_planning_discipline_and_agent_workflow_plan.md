@@ -95,7 +95,25 @@ AI-assisted refinement should be:
 
 Agents should not need to mutate task files directly to enrich planning context.
 
-### 3.5 Future-Proof Agent Integration
+### 3.5 COOP Owns Canonical Writes
+
+Structured drafts may come from:
+
+- files on disk
+- stdin / shell pipes
+- MCP or API payloads
+- external agent outputs
+
+But canonical COOP task files must still be written only by COOP after:
+
+- parse
+- validate
+- normalize
+- preview / apply
+
+This preserves schema discipline without blocking streaming or service-driven workflows.
+
+### 3.6 Future-Proof Agent Integration
 
 COOP should support both:
 
@@ -227,8 +245,11 @@ COOP should be explicit about where data goes.
 The CLI should support:
 
 - `coop create task`
+- `coop create task --from-file`
+- `coop create task --stdin`
 - `coop refine idea`
 - `coop refine task`
+- `coop apply draft`
 - `coop update task`
 - `coop add-ref task`
 - `coop add-note task`
@@ -241,6 +262,8 @@ Users should never need to wonder:
 - whether something belongs in body or frontmatter
 - whether a field belongs under `enterprise`
 - how to link authority docs
+
+Agents and services should also be able to stream structured drafts to COOP without creating temporary files first.
 
 ### 6.2 UI
 
@@ -311,6 +334,28 @@ Refinement must always support:
 - preview
 - confirm/apply
 - deterministic fallback when AI is unavailable
+
+### 7.4 Draft Ingestion Model
+
+COOP should support draft ingestion from both files and streams.
+
+Examples:
+
+- `coop create task --from-file draft.yml`
+- `coop create task --stdin < draft.yml`
+- `cat draft.yml | coop create task --stdin`
+- `coop refine task PM-101 --input-file brief.md`
+- `cat brief.md | coop refine task PM-101 --stdin`
+- `coop apply draft --from-file .coop/tmp/refinements/PM-101.yml`
+- `some-agent | coop apply draft --stdin`
+
+Rules:
+
+1. input files or stdin payloads are draft inputs, not source of truth
+2. COOP parses and validates the input against a supported draft schema
+3. COOP shows the normalized apply plan or diff
+4. COOP writes the canonical task files itself
+5. canonical `.coop/projects/<id>/tasks/*.md` files are never directly replaced by streamed content
 
 ---
 
@@ -502,12 +547,14 @@ Implement:
 
 - `coop refine idea`
 - `coop refine task`
+- draft ingestion from file and stdin
+- `coop apply draft`
 - proposal/review/apply flow
 - provider-backed planning refinement
 
 Exit:
 
-- developers can refine through COOP instead of external Markdown handoffs
+- developers can refine through COOP from prompts, files, or streamed agent/service output instead of external Markdown handoffs
 
 ### Phase C — Pick / Start UX
 
