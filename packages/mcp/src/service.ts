@@ -56,6 +56,11 @@ export type CreateTaskInput = {
 };
 
 type CoopConfigShape = {
+  project?: {
+    name?: string;
+    id?: string;
+    aliases?: string[];
+  };
   id_prefixes?: {
     task?: string;
   };
@@ -272,6 +277,22 @@ export class CoopMcpService {
 
   loadGraph(): TaskGraph {
     return load_graph(this.coopDir);
+  }
+
+  workspaceInfo() {
+    const config = readConfig(this.repoRoot);
+    const repoName = path.basename(this.repoRoot);
+    return {
+      instance: {
+        id: config.project?.id?.trim() || repoName,
+        name: config.project?.name?.trim() || repoName,
+        aliases: (config.project?.aliases ?? []).filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0),
+      },
+      repo: {
+        name: repoName,
+        root: this.repoRoot,
+      },
+    };
   }
 
   listTasks(filters: TaskListFilters = {}) {
@@ -501,6 +522,9 @@ export class CoopMcpService {
     }
     if (parsed.host === "graph") {
       return textJson(this.graphResource());
+    }
+    if (parsed.host === "workspace") {
+      return textJson(this.workspaceInfo());
     }
 
     throw new Error(`Unsupported resource URI '${uri}'.`);

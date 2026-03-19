@@ -388,8 +388,15 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(await runInRepo(repoRoot, ["config", "index.data", "json"]));
     assertSuccess(await runInRepo(repoRoot, ["config", "index.data", "yaml"]));
     assertSuccess(await runInRepo(repoRoot, ["config", "id.naming", "<TRACK>-<SEQ>"]));
+    assertSuccess(await runInRepo(repoRoot, ["config", "project.name", "Payments Platform"]));
+    assertSuccess(await runInRepo(repoRoot, ["config", "project.id", "payments-platform"]));
+    assertSuccess(await runInRepo(repoRoot, ["config", "project.aliases", "pay,ledger.master"]));
     assertSuccess(await runInRepo(repoRoot, ["config", "ai.provider", "mock"]));
     assertSuccess(await runInRepo(repoRoot, ["config", "ai.model", "mock-local"]));
+    const configFile = fs.readFileSync(path.join(repoRoot, ".coop", "config.yml"), "utf8");
+    expect(configFile).toContain("name: Payments Platform");
+    expect(configFile).toContain("id: payments-platform");
+    expect(configFile).toContain("- pay");
     assertSuccess(await runInRepo(repoRoot, ["create", "task", "Billing one", "--track", "billing"]));
     assertSuccess(await runInRepo(repoRoot, ["create", "task", "Billing two", "--track", "billing"]));
     assertSuccess(await runInRepo(repoRoot, ["migrate", "--dry-run", "--to", "2"]));

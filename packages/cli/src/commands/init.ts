@@ -7,12 +7,16 @@ import type { Command } from "commander";
 
 import { installPreCommitHook } from "../hooks/pre-commit";
 import { installPostMergeHook } from "../hooks/post-merge-validate";
-import { coopDir, resolveRepoRoot } from "../utils/repo";
+import { coopDir, repoDisplayName, repoIdentityId, resolveRepoRoot } from "../utils/repo";
 
-const DEFAULT_CONFIG = `version: 2
+function buildDefaultConfig(root: string): string {
+  const repoName = repoDisplayName(root);
+  const repoId = repoIdentityId(root);
+  return `version: 2
 project:
-  name: "My Project"
-  id: "my-project"
+  name: "${repoName}"
+  id: "${repoId}"
+  aliases: []
 
 id_prefixes:
   idea: "IDEA"
@@ -68,6 +72,7 @@ hooks:
 index:
   data: yaml
 `;
+}
 
 const TASK_TEMPLATE = `---
 id: TASK-001
@@ -236,7 +241,7 @@ export function registerInitCommand(program: Command): void {
         ensureDir(path.join(coop, dir));
       }
 
-      writeIfMissing(path.join(coop, "config.yml"), DEFAULT_CONFIG);
+      writeIfMissing(path.join(coop, "config.yml"), buildDefaultConfig(root));
       if (!fs.existsSync(path.join(coop, "schema-version"))) {
         write_schema_version(coop, CURRENT_SCHEMA_VERSION);
       }

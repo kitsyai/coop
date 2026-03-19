@@ -7,7 +7,18 @@ const INDEX_DATA_KEY = "index.data";
 const ID_NAMING_KEY = "id.naming";
 const AI_PROVIDER_KEY = "ai.provider";
 const AI_MODEL_KEY = "ai.model";
-const SUPPORTED_KEYS = [INDEX_DATA_KEY, ID_NAMING_KEY, AI_PROVIDER_KEY, AI_MODEL_KEY];
+const PROJECT_NAME_KEY = "project.name";
+const PROJECT_ID_KEY = "project.id";
+const PROJECT_ALIASES_KEY = "project.aliases";
+const SUPPORTED_KEYS = [
+  INDEX_DATA_KEY,
+  ID_NAMING_KEY,
+  AI_PROVIDER_KEY,
+  AI_MODEL_KEY,
+  PROJECT_NAME_KEY,
+  PROJECT_ID_KEY,
+  PROJECT_ALIASES_KEY,
+];
 
 function readIndexDataValue(root: string): string {
   const { indexDataFormat } = readCoopConfig(root);
@@ -33,6 +44,19 @@ function readAiModelValue(root: string): string {
     typeof config.ai === "object" && config.ai !== null ? (config.ai as Record<string, unknown>) : {};
   const model = typeof ai.model === "string" ? ai.model.trim() : "";
   return model || "(unset)";
+}
+
+function readProjectNameValue(root: string): string {
+  return readCoopConfig(root).projectName;
+}
+
+function readProjectIdValue(root: string): string {
+  return readCoopConfig(root).projectId;
+}
+
+function readProjectAliasesValue(root: string): string {
+  const aliases = readCoopConfig(root).projectAliases;
+  return aliases.length > 0 ? aliases.join(",") : "(unset)";
 }
 
 function writeIndexDataValue(root: string, value: string): void {
@@ -102,6 +126,70 @@ function writeAiModelValue(root: string, value: string): void {
   writeCoopConfig(root, next);
 }
 
+function writeProjectNameValue(root: string, value: string): void {
+  const nextValue = value.trim();
+  if (!nextValue) {
+    throw new Error("Invalid value for project.name. Provide a non-empty name.");
+  }
+  const config = readCoopConfig(root).raw;
+  const next = { ...config };
+  const projectRaw =
+    typeof next.project === "object" && next.project !== null
+      ? ({ ...(next.project as Record<string, unknown>) } as Record<string, unknown>)
+      : {};
+  projectRaw.name = nextValue;
+  next.project = projectRaw;
+  writeCoopConfig(root, next);
+}
+
+function writeProjectIdValue(root: string, value: string): void {
+  const nextValue = value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-+/g, "-");
+  if (!nextValue) {
+    throw new Error("Invalid value for project.id. Use letters, numbers, and hyphens.");
+  }
+  const config = readCoopConfig(root).raw;
+  const next = { ...config };
+  const projectRaw =
+    typeof next.project === "object" && next.project !== null
+      ? ({ ...(next.project as Record<string, unknown>) } as Record<string, unknown>)
+      : {};
+  projectRaw.id = nextValue;
+  next.project = projectRaw;
+  writeCoopConfig(root, next);
+}
+
+function writeProjectAliasesValue(root: string, value: string): void {
+  const aliases = value
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  const normalized = Array.from(
+    new Set(
+      aliases.map((entry) =>
+        entry
+          .toLowerCase()
+          .replace(/[^a-z0-9._-]+/g, "-")
+          .replace(/^-+|-+$/g, "")
+          .replace(/-+/g, "-"),
+      ),
+    ),
+  ).filter(Boolean);
+  const config = readCoopConfig(root).raw;
+  const next = { ...config };
+  const projectRaw =
+    typeof next.project === "object" && next.project !== null
+      ? ({ ...(next.project as Record<string, unknown>) } as Record<string, unknown>)
+      : {};
+  projectRaw.aliases = normalized;
+  next.project = projectRaw;
+  writeCoopConfig(root, next);
+}
+
 export function registerConfigCommand(program: Command): void {
   program
     .command("config")
@@ -129,6 +217,18 @@ export function registerConfigCommand(program: Command): void {
           console.log(`${AI_PROVIDER_KEY}=${readAiProviderValue(root)}`);
           return;
         }
+        if (keyPath === PROJECT_NAME_KEY) {
+          console.log(`${PROJECT_NAME_KEY}=${readProjectNameValue(root)}`);
+          return;
+        }
+        if (keyPath === PROJECT_ID_KEY) {
+          console.log(`${PROJECT_ID_KEY}=${readProjectIdValue(root)}`);
+          return;
+        }
+        if (keyPath === PROJECT_ALIASES_KEY) {
+          console.log(`${PROJECT_ALIASES_KEY}=${readProjectAliasesValue(root)}`);
+          return;
+        }
         console.log(`${AI_MODEL_KEY}=${readAiModelValue(root)}`);
         return;
       }
@@ -146,6 +246,21 @@ export function registerConfigCommand(program: Command): void {
       if (keyPath === AI_PROVIDER_KEY) {
         writeAiProviderValue(root, value);
         console.log(`${AI_PROVIDER_KEY}=${readAiProviderValue(root)}`);
+        return;
+      }
+      if (keyPath === PROJECT_NAME_KEY) {
+        writeProjectNameValue(root, value);
+        console.log(`${PROJECT_NAME_KEY}=${readProjectNameValue(root)}`);
+        return;
+      }
+      if (keyPath === PROJECT_ID_KEY) {
+        writeProjectIdValue(root, value);
+        console.log(`${PROJECT_ID_KEY}=${readProjectIdValue(root)}`);
+        return;
+      }
+      if (keyPath === PROJECT_ALIASES_KEY) {
+        writeProjectAliasesValue(root, value);
+        console.log(`${PROJECT_ALIASES_KEY}=${readProjectAliasesValue(root)}`);
         return;
       }
 

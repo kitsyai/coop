@@ -6,6 +6,7 @@ This package exposes local COOP workspace state and operations to MCP-compatible
 
 ## Exposed Tools
 
+- `coop_workspace_info()`
 - `coop_list_tasks(filters?)`
 - `coop_show_task(id)`
 - `coop_graph_next(track?)`
@@ -15,6 +16,7 @@ This package exposes local COOP workspace state and operations to MCP-compatible
 
 ## Exposed Resources
 
+- `coop://workspace`
 - `coop://tasks`
 - `coop://tasks/{id}`
 - `coop://deliveries`
@@ -86,4 +88,5 @@ Any MCP client that supports `stdio` transports can launch this server with the 
 
 - The server reads and writes the local `.coop/` workspace directly.
 - Tool mutations go through shared core rules for task writing, planning, and state transitions.
+- Workspace identity is exposed from `.coop/config.yml -> project` for orchestrators and multi-repo agents.
 - This phase intentionally keeps transport simple: local `stdio`, no remote hosting, no auth layer.

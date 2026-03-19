@@ -29,7 +29,7 @@ export function createCoopMcpServer(options: CoopMcpServerOptions = {}) {
   const server = new McpServer(
     {
       name: "@kitsy/coop-mcp",
-      version: "0.0.1",
+      version: "1.0.0",
     },
     {
       capabilities: {
@@ -38,6 +38,19 @@ export function createCoopMcpServer(options: CoopMcpServerOptions = {}) {
       instructions:
         "COOP MCP exposes local Git-native project state and operations from .coop for AI coding agents.",
     },
+  );
+
+  server.registerTool(
+    "coop_workspace_info",
+    {
+      description: "Show COOP workspace identity and repository metadata.",
+      inputSchema: {},
+      annotations: {
+        title: "COOP Workspace Info",
+        readOnlyHint: true,
+      },
+    },
+    async () => toolTextResult(service.workspaceInfo()),
   );
 
   server.registerTool(
@@ -147,6 +160,17 @@ export function createCoopMcpServer(options: CoopMcpServerOptions = {}) {
       },
     },
     async (args) => toolTextResult(service.createTask(args)),
+  );
+
+  server.registerResource(
+    "workspace",
+    "coop://workspace",
+    {
+      title: "COOP Workspace",
+      description: "Workspace identity, aliases, and repository metadata.",
+      mimeType: "application/json",
+    },
+    async () => resourceTextResult("coop://workspace", service.workspaceInfo()),
   );
 
   server.registerResource(

@@ -141,6 +141,7 @@ describe("COOP MCP server", () => {
       "coop_plan_delivery",
       "coop_show_task",
       "coop_transition_task",
+      "coop_workspace_info",
     ]);
 
     const resources = await client.listResources();
@@ -148,6 +149,15 @@ describe("COOP MCP server", () => {
     expect(resourceUris).toContain("coop://deliveries");
     expect(resourceUris).toContain("coop://graph");
     expect(resourceUris).toContain("coop://tasks");
+    expect(resourceUris).toContain("coop://workspace");
+
+    const workspace = parseTextPayload(
+      await client.callTool({
+        name: "coop_workspace_info",
+        arguments: {},
+      }),
+    ) as { instance: { name: string } };
+    expect(workspace.instance.name).toBe("MCP Demo");
 
     const taskList = parseTextPayload(
       await client.callTool({
@@ -210,6 +220,10 @@ describe("COOP MCP server", () => {
     const graphResource = await client.readResource({ uri: "coop://graph" });
     const graphText = graphResource.contents.find((entry) => "text" in entry)?.text;
     expect(graphText).toContain("\"PM-100\"");
+
+    const workspaceResource = await client.readResource({ uri: "coop://workspace" });
+    const workspaceText = workspaceResource.contents.find((entry) => "text" in entry)?.text;
+    expect(workspaceText).toContain("\"name\": \"MCP Demo\"");
 
     const taskResource = await client.readResource({ uri: "coop://tasks/PM-100" });
     const taskResourceText = taskResource.contents.find((entry) => "text" in entry)?.text;

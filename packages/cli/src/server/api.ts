@@ -14,7 +14,7 @@ import {
 } from "@kitsy/coop-core";
 
 import { resolveDelivery } from "../utils/delivery";
-import { coopDir, readCoopConfig, resolveRepoRoot } from "../utils/repo";
+import { coopDir, readCoopConfig, readCoopIdentity, resolveRepoRoot } from "../utils/repo";
 
 export type ApiServerOptions = {
   fetch_impl?: typeof fetch;
@@ -26,6 +26,21 @@ function json(res: ServerResponse, statusCode: number, payload: unknown): void {
   res.statusCode = statusCode;
   res.setHeader("content-type", "application/json; charset=utf-8");
   res.end(`${JSON.stringify(payload, null, 2)}\n`);
+}
+
+function workspaceMeta(root: string) {
+  const identity = readCoopIdentity(root);
+  return {
+    instance: {
+      id: identity.id,
+      name: identity.name,
+      aliases: identity.aliases,
+    },
+    repo: {
+      name: identity.repoName,
+      root: identity.repoRoot,
+    },
+  };
 }
 
 function notFound(res: ServerResponse, message: string): void {
@@ -126,7 +141,11 @@ export function createApiServer(root: string, options: ApiServerOptions = {}): h
       const requestUrl = new URL(req.url ?? "/", "http://127.0.0.1");
       const pathname = requestUrl.pathname;
       if (pathname === "/health") {
-        json(res, 200, { ok: true });
+        json(res, 200, { ok: true, ...workspaceMeta(repoRoot) });
+        return;
+      }
+      if (pathname === "/api/meta") {
+        json(res, 200, workspaceMeta(repoRoot));
         return;
       }
 
@@ -138,7 +157,7 @@ export function createApiServer(root: string, options: ApiServerOptions = {}): h
         const tasks = Array.from(graph.nodes.values())
           .sort((a, b) => a.id.localeCompare(b.id))
           .map((task) => taskSummary(graph, task, resolutions.get(task.id) ?? []));
-        json(res, 200, { tasks });
+        json(res, 200, { ...workspaceMeta(repoRoot), tasks });
         return;
       }
 
@@ -153,6 +172,7 @@ export function createApiServer(root: string, options: ApiServerOptions = {}): h
         const parsed = parseTaskFile(filePath);
         const task = graph.nodes.get(parsed.task.id) ?? parsed.task;
         json(res, 200, {
+          ...workspaceMeta(repoRoot),
           task: {
             ...taskSummary(graph, task, resolutions.get(task.id) ?? []),
             created: task.created,
@@ -166,6 +186,7 @@ export function createApiServer(root: string, options: ApiServerOptions = {}): h
 
       if (pathname === "/api/graph") {
         json(res, 200, {
+          ...workspaceMeta(repoRoot),
           nodes: Array.from(graph.nodes.values())
             .sort((a, b) => a.id.localeCompare(b.id))
             .map((task) => taskSummary(graph, task, resolutions.get(task.id) ?? [])),
@@ -192,7 +213,7 @@ export function createApiServer(root: string, options: ApiServerOptions = {}): h
               exclude: delivery.scope.exclude,
             },
           }));
-        json(res, 200, { deliveries });
+        json(res, 200, { ...workspaceMeta(repoRoot), deliveries });
         return;
       }
 
@@ -205,6 +226,7 @@ export function createApiServer(root: string, options: ApiServerOptions = {}): h
         const deliveryTaskIds = new Set(delivery.scope.include.filter((id) => graph.nodes.has(id)));
         const result = augmentFeasibilityWithExternalRisks(base, deliveryTaskIds, resolutions);
         json(res, 200, {
+          ...workspaceMeta(repoRoot),
           feasibility: result,
           external_dependencies: Object.fromEntries(
             Array.from(resolutions.entries()).filter(([taskId]) => deliveryTaskIds.has(taskId)),

@@ -5,6 +5,7 @@ export interface CoopConfig {
   project: {
     name: string;
     id: string;
+    aliases?: string[];
   };
   id_prefixes?: {
     idea?: string;

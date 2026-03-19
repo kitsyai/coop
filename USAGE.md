@@ -147,6 +147,9 @@ coop config index.data yaml
 coop config index.data json
 coop config id.naming "<TYPE>-<USER>-<YYMMDD>-<RAND>"
 coop config id.naming "<TRACK>-<SEQ>"
+coop config project.name "Payments Platform"
+coop config project.id payments-platform
+coop config project.aliases pay,ledger.master
 coop config ai.provider openai
 coop config ai.model gpt-5-mini
 ```
@@ -247,6 +250,7 @@ api:
 ```
 
 Read-only endpoints:
+- `GET /api/meta`
 - `GET /api/tasks`
 - `GET /api/tasks/:id`
 - `GET /api/graph`
@@ -272,6 +276,7 @@ coop-mcp --repo C:/path/to/repo
 ```
 
 Exposed tools:
+- `coop_workspace_info`
 - `coop_list_tasks`
 - `coop_show_task`
 - `coop_graph_next`
@@ -280,6 +285,7 @@ Exposed tools:
 - `coop_create_task`
 
 Exposed resources:
+- `coop://workspace`
 - `coop://tasks`
 - `coop://tasks/{id}`
 - `coop://deliveries`

@@ -26,8 +26,19 @@ export type CoopConfigView = {
   indexDataFormat: IndexDataFormat;
   idNamingTemplate: string;
   idSeqPadding: number;
+  projectName: string;
+  projectId: string;
+  projectAliases: string[];
   raw: Record<string, unknown>;
   filePath: string;
+};
+
+export type CoopIdentity = {
+  name: string;
+  id: string;
+  aliases: string[];
+  repoName: string;
+  repoRoot: string;
 };
 
 export function resolveRepoRoot(start: string = process.cwd()): string {
@@ -62,6 +73,7 @@ export function coopConfigPath(root: string): string {
 
 export function readCoopConfig(root: string): CoopConfigView {
   const configPath = coopConfigPath(root);
+  const repoName = path.basename(path.resolve(root));
   if (!fs.existsSync(configPath)) {
     return {
       ideaPrefix: "IDEA",
@@ -69,12 +81,24 @@ export function readCoopConfig(root: string): CoopConfigView {
       indexDataFormat: "yaml",
       idNamingTemplate: "<TYPE>-<USER>-<YYMMDD>-<RAND>",
       idSeqPadding: 0,
+      projectName: repoName || "COOP Workspace",
+      projectId: repoName || "workspace",
+      projectAliases: [],
       raw: {},
       filePath: configPath,
     };
   }
 
   const config = parseYamlFile<Record<string, unknown>>(configPath);
+  const projectRaw =
+    typeof config.project === "object" && config.project !== null ? (config.project as Record<string, unknown>) : {};
+  const projectName =
+    typeof projectRaw.name === "string" && projectRaw.name.trim().length > 0 ? projectRaw.name.trim() : repoName;
+  const projectId =
+    typeof projectRaw.id === "string" && projectRaw.id.trim().length > 0 ? projectRaw.id.trim() : repoName;
+  const projectAliases = Array.isArray(projectRaw.aliases)
+    ? projectRaw.aliases.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0)
+    : [];
   const idPrefixesRaw = config.id_prefixes;
   const idPrefixes =
     typeof idPrefixesRaw === "object" && idPrefixesRaw !== null
@@ -96,12 +120,53 @@ export function readCoopConfig(root: string): CoopConfigView {
       : "<TYPE>-<USER>-<YYMMDD>-<RAND>";
   const idSeqPaddingRaw = idRaw.seq_padding;
   const idSeqPadding = Number.isInteger(idSeqPaddingRaw) && Number(idSeqPaddingRaw) >= 0 ? Number(idSeqPaddingRaw) : 0;
-  return { ideaPrefix, taskPrefix, indexDataFormat, idNamingTemplate, idSeqPadding, raw: config, filePath: configPath };
+  return {
+    ideaPrefix,
+    taskPrefix,
+    indexDataFormat,
+    idNamingTemplate,
+    idSeqPadding,
+    projectName: projectName || "COOP Workspace",
+    projectId: projectId || "workspace",
+    projectAliases,
+    raw: config,
+    filePath: configPath,
+  };
 }
 
 export function writeCoopConfig(root: string, config: Record<string, unknown>): void {
   const configPath = coopConfigPath(root);
   writeYamlFile(configPath, config);
+}
+
+function sanitizeIdentityPart(value: string, fallback: string): string {
+  const normalized = value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-+/g, "-");
+  return normalized || fallback;
+}
+
+export function repoDisplayName(root: string): string {
+  const base = path.basename(path.resolve(root)).trim();
+  return base || "COOP Workspace";
+}
+
+export function repoIdentityId(root: string): string {
+  return sanitizeIdentityPart(repoDisplayName(root), "workspace");
+}
+
+export function readCoopIdentity(root: string): CoopIdentity {
+  const config = readCoopConfig(root);
+  return {
+    name: config.projectName,
+    id: config.projectId,
+    aliases: [...config.projectAliases],
+    repoName: repoDisplayName(root),
+    repoRoot: path.resolve(root),
+  };
 }
 
 export function walkFiles(dirPath: string, extensions: Set<string>): string[] {

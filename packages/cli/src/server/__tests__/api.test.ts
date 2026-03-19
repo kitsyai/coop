@@ -132,6 +132,11 @@ describe("COOP API server", () => {
     const server = createApiServer(root);
     const port = await listen(server);
 
+    const metaResponse = await fetch(`http://127.0.0.1:${port}/api/meta`);
+    const metaPayload = (await metaResponse.json()) as { instance: { id: string; name: string } };
+    expect(metaPayload.instance.id).toBe("api-test");
+    expect(metaPayload.instance.name).toBe("API test");
+
     const taskResponse = await fetch(`http://127.0.0.1:${port}/api/tasks/PM-101`);
     const taskPayload = (await taskResponse.json()) as { task: { external_dependencies: Array<{ status: string }> } };
     expect(taskResponse.status).toBe(200);

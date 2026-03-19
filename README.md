@@ -109,6 +109,9 @@ coop config index.data json
 # Customize ID naming template
 coop config id.naming "<TYPE>-<USER>-<YYMMDD>-<RAND>"
 coop config id.naming "<TRACK>-<SEQ>"
+coop config project.name "Payments Platform"
+coop config project.id payments-platform
+coop config project.aliases pay,ledger.master
 coop config ai.provider openai
 coop config ai.model gpt-5-mini
 
@@ -163,6 +166,7 @@ Operator docs:
 
 - `USAGE.md`
 - `COMMON_ERRORS.md`
+- `CHANGELOG.md`
 
 ## Known Limitations
 

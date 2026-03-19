@@ -33,6 +33,9 @@ Current implemented command families:
 - `coop list alias [pattern]`
 - `coop config index.data yaml|json`
 - `coop config id.naming "<TYPE>-<USER>-<YYMMDD>-<RAND>"`
+- `coop config project.name <name>`
+- `coop config project.id <id>`
+- `coop config project.aliases <csv>`
 - `coop config ai.provider mock|openai|anthropic|gemini|ollama`
 - `coop config ai.model <model-name>`
 - `coop run task <id> [--step <step>] [--dry-run]`
@@ -74,6 +77,21 @@ With cross-repo task references such as `external:platform-repo/PM-200`:
 - `coop serve --port 3847` exposes the local read-only API
 - remote dependencies resolve through the configured API base URL when reachable
 - unreachable remotes are reported as external dependency risks
+
+Workspace identity:
+```yaml
+project:
+  name: Payments Platform
+  id: payments-platform
+  aliases:
+    - pay
+    - ledger.master
+```
+
+This identity is exposed through:
+- `GET /api/meta`
+- MCP `coop_workspace_info`
+- MCP `coop://workspace`
 
 Provider config quick example:
 ```yaml
