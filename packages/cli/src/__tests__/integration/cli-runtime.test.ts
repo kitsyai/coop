@@ -163,6 +163,20 @@ function writeConsolePlugin(repoDir: string): void {
   );
 }
 
+function setDefaultTrack(repoDir: string, track: string): void {
+  const configPath = path.join(coopProjectDir(repoDir), "config.yml");
+  const current = fs.readFileSync(configPath, "utf8");
+  const updated = current.includes("\ndefaults:\n")
+    ? current.replace(/\ndefaults:\n([\s\S]*?)(\n[a-z_][^:\n]*:|\s*$)/, (match, body: string, tail: string) => {
+        if (/\n  track:/.test(`\n${body}`)) {
+          return `\ndefaults:\n${body.replace(/\n  track:[^\n]*/g, `\n  track: ${track}`)}${tail}`;
+        }
+        return `\ndefaults:\n${body}  track: ${track}${tail}`;
+      })
+    : `${current.trimEnd()}\n\ndefaults:\n  track: ${track}\n`;
+  fs.writeFileSync(configPath, updated, "utf8");
+}
+
 function writeRunLog(
   repoDir: string,
   runId: string,
@@ -553,6 +567,110 @@ describe.sequential("CLI runtime", () => {
     const log = fs.readFileSync(logPath, "utf8");
     expect(log).toContain("\"plugin_id\":\"console-log\"");
     expect(log).toContain("\"success\":true");
+  });
+
+  it("supports next, pick, and start task workflows", async () => {
+    const repoRoot = makeRepo("coop-cli-taskflow-");
+    tempRoots.push(repoRoot);
+
+    assertSuccess(await runInRepo(repoRoot, ["init"]));
+    writeBackendResourceProfile(repoRoot);
+    setDefaultTrack(repoRoot, "backend");
+
+    assertSuccess(
+      await runInRepo(repoRoot, [
+        "create",
+        "track",
+        "--id",
+        "backend",
+        "--name",
+        "Backend",
+        "--profiles",
+        "backend_team",
+        "--max-wip",
+        "6",
+      ]),
+    );
+    assertSuccess(
+      await runInRepo(repoRoot, [
+        "create",
+        "task",
+        "--id",
+        "FLOW-101",
+        "--title",
+        "Top ready task",
+        "--type",
+        "feature",
+        "--status",
+        "todo",
+        "--track",
+        "backend",
+        "--priority",
+        "p0",
+        "--acceptance",
+        "Top task selected first",
+      ]),
+    );
+    assertSuccess(
+      await runInRepo(repoRoot, [
+        "create",
+        "task",
+        "--id",
+        "FLOW-102",
+        "--title",
+        "Blocked follow-up task",
+        "--type",
+        "feature",
+        "--status",
+        "todo",
+        "--track",
+        "backend",
+        "--priority",
+        "p1",
+      ]),
+    );
+    assertSuccess(
+      await runInRepo(repoRoot, [
+        "create",
+        "task",
+        "--id",
+        "FLOW-103",
+        "--title",
+        "Explicit start task",
+        "--type",
+        "feature",
+        "--status",
+        "todo",
+        "--track",
+        "backend",
+        "--priority",
+        "p2",
+      ]),
+    );
+    setDependsOn(repoRoot, "FLOW-102", ["FLOW-101"]);
+
+    const nextTask = await runInRepo(repoRoot, ["next", "task"]);
+    assertSuccess(nextTask);
+    expect(nextTask.output).toContain("Selected task: FLOW-101");
+    expect(nextTask.output).toContain("Track: backend");
+    expect(nextTask.output).toContain("Top task selected first");
+
+    const picked = await runInRepo(repoRoot, ["pick", "task", "--claim", "--actor", "dev1", "--user", "lead-user"]);
+    assertSuccess(picked);
+    expect(picked.output).toContain("Selected task: FLOW-101");
+    expect(picked.output).toContain("Assigned FLOW-101: - -> dev1");
+    expect(picked.output).toContain("Updated FLOW-101: todo -> in_progress");
+
+    const pickedTask = await runInRepo(repoRoot, ["show", "task", "FLOW-101"]);
+    assertSuccess(pickedTask);
+    expect(pickedTask.output).toContain("Status: in_progress");
+    expect(pickedTask.output).toContain("Assignee: dev1");
+
+    const started = await runInRepo(repoRoot, ["start", "task", "FLOW-103", "--claim", "--actor", "dev2", "--user", "lead-user"]);
+    assertSuccess(started);
+    expect(started.output).toContain("Selected task: FLOW-103");
+    expect(started.output).toContain("Assigned FLOW-103: - -> dev2");
+    expect(started.output).toContain("Updated FLOW-103: todo -> in_progress");
   });
 
   it("enforces advisory authorization on transitions and delivery commit", async () => {

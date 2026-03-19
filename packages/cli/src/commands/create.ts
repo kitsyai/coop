@@ -24,6 +24,7 @@ import { create_provider_idea_decomposer, decompose_idea_to_tasks } from "@kitsy
 
 import { ask } from "../utils/prompt";
 import { resolveReference } from "../utils/aliases";
+import { applyRefinementDraft, assignCreateProposalIds, ensureValidCreateOnlyDraft, parseTaskDraftOrRefinement, readDraftContent } from "../utils/refinement-drafts";
 import {
   ensureCoopInitialized,
   defaultCoopAuthor,
@@ -51,6 +52,8 @@ type CreateTaskOptions = {
   testsRequired?: string[];
   authorityRef?: string[];
   derivedRef?: string[];
+  fromFile?: string;
+  stdin?: boolean;
   interactive?: boolean;
 };
 
@@ -187,18 +190,56 @@ export function registerCreateCommand(program: Command): void {
     .option("--title <title>", "Task title")
     .option("--type <type>", `Task type (${Object.values(TaskType).join(", ")})`)
     .option("--status <status>", `Task status (${Object.values(TaskStatus).join(", ")})`)
-    .option("--track <track>", "Track id", "unassigned")
-    .option("--priority <priority>", "Task priority", "p2")
+    .option("--track <track>", "Track id")
+    .option("--priority <priority>", "Task priority")
     .option("--body <body>", "Markdown body")
     .option("--acceptance <items>", "Comma-separated acceptance criteria", collectMultiValue, [])
     .option("--tests-required <items>", "Comma-separated required tests", collectMultiValue, [])
     .option("--authority-ref <ref>", "Authority document reference", collectMultiValue, [])
     .option("--derived-ref <ref>", "Derived planning document reference", collectMultiValue, [])
+    .option("--from-file <path>", "Create task(s) from task draft/refinement draft file")
+    .option("--stdin", "Read task draft/refinement draft from stdin")
     .option("--interactive", "Prompt for optional fields")
     .action(async (titleArg: string | undefined, options: CreateTaskOptions) => {
       const root = resolveRepoRoot();
       const coop = ensureCoopInitialized(root);
       const interactive = Boolean(options.interactive);
+
+      if (options.fromFile?.trim() || options.stdin) {
+        if (
+          options.id ||
+          options.from ||
+          options.ai ||
+          options.title ||
+          titleArg ||
+          options.type ||
+          options.status ||
+          options.track ||
+          options.priority ||
+          options.body ||
+          (options.acceptance?.length ?? 0) > 0 ||
+          (options.testsRequired?.length ?? 0) > 0 ||
+          (options.authorityRef?.length ?? 0) > 0 ||
+          (options.derivedRef?.length ?? 0) > 0
+        ) {
+          throw new Error("Cannot combine --from-file/--stdin with direct task field flags. Use one input mode.");
+        }
+
+        const draftInput = await readDraftContent(root, {
+          fromFile: options.fromFile,
+          stdin: options.stdin,
+        });
+        const parsedDraft = ensureValidCreateOnlyDraft(
+          assignCreateProposalIds(root, parseTaskDraftOrRefinement(draftInput.content, draftInput.source)),
+          draftInput.source,
+        );
+        const written = applyRefinementDraft(root, coop, parsedDraft);
+        console.log(`[COOP] created ${written.length} task file(s) from ${draftInput.source}`);
+        for (const filePath of written) {
+          console.log(`Created task: ${path.relative(root, filePath)}`);
+        }
+        return;
+      }
 
       const typeInput = (
         options.type?.trim() || (interactive ? await ask("Task type", "feature") : "feature")

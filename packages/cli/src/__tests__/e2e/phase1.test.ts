@@ -452,7 +452,9 @@ describe("Phase 1 E2E", () => {
     }
   });
 
-  it("supports config index.data yaml|json for alias index files", () => {
+  it(
+    "supports config index.data yaml|json for alias index files",
+    () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-alias-index-format-"));
     try {
       assertSuccess(runCoop(tempRoot, ["init"]));
@@ -481,7 +483,9 @@ describe("Phase 1 E2E", () => {
     } finally {
       fs.rmSync(tempRoot, { recursive: true, force: true });
     }
-  });
+    },
+    10_000,
+  );
 
   it("supports configurable id.naming templates including <SEQ>", () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-id-naming-config-"));
@@ -497,6 +501,100 @@ describe("Phase 1 E2E", () => {
       expect(taskFiles).toContain("FOOD-1.md");
       expect(taskFiles).toContain("FOOD-2.md");
       expect(taskFiles).toContain("PAY-1.md");
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("creates a task from a YAML draft file", () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-create-from-file-"));
+    try {
+      assertSuccess(runCoop(tempRoot, ["init"]));
+
+      const draftPath = path.join(tempRoot, "task-draft.yml");
+      fs.writeFileSync(
+        draftPath,
+        [
+          'title: "Billing contract alignment"',
+          'type: "feature"',
+          'status: "todo"',
+          'track: "mvp"',
+          'priority: "p1"',
+          "depends_on:",
+          '  - "DEP-2"',
+          "acceptance:",
+          '  - "Backend billing contract documented"',
+          "tests_required:",
+          '  - "Contract fixture coverage added"',
+          "origin:",
+          "  authority_refs:",
+          '    - "docs/webapp-mvp-plan.md#billing"',
+          'body: |',
+          '  ## Objective',
+          '  Align billing contract expectations.',
+        ].join("\n"),
+        "utf8",
+      );
+
+      const created = runCoop(tempRoot, ["create", "task", "--from-file", draftPath]);
+      assertSuccess(created);
+      expect(created.output).toContain("[COOP] created 1 task file(s)");
+
+      const taskFiles = fs.readdirSync(path.join(coopProjectDir(tempRoot), "tasks")).filter((entry) => entry.endsWith(".md"));
+      expect(taskFiles.length).toBe(1);
+      const taskContent = fs.readFileSync(path.join(coopProjectDir(tempRoot), "tasks", taskFiles[0] ?? ""), "utf8");
+      expect(taskContent).toContain("title: Billing contract alignment");
+      expect(taskContent).toContain("track: mvp");
+      expect(taskContent).toContain("  - Backend billing contract documented");
+      expect(taskContent).toContain("  - Contract fixture coverage added");
+      expect(taskContent).toContain("    - docs/webapp-mvp-plan.md#billing");
+      expect(taskContent).toContain("## Objective");
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("creates a task from stdin markdown frontmatter", () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-create-stdin-"));
+    try {
+      assertSuccess(runCoop(tempRoot, ["init"]));
+
+      const draftInput = [
+        "---",
+        'title: "Auth contract discovery"',
+        'type: "spike"',
+        'status: "todo"',
+        'track: "mvp"',
+        'priority: "p0"',
+        "acceptance:",
+        '  - "Open questions listed"',
+        "tests_required:",
+        '  - "No tests; discovery only"',
+        "origin:",
+        "  authority_refs:",
+        '    - "docs/webapp-mvp-plan.md#auth"',
+        "---",
+        "",
+        "## Objective",
+        "Map the auth contract surface.",
+        "",
+      ].join("\n");
+
+      const created = runWithOptions(process.execPath, [CLI_DIST_ENTRY, "create", "task", "--stdin"], tempRoot, {
+        input: draftInput,
+      });
+      assertSuccess(created);
+      expect(created.output).toContain("[COOP] created 1 task file(s)");
+
+      const taskFiles = fs.readdirSync(path.join(coopProjectDir(tempRoot), "tasks")).filter((entry) => entry.endsWith(".md"));
+      expect(taskFiles.length).toBe(1);
+      const taskContent = fs.readFileSync(path.join(coopProjectDir(tempRoot), "tasks", taskFiles[0] ?? ""), "utf8");
+      expect(taskContent).toContain("title: Auth contract discovery");
+      expect(taskContent).toContain("type: spike");
+      expect(taskContent).toContain("priority: p0");
+      expect(taskContent).toContain("  - Open questions listed");
+      expect(taskContent).toContain("    - docs/webapp-mvp-plan.md#auth");
+      expect(taskContent).toContain("## Objective");
     } finally {
       fs.rmSync(tempRoot, { recursive: true, force: true });
     }

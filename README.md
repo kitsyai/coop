@@ -87,6 +87,8 @@ coop project use docs
 # Create entities
 coop create task "Implement webhook pipeline"
 coop create task --title "Lock auth contract" --acceptance "Contract approved,Client mapping documented" --tests-required "Contract fixture test" --authority-ref docs/webapp-mvp-plan.md#auth
+coop create task --from-file task-draft.yml
+cat task-draft.md | coop create task --stdin
 coop create task --from IDEA-101 --ai
 coop refine idea IDEA-101
 coop refine task PM-100
@@ -102,6 +104,9 @@ coop show task PM-100
 coop show idea IDEA-100
 
 # Workflow and graph
+coop next task
+coop pick task --track backend --claim --actor dev1
+coop start task PM-100 --claim --actor dev1
 coop transition task PM-100 in_progress
 coop transition task PM-100 done --user contrib-user --force
 # Plugin trigger example (from .coop/projects/<project.id>/plugins/console-log.yml)

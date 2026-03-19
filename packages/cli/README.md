@@ -26,6 +26,7 @@ Current implemented command families:
 - `coop project list|create|use|show`
 - `coop create task ...`
 - `coop create task --acceptance <csv> --tests-required <csv> --authority-ref <ref> --derived-ref <ref>`
+- `coop create task --from-file <path> | --stdin`
 - `coop create task --from <idea> --ai`
 - `coop refine idea <id> [--apply] [--input-file <path>] [--stdin]`
 - `coop refine task <id> [--apply] [--input-file <path>] [--stdin]`
@@ -33,6 +34,9 @@ Current implemented command families:
 - `coop create idea ...`
 - `coop create track ...`
 - `coop create delivery ... [--commit] [--user <user>] [--force]`
+- `coop next task [--track <track>] [--delivery <delivery>]`
+- `coop pick task [--track <track>] [--delivery <delivery>] [--claim] [--to <assignee>]`
+- `coop start task [id] [--claim] [--to <assignee>]`
 - `coop assign task <id> --to <assignee> [--actor <actor>]`
 - `coop list tasks|ideas|alias ...`
 - `coop show task|idea ...`

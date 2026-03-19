@@ -23,6 +23,7 @@ import { registerServeCommand } from "./commands/serve";
 import { registerShowCommand } from "./commands/show";
 import { registerStatusCommand } from "./commands/status";
 import { registerTransitionCommand } from "./commands/transition";
+import { registerTaskFlowCommands } from "./commands/taskflow";
 import { registerUiCommand } from "./commands/ui";
 import { registerViewCommand } from "./commands/view";
 import { registerWebhookCommand } from "./commands/webhook";
@@ -72,6 +73,7 @@ export function createProgram(): Command {
   registerListCommand(program);
   registerShowCommand(program);
   registerTransitionCommand(program);
+  registerTaskFlowCommands(program);
   registerGraphCommand(program);
   registerIndexCommand(program);
   registerLogCommand(program);

@@ -65,6 +65,8 @@ coop create idea "Subscription page"
 coop create task "Implement subscription endpoint"
 coop create task --id PM-101 --title "Webhook ingestion" --track backend --priority p1
 coop create task --title "Lock auth contract" --acceptance "Contract approved,Client mapping documented" --tests-required "Contract fixture test" --authority-ref docs/webapp-mvp-plan.md#auth
+coop create task --from-file task-draft.yml
+cat task-draft.md | coop create task --stdin
 coop create task --from IDEA-101 --ai
 coop refine idea IDEA-101
 coop refine task PM-101
@@ -78,6 +80,7 @@ Dependencies:
 - `coop create task --from ... --ai` needs AI provider config in `.coop/projects/<project.id>/config.yml`
 - `coop create delivery --commit` may require authorization config
 - `coop create task --acceptance/--tests-required/--authority-ref/--derived-ref` writes planning-grade task metadata directly into frontmatter
+- `coop create task --from-file/--stdin` accepts either a simple task draft or a create-only refinement draft, then canonicalizes it through COOP before writing task files
 - `coop refine ...` uses the active AI provider config and writes a reviewable draft before canonical task files are changed
 
 ## Inspect Work
@@ -113,6 +116,10 @@ Requires:
 Usage:
 ```bash
 coop assign task PM-101 --to dev1 --actor lead-user
+coop next task
+coop next task --delivery MVP
+coop pick task --claim --actor dev1 --user lead-user
+coop start task PM-101 --claim --actor dev1 --user lead-user
 coop transition task PM-101 in_progress
 coop transition task PM-101 in_review
 coop transition task PM-101 done
@@ -120,6 +127,9 @@ coop transition task PM-101 done --user contrib-user --force
 ```
 
 Dependencies:
+- `coop next task` is read-only and uses `config.defaults.track` when set
+- `coop pick task` selects the top ready task, optionally claims it, and transitions it to `in_progress`
+- `coop start task [id]` starts the provided task or the top ready task when no id is given
 - advisory authorization uses `.coop/projects/<project.id>/config.yml -> authorization`
 - plugin side effects use `.coop/projects/<project.id>/plugins/*.yml`
 
