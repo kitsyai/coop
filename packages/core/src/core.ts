@@ -711,7 +711,7 @@ export function validateRepo(rootDir: string): { valid: boolean; errors: string[
 
   const workspaceDir = detectWorkspaceDir(rootDir);
   if (!workspaceDir || !fs.existsSync(configPathFor(rootDir, workspaceDir))) {
-    errors.push("Missing .coop/config.yml. Run coop init first.");
+    errors.push("Missing COOP config. Run coop init first.");
     return { valid: false, errors, warnings };
   }
 

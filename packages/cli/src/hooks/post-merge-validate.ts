@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { list_projects } from "@kitsy/coop-core";
 import { load_graph, validate_graph } from "@kitsy/coop-core";
 
 const HOOK_BLOCK_START = "# COOP_POST_MERGE_START";
@@ -12,8 +13,8 @@ export type PostMergeValidateResult = {
 };
 
 export function runPostMergeValidate(repoRoot: string): PostMergeValidateResult {
-  const coopDir = path.join(repoRoot, ".coop");
-  if (!fs.existsSync(coopDir)) {
+  const workspaceDir = path.join(repoRoot, ".coop");
+  if (!fs.existsSync(workspaceDir)) {
     return {
       ok: true,
       warnings: ["[COOP] Skipped post-merge validation (.coop not found)."],
@@ -21,16 +22,26 @@ export function runPostMergeValidate(repoRoot: string): PostMergeValidateResult 
   }
 
   try {
-    const graph = load_graph(coopDir);
-    const issues = validate_graph(graph);
-    if (issues.length === 0) {
-      return { ok: true, warnings: [] };
+    const projects = list_projects(repoRoot);
+    if (projects.length === 0) {
+      return {
+        ok: true,
+        warnings: ["[COOP] Skipped post-merge validation (no COOP projects found)."],
+      };
     }
+
+    const warnings: string[] = [];
+    for (const project of projects) {
+      const graph = load_graph(project.root);
+      const issues = validate_graph(graph);
+      for (const issue of issues) {
+        warnings.push(`[COOP] post-merge warning [${project.id}] [${issue.invariant}] ${issue.message}`);
+      }
+    }
+
     return {
       ok: true,
-      warnings: issues.map(
-        (issue) => `[COOP] post-merge warning [${issue.invariant}] ${issue.message}`,
-      ),
+      warnings,
     };
   } catch (error) {
     return {

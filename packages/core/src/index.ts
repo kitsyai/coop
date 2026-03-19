@@ -23,6 +23,7 @@ export * from "./planning";
 export * from "./schema";
 export * from "./state";
 export * from "./validator";
+export * from "./workspace";
 
 export {
   ITEM_STATUSES,

@@ -31,6 +31,35 @@ pnpm exec coop --help
 
 Both local and global installs operate on the nearest parent workspace containing `.coop/` or `.git/`.
 
+## Workspace Layout
+
+COOP v2 uses one workspace model for both repo-local and global installs:
+
+```text
+.coop/
+  config.yml
+  projects/
+    <project.id>/
+      config.yml
+      tasks/
+      ideas/
+      tracks/
+      deliveries/
+      resources/
+      templates/
+      plugins/
+      hooks/
+      runs/
+      decisions/
+      history/
+      .index/
+```
+
+- `.coop/config.yml` is workspace config
+- `.coop/projects/<project.id>/config.yml` is project config
+- commands auto-select the only project in a single-project workspace
+- in multi-project workspaces, use `--project <id>` or `coop project use <id>`
+
 ## Tests
 
 ```bash
@@ -48,6 +77,10 @@ pnpm test
 ```bash
 # Workspace bootstrap
 coop init
+coop project list
+coop project show
+coop project create docs --name "Docs"
+coop project use docs
 
 # Create entities
 coop create task "Implement webhook pipeline"
@@ -65,7 +98,7 @@ coop show idea IDEA-100
 # Workflow and graph
 coop transition task PM-100 in_progress
 coop transition task PM-100 done --user contrib-user --force
-# Plugin trigger example (from .coop/plugins/console-log.yml)
+# Plugin trigger example (from .coop/projects/<project.id>/plugins/console-log.yml)
 coop transition task PM-100 in_review --actor prashant
 coop assign task PM-100 --to prashant --actor lead-user
 coop status
@@ -101,6 +134,7 @@ coop index rebuild
 
 # Schema migration
 coop migrate --dry-run --to 2
+coop migrate workspace-layout --to v2
 ```
 
 ## Alias And Config Usage
@@ -132,7 +166,7 @@ coop config ai.model gpt-5-mini
 # Provider env vars (depending on ai.provider)
 # OPENAI_API_KEY | ANTHROPIC_API_KEY | GEMINI_API_KEY
 
-# Example provider config in .coop/config.yml
+# Example provider config in .coop/projects/<project.id>/config.yml
 # ai:
 #   provider: openai   # openai | anthropic | gemini | ollama | mock
 #   model: gpt-5-mini
@@ -149,7 +183,7 @@ coop config ai.model gpt-5-mini
 # Advisory authorization checks (config-driven)
 coop create delivery --name "Q2 Release" --commit --user lead-user
 
-# GitHub config in .coop/config.yml
+# GitHub config in .coop/projects/<project.id>/config.yml
 # github:
 #   owner: kitsy
 #   repo: coop
@@ -181,6 +215,7 @@ Operator docs:
 - `USAGE.md`
 - `COMMON_ERRORS.md`
 - `CHANGELOG.md`
+- `docs/coop_v1_to_v2_migration.md`
 
 ## Known Limitations
 
@@ -188,5 +223,5 @@ Operator docs:
 - `coop ui` is a local dev server and read-only viewer. It does not support write operations or auth.
 - GitHub sync currently covers pull request lifecycle only; issue sync and richer repo automation remain future work.
 - Cross-repo dependencies resolve through the read-only API server, but the main interactive CLI planning path is still local-first.
-- Global config-home support is currently limited to CLI logs under `~/.coop/`; repo data still lives in the current workspace `.coop/`.
+- Global config-home support is currently limited to CLI logs under `~/.coop/`; the global multi-project workspace manager is not yet fully built out beyond the shared v2 layout.
 

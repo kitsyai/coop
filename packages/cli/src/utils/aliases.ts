@@ -37,7 +37,7 @@ function toPosixPath(input: string): string {
 function indexFilePath(root: string): string {
   const { indexDataFormat } = readCoopConfig(root);
   const extension = indexDataFormat === "json" ? "json" : "yml";
-  return path.join(root, ".coop", ".index", `aliases.${extension}`);
+  return path.join(ensureCoopInitialized(root), ".index", `aliases.${extension}`);
 }
 
 function normalizeAliasValue(input: string): string {
@@ -124,7 +124,7 @@ function writeIndexFile(root: string, data: AliasIndexFile): void {
 
   if (aliasIndexPath.endsWith(".json")) {
     fs.writeFileSync(aliasIndexPath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
-    const yamlPath = path.join(root, ".coop", ".index", "aliases.yml");
+    const yamlPath = path.join(ensureCoopInitialized(root), ".index", "aliases.yml");
     if (fs.existsSync(yamlPath)) {
       fs.rmSync(yamlPath, { force: true });
     }
@@ -132,7 +132,7 @@ function writeIndexFile(root: string, data: AliasIndexFile): void {
   }
 
   writeYamlFile(aliasIndexPath, data as unknown as Record<string, unknown>);
-  const jsonPath = path.join(root, ".coop", ".index", "aliases.json");
+  const jsonPath = path.join(ensureCoopInitialized(root), ".index", "aliases.json");
   if (fs.existsSync(jsonPath)) {
     fs.rmSync(jsonPath, { force: true });
   }

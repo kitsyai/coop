@@ -16,6 +16,7 @@ import { registerListCommand } from "./commands/list";
 import { registerLogCommand } from "./commands/log";
 import { registerMigrateCommand } from "./commands/migrate";
 import { registerPlanCommand } from "./commands/plan";
+import { registerProjectCommand } from "./commands/project";
 import { registerRunCommand } from "./commands/run";
 import { registerServeCommand } from "./commands/serve";
 import { registerShowCommand } from "./commands/show";
@@ -60,6 +61,7 @@ export function createProgram(): Command {
   program.version(readVersion());
   program.description("COOP CLI");
   program.option("--verbose", "Print stack traces for command errors");
+  program.option("-p, --project <id>", "Select the active COOP project");
 
   registerInitCommand(program);
   registerCreateCommand(program);
@@ -74,6 +76,7 @@ export function createProgram(): Command {
   registerLogCommand(program);
   registerMigrateCommand(program);
   registerPlanCommand(program);
+  registerProjectCommand(program);
   registerRunCommand(program);
   registerServeCommand(program);
   registerStatusCommand(program);

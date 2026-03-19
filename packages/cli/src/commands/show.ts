@@ -16,7 +16,7 @@ function stringify(value: unknown): string {
 }
 
 function loadComputedFromIndex(root: string, taskId: string): Record<string, unknown> | null {
-  const indexPath = path.join(root, ".coop", ".index", "tasks.json");
+  const indexPath = path.join(ensureCoopInitialized(root), ".index", "tasks.json");
   if (!fs.existsSync(indexPath)) {
     return null;
   }

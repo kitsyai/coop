@@ -7,7 +7,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { Command } from "commander";
 import { IndexManager } from "@kitsy/coop-core";
 
-import { ensureCoopInitialized, resolveRepoRoot } from "../utils/repo";
+import { ensureCoopInitialized, resolveProject, resolveRepoRoot } from "../utils/repo";
 
 function findPackageRoot(entryPath: string): string {
   let current = path.dirname(entryPath);
@@ -66,6 +66,7 @@ function attachSignalForwarding(child: ChildProcess): void {
 }
 
 async function startUiServer(repoRoot: string, host: string, port: number, shouldOpen: boolean): Promise<void> {
+  const project = resolveProject(repoRoot);
   ensureIndex(repoRoot);
   const uiRoot = resolveUiPackageRoot();
   const requireFromUi = createRequire(path.join(uiRoot, "package.json"));
@@ -81,6 +82,7 @@ async function startUiServer(repoRoot: string, host: string, port: number, shoul
     env: {
       ...process.env,
       COOP_REPO_ROOT: repoRoot,
+      COOP_PROJECT_ID: project.id,
       COOP_UI_HOST: host,
       COOP_UI_PORT: String(port)
     }

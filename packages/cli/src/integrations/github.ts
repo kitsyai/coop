@@ -323,7 +323,9 @@ export function readGitHubConfig(root: string): GitHubRepoConfig {
   const owner = typeof githubRaw.owner === "string" && githubRaw.owner.trim() ? githubRaw.owner.trim() : inferred?.owner;
   const repo = typeof githubRaw.repo === "string" && githubRaw.repo.trim() ? githubRaw.repo.trim() : inferred?.repo;
   if (!owner || !repo) {
-    throw new Error("GitHub integration requires github.owner and github.repo in .coop/config.yml or a GitHub origin remote.");
+    throw new Error(
+      "GitHub integration requires github.owner and github.repo in the active COOP project config or a GitHub origin remote.",
+    );
   }
 
   const tokenEnv =

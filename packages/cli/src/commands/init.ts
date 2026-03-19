@@ -7,15 +7,21 @@ import type { Command } from "commander";
 
 import { installPreCommitHook } from "../hooks/pre-commit";
 import { installPostMergeHook } from "../hooks/post-merge-validate";
-import { coopDir, repoDisplayName, repoIdentityId, resolveRepoRoot } from "../utils/repo";
+import {
+  coopWorkspaceDir,
+  repoDisplayName,
+  repoIdentityId,
+  resolveProject,
+  resolveRepoRoot,
+  writeWorkspaceConfig,
+} from "../utils/repo";
 
-function buildDefaultConfig(root: string): string {
+function buildProjectConfig(root: string, projectId: string): string {
   const repoName = repoDisplayName(root);
-  const repoId = repoIdentityId(root);
   return `version: 2
 project:
   name: "${repoName}"
-  id: "${repoId}"
+  id: "${projectId}"
   aliases: []
 
 id_prefixes:
@@ -66,8 +72,8 @@ api:
   remotes: {}
 
 hooks:
-  on_task_transition: .coop/hooks/on-task-transition.sh
-  on_delivery_complete: .coop/hooks/on-delivery-complete.sh
+  on_task_transition: .coop/projects/${projectId}/hooks/on-task-transition.sh
+  on_delivery_complete: .coop/projects/${projectId}/hooks/on-delivery-complete.sh
 
 index:
   data: yaml
@@ -200,8 +206,8 @@ function setGitConfig(root: string, key: string, value: string): boolean {
 
 function installMergeDrivers(root: string): string {
   const entries = [
-    ".coop/tasks/*.md merge=coop-task",
-    ".coop/deliveries/*.yml merge=coop-delivery",
+    ".coop/projects/*/tasks/*.md merge=coop-task",
+    ".coop/projects/*/deliveries/*.yml merge=coop-delivery",
   ];
   for (const entry of entries) {
     ensureGitattributesEntry(root, entry);
@@ -226,7 +232,9 @@ export function registerInitCommand(program: Command): void {
     .description("Initialize .coop/ structure in the current repository")
     .action(() => {
       const root = resolveRepoRoot();
-      const coop = coopDir(root);
+      const workspaceDir = coopWorkspaceDir(root);
+      const projectId = repoIdentityId(root);
+      const projectRoot = path.join(workspaceDir, "projects", projectId);
 
       const dirs = [
         "ideas",
@@ -244,27 +252,33 @@ export function registerInitCommand(program: Command): void {
         ".index",
       ];
 
+      ensureDir(path.join(workspaceDir, "projects"));
       for (const dir of dirs) {
-        ensureDir(path.join(coop, dir));
+        ensureDir(path.join(projectRoot, dir));
       }
 
-      writeIfMissing(path.join(coop, "config.yml"), buildDefaultConfig(root));
-      if (!fs.existsSync(path.join(coop, "schema-version"))) {
-        write_schema_version(coop, CURRENT_SCHEMA_VERSION);
+      writeIfMissing(path.join(projectRoot, "config.yml"), buildProjectConfig(root, projectId));
+      if (!fs.existsSync(path.join(projectRoot, "schema-version"))) {
+        write_schema_version(projectRoot, CURRENT_SCHEMA_VERSION);
       }
-      writeIfMissing(path.join(coop, "templates/task.md"), TASK_TEMPLATE);
-      writeIfMissing(path.join(coop, "templates/idea.md"), IDEA_TEMPLATE);
-      writeIfMissing(path.join(coop, "plugins/console-log.yml"), PLUGIN_CONSOLE_TEMPLATE);
-      writeIfMissing(path.join(coop, "plugins/github-pr.yml"), PLUGIN_GITHUB_TEMPLATE);
-      writeIfMissing(path.join(coop, ".ignore"), COOP_IGNORE_TEMPLATE);
-      writeIfMissing(path.join(coop, ".gitignore"), COOP_IGNORE_TEMPLATE);
-      ensureGitignoreEntry(root, ".coop/.index/");
+      writeIfMissing(path.join(projectRoot, "templates/task.md"), TASK_TEMPLATE);
+      writeIfMissing(path.join(projectRoot, "templates/idea.md"), IDEA_TEMPLATE);
+      writeIfMissing(path.join(projectRoot, "plugins/console-log.yml"), PLUGIN_CONSOLE_TEMPLATE);
+      writeIfMissing(path.join(projectRoot, "plugins/github-pr.yml"), PLUGIN_GITHUB_TEMPLATE);
+      writeIfMissing(path.join(workspaceDir, ".ignore"), COOP_IGNORE_TEMPLATE);
+      writeIfMissing(path.join(workspaceDir, ".gitignore"), COOP_IGNORE_TEMPLATE);
+      writeWorkspaceConfig(root, { version: 2, current_project: projectId });
+      ensureGitignoreEntry(root, ".coop/logs/");
+      ensureGitignoreEntry(root, ".coop/tmp/");
       const preCommitHook = installPreCommitHook(root);
       const postMergeHook = installPostMergeHook(root);
       const mergeDrivers = installMergeDrivers(root);
+      const project = resolveProject(root, projectId);
 
       console.log("Initialized COOP workspace.");
       console.log(`- Root: ${root}`);
+      console.log(`- Workspace: ${path.relative(root, workspaceDir)}`);
+      console.log(`- Project: ${project.id} (${path.relative(root, project.root)})`);
       console.log(`- ${preCommitHook.message}`);
       if (preCommitHook.installed) {
         console.log(`- Hook: ${path.relative(root, preCommitHook.hookPath)}`);

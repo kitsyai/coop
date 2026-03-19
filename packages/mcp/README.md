@@ -35,9 +35,11 @@ Or, after installation/build:
 
 ```bash
 coop-mcp --repo C:/path/to/your/repo
+coop-mcp --repo C:/path/to/your/repo --project webapp
 ```
 
 If `--repo` is omitted, the server resolves the nearest parent directory containing `.coop/`.
+If the workspace contains multiple COOP projects, pass `--project <id>` or set the workspace current project first.
 
 ## Claude Code Setup
 
@@ -88,5 +90,5 @@ Any MCP client that supports `stdio` transports can launch this server with the 
 
 - The server reads and writes the local `.coop/` workspace directly.
 - Tool mutations go through shared core rules for task writing, planning, and state transitions.
-- Workspace identity is exposed from `.coop/config.yml -> project` for orchestrators and multi-repo agents.
+- Workspace identity is exposed from the active project's `.coop/projects/<project.id>/config.yml -> project` block for orchestrators and multi-repo agents.
 - This phase intentionally keeps transport simple: local `stdio`, no remote hosting, no auth layer.

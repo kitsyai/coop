@@ -29,17 +29,26 @@ Requires:
 Usage:
 ```bash
 coop init
+coop project list
+coop project show
+coop project create docs --name "Docs"
+coop project use docs
 ```
 
 What it creates:
 - `.coop/` workspace structure
 - `.coop/config.yml`
+- `.coop/projects/<project.id>/config.yml`
 - `.coop/.ignore`
 - `.coop/.gitignore`
-- `.coop/templates/*`
-- `.coop/plugins/console-log.yml`
-- `.coop/plugins/github-pr.yml`
+- `.coop/projects/<project.id>/templates/*`
+- `.coop/projects/<project.id>/plugins/console-log.yml`
+- `.coop/projects/<project.id>/plugins/github-pr.yml`
 - Git hooks and merge driver config
+
+Project selection:
+- single-project workspaces auto-select the only project
+- multi-project workspaces require `--project <id>` or `coop project use <id>`
 
 ## Create Work Items
 
@@ -58,7 +67,7 @@ coop create delivery --name "Q2 Release" --commit --user lead-user
 ```
 
 Dependencies:
-- `coop create task --from ... --ai` needs AI provider config in `.coop/config.yml`
+- `coop create task --from ... --ai` needs AI provider config in `.coop/projects/<project.id>/config.yml`
 - `coop create delivery --commit` may require authorization config
 
 ## Inspect Work
@@ -95,8 +104,8 @@ coop transition task PM-101 done --user contrib-user --force
 ```
 
 Dependencies:
-- advisory authorization uses `.coop/config.yml -> authorization`
-- plugin side effects use `.coop/plugins/*.yml`
+- advisory authorization uses `.coop/projects/<project.id>/config.yml -> authorization`
+- plugin side effects use `.coop/projects/<project.id>/plugins/*.yml`
 
 ## Graph And Planning
 
@@ -121,8 +130,8 @@ coop plan capacity backend
 ```
 
 Dependencies:
-- delivery planning needs a delivery file under `.coop/deliveries/`
-- capacity planning needs resource profiles under `.coop/resources/`
+- delivery planning needs a delivery file under `.coop/projects/<project.id>/deliveries/`
+- capacity planning needs resource profiles under `.coop/projects/<project.id>/resources/`
 
 ## Views
 
@@ -143,7 +152,7 @@ coop ui --no-open --port 4178
 
 Dependencies:
 - `coop ui` is currently read-only
-- if your consumer repo pins Tailwind 4, use COOP `1.1.0+` so the bundled UI PostCSS config uses `@tailwindcss/postcss`
+- if your consumer repo pins Tailwind 4, use COOP `2.0.0+` so the bundled UI PostCSS config uses `@tailwindcss/postcss`
 
 ## Aliases And Config
 
@@ -183,6 +192,7 @@ coop index status --verbose
 coop index rebuild
 coop migrate --dry-run --to 2
 coop migrate --to 2
+coop migrate workspace-layout --to v2
 ```
 
 ## AI Execution
@@ -207,8 +217,8 @@ Dependencies:
 
 Requires:
 - `.coop/`
-- `.coop/plugins/github-pr.yml`
-- `.coop/config.yml -> github`
+- `.coop/projects/<project.id>/plugins/github-pr.yml`
+- `.coop/projects/<project.id>/config.yml -> github`
 - `GITHUB_TOKEN`
 - branch exists remotely if GitHub should open a real PR
 
@@ -234,6 +244,12 @@ Behavior:
 - `in_review` creates or updates the linked PR
 - `done` merges the linked PR
 - GitHub review approval or PR merge webhook can transition the task to `done`
+
+Recommended v2 migration:
+```bash
+coop migrate workspace-layout --to v2
+coop index rebuild
+```
 
 ## API Server And Cross-Repo Dependencies
 

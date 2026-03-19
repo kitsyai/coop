@@ -4,7 +4,20 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 
-import { parseTaskFile, parseYamlFile, writeYamlFile } from "@kitsy/coop-core";
+import {
+  coop_project_config_path,
+  coop_workspace_config_path,
+  list_projects as listWorkspaceProjects,
+  parseTaskFile,
+  read_project_config,
+  read_workspace_config,
+  resolve_project,
+  write_workspace_config,
+  writeYamlFile,
+  type CoopConfig,
+  type CoopProjectRef,
+  type CoopWorkspaceConfig,
+} from "@kitsy/coop-core";
 import type { Task } from "@kitsy/coop-core";
 
 export type IndexDataFormat = "yaml" | "json";
@@ -41,6 +54,8 @@ export type CoopIdentity = {
   repoRoot: string;
 };
 
+export type CoopProjectView = CoopProjectRef;
+
 export function resolveCoopHome(): string {
   const configured = process.env.COOP_HOME?.trim();
   if (configured) {
@@ -63,24 +78,67 @@ export function resolveRepoRoot(start: string = process.cwd()): string {
   }
 }
 
-export function coopDir(root: string): string {
+export function resolveRequestedProject(argv: string[] = process.argv): string | undefined {
+  for (let i = 0; i < argv.length; i += 1) {
+    const current = argv[i]?.trim();
+    if (current === "--project" || current === "-p") {
+      const next = argv[i + 1]?.trim();
+      return next || undefined;
+    }
+    if (current?.startsWith("--project=")) {
+      return current.slice("--project=".length).trim() || undefined;
+    }
+  }
+  return undefined;
+}
+
+export function coopWorkspaceDir(root: string): string {
   return path.join(root, ".coop");
 }
 
-export function ensureCoopInitialized(root: string): string {
-  const dir = coopDir(root);
-  if (!fs.existsSync(dir)) {
-    throw new Error(`Missing .coop directory at ${dir}. Run 'coop init'.`);
+export function coopDir(root: string, projectId = resolveRequestedProject()): string {
+  return resolve_project(root, { project: projectId, require: true }).root;
+}
+
+export function ensureCoopInitialized(root: string, projectId = resolveRequestedProject()): string {
+  const workspaceDir = coopWorkspaceDir(root);
+  if (!fs.existsSync(workspaceDir)) {
+    throw new Error(`Missing .coop directory at ${workspaceDir}. Run 'coop init'.`);
   }
-  return dir;
+  const project = resolve_project(root, { project: projectId, require: true });
+  if (!fs.existsSync(project.root)) {
+    throw new Error(`Missing COOP project directory at ${project.root}. Run 'coop init'.`);
+  }
+  return project.root;
 }
 
-export function coopConfigPath(root: string): string {
-  return path.join(coopDir(root), "config.yml");
+export function coopConfigPath(root: string, projectId = resolveRequestedProject()): string {
+  return coop_project_config_path(ensureCoopInitialized(root, projectId));
 }
 
-export function readCoopConfig(root: string): CoopConfigView {
-  const configPath = coopConfigPath(root);
+export function coopWorkspaceConfigPath(root: string): string {
+  return coop_workspace_config_path(root);
+}
+
+export function readWorkspaceConfig(root: string): CoopWorkspaceConfig {
+  return read_workspace_config(root);
+}
+
+export function writeWorkspaceConfig(root: string, config: CoopWorkspaceConfig): void {
+  write_workspace_config(root, config);
+}
+
+export function listProjects(root: string): CoopProjectView[] {
+  return listWorkspaceProjects(root);
+}
+
+export function resolveProject(root: string, projectId = resolveRequestedProject()): CoopProjectView {
+  return resolve_project(root, { project: projectId, require: true });
+}
+
+export function readCoopConfig(root: string, projectId = resolveRequestedProject()): CoopConfigView {
+  const project = resolve_project(root, { project: projectId, require: false });
+  const configPath = coop_project_config_path(project.root);
   const repoName = path.basename(path.resolve(root));
   if (!fs.existsSync(configPath)) {
     return {
@@ -97,12 +155,12 @@ export function readCoopConfig(root: string): CoopConfigView {
     };
   }
 
-  const config = parseYamlFile<Record<string, unknown>>(configPath);
+  const config = read_project_config(project.root) as unknown as Record<string, unknown>;
   const projectRaw =
     typeof config.project === "object" && config.project !== null ? (config.project as Record<string, unknown>) : {};
   const projectName =
     typeof projectRaw.name === "string" && projectRaw.name.trim().length > 0 ? projectRaw.name.trim() : repoName;
-  const projectId =
+  const resolvedProjectId =
     typeof projectRaw.id === "string" && projectRaw.id.trim().length > 0 ? projectRaw.id.trim() : repoName;
   const projectAliases = Array.isArray(projectRaw.aliases)
     ? projectRaw.aliases.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0)
@@ -135,7 +193,7 @@ export function readCoopConfig(root: string): CoopConfigView {
     idNamingTemplate,
     idSeqPadding,
     projectName: projectName || "COOP Workspace",
-    projectId: projectId || "workspace",
+    projectId: resolvedProjectId || "workspace",
     projectAliases,
     raw: config,
     filePath: configPath,
@@ -220,7 +278,7 @@ export function findTaskFileById(root: string, id: string): string {
   const target = `${id}.md`.toLowerCase();
   const match = listTaskFiles(root).find((filePath) => path.basename(filePath).toLowerCase() === target);
   if (!match) {
-    throw new Error(`Task '${id}' not found in .coop/tasks.`);
+    throw new Error(`Task '${id}' not found in the active COOP project.`);
   }
   return match;
 }

@@ -9,27 +9,34 @@ import { CoopMcpService, resolveRepoRoot, resourceTextResult, toolTextResult } f
 
 export type CoopMcpServerOptions = {
   repoRoot?: string;
+  projectId?: string;
 };
 
 function parseArgs(argv: string[]) {
   let repoRoot: string | undefined;
+  let projectId: string | undefined;
   for (let index = 2; index < argv.length; index += 1) {
     const current = argv[index];
     if (current === "--repo") {
       repoRoot = argv[index + 1];
       index += 1;
+      continue;
+    }
+    if (current === "--project") {
+      projectId = argv[index + 1];
+      index += 1;
     }
   }
-  return { repoRoot };
+  return { repoRoot, projectId };
 }
 
 export function createCoopMcpServer(options: CoopMcpServerOptions = {}) {
   const repoRoot = resolveRepoRoot(options.repoRoot ?? process.env.COOP_REPO_ROOT ?? process.cwd());
-  const service = new CoopMcpService(repoRoot);
+  const service = new CoopMcpService(repoRoot, options.projectId ?? process.env.COOP_PROJECT_ID);
   const server = new McpServer(
     {
       name: "@kitsy/coop-mcp",
-      version: "1.0.0",
+      version: "2.0.0",
     },
     {
       capabilities: {

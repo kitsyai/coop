@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.0
+
+- introduced the COOP v2 multi-project workspace layout under `.coop/projects/<project.id>/...`
+- added workspace-level config with `current_project` selection and automatic single-project resolution
+- added `coop project list|create|use|show` for managing multiple COOP projects in one workspace
+- added explicit v1 -> v2 migration via `coop migrate workspace-layout --to v2`
+- updated CLI, UI, MCP, API, hooks, and index handling to resolve the active project instead of assuming a flat `.coop/*` layout
+- preserved legacy flat-layout detection only for migration and compatibility reads
+- updated the test suite and operator docs for the v2 layout
+
 ## 1.1.0
 
 - fixed Windows/local-installed `coop` launcher behavior by shipping a dedicated bin wrapper

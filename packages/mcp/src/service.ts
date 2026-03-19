@@ -8,6 +8,8 @@ import {
   TaskStatus,
   TaskType,
   analyze_feasibility,
+  coop_project_config_path,
+  resolve_project,
   load_graph,
   parseTaskFile,
   parseYamlFile,
@@ -125,7 +127,11 @@ function randomToken(): string {
 }
 
 function readConfig(root: string): CoopConfigShape {
-  const configPath = path.join(root, ".coop", "config.yml");
+  const projectRoot = resolve_project(root, {
+    project: process.env.COOP_PROJECT_ID,
+    require: true,
+  }).root;
+  const configPath = coop_project_config_path(projectRoot);
   if (!fs.existsSync(configPath)) {
     return {};
   }
@@ -202,7 +208,13 @@ function walkFiles(dirPath: string): string[] {
 }
 
 function taskFileById(root: string, id: string): string {
-  const taskDir = path.join(root, ".coop", "tasks");
+  const taskDir = path.join(
+    resolve_project(root, {
+      project: process.env.COOP_PROJECT_ID,
+      require: true,
+    }).root,
+    "tasks",
+  );
   const wanted = `${id}.md`.toLowerCase();
   const match = walkFiles(taskDir).find((filePath) => path.basename(filePath).toLowerCase() === wanted);
   if (!match) {
@@ -266,12 +278,18 @@ export function resolveRepoRoot(start = process.cwd()): string {
 export class CoopMcpService {
   readonly repoRoot: string;
   readonly coopDir: string;
+  readonly projectId: string;
 
-  constructor(repoRoot = resolveRepoRoot(process.env.COOP_REPO_ROOT ?? process.cwd())) {
+  constructor(
+    repoRoot = resolveRepoRoot(process.env.COOP_REPO_ROOT ?? process.cwd()),
+    projectId = process.env.COOP_PROJECT_ID,
+  ) {
     this.repoRoot = path.resolve(repoRoot);
-    this.coopDir = path.join(this.repoRoot, ".coop");
+    const project = resolve_project(this.repoRoot, { project: projectId, require: true });
+    this.projectId = project.id;
+    this.coopDir = project.root;
     if (!fs.existsSync(this.coopDir)) {
-      throw new Error(`Missing .coop directory at ${this.coopDir}.`);
+      throw new Error(`Missing COOP project directory at ${this.coopDir}.`);
     }
   }
 
@@ -284,7 +302,7 @@ export class CoopMcpService {
     const repoName = path.basename(this.repoRoot);
     return {
       instance: {
-        id: config.project?.id?.trim() || repoName,
+        id: config.project?.id?.trim() || this.projectId || repoName,
         name: config.project?.name?.trim() || repoName,
         aliases: (config.project?.aliases ?? []).filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0),
       },

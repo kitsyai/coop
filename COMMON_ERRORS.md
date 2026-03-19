@@ -12,6 +12,12 @@ Fix:
 coop init
 ```
 
+If the workspace has multiple projects:
+```bash
+coop project list
+coop project use <id>
+```
+
 ## `Task 'XYZ' not found.`
 
 Meaning:
@@ -79,7 +85,7 @@ Meaning:
 - advisory authorization denied the operation
 
 Fix:
-- use a user mapped to the correct role in `.coop/config.yml`
+- use a user mapped to the correct role in `.coop/projects/<project.id>/config.yml`
 - or override explicitly if you intend to bypass the advisory check
 
 Example:
@@ -107,7 +113,7 @@ coop graph validate
 ## `Scope include task '...' does not exist.`
 
 Meaning:
-- a delivery was created with a task id that is not present under `.coop/tasks/`
+- a delivery was created with a task id that is not present under the active project's `tasks/`
 
 Fix:
 - create the task first
@@ -124,7 +130,7 @@ $env:GITHUB_TOKEN="..."
 ```
 
 Also confirm:
-- `.coop/config.yml -> github.token_env`
+- `.coop/projects/<project.id>/config.yml -> github.token_env`
 
 ## `GitHub integration requires github.owner and github.repo ...`
 
@@ -132,7 +138,7 @@ Meaning:
 - COOP could not resolve the target GitHub repository from config or git remote
 
 Fix:
-- set `github.owner` and `github.repo` in `.coop/config.yml`
+- set `github.owner` and `github.repo` in `.coop/projects/<project.id>/config.yml`
 - or configure `origin` to a GitHub remote
 
 ## `No linked GitHub PR for ...; merge skipped.`
@@ -155,12 +161,12 @@ Meaning:
 
 Fix:
 - ensure GitHub webhook secret matches local env
-- confirm `.coop/config.yml -> github.webhook_secret_env`
+- confirm `.coop/projects/<project.id>/config.yml -> github.webhook_secret_env`
 
 ## `No COOP task linked to PR #...`
 
 Meaning:
-- GitHub webhook arrived, but no task in `.coop/tasks/` has matching stored PR metadata
+- GitHub webhook arrived, but no task in the active project's `tasks/` has matching stored PR metadata
 
 Typical cause:
 - PR was created outside COOP
@@ -174,7 +180,7 @@ Meaning:
 
 Check:
 - remote repo API server is running
-- `.coop/config.yml -> api.remotes.<repo>.base_url`
+- `.coop/projects/<project.id>/config.yml -> api.remotes.<repo>.base_url`
 - network/port correctness
 
 Typical local command:
@@ -185,7 +191,7 @@ coop serve --port 3847
 ## `No API base URL configured for external repo '...'`
 
 Meaning:
-- a task uses `external:repo/TASK`, but there is no matching entry under `.coop/config.yml -> api.remotes`
+- a task uses `external:repo/TASK`, but there is no matching entry under `.coop/projects/<project.id>/config.yml -> api.remotes`
 
 Fix:
 - add the remote repo mapping to config
@@ -214,7 +220,7 @@ Fix:
 ## `stack trace saved: ...`
 
 Meaning:
-- COOP handled the error and stored the full stack in `.coop/logs/cli.log`
+- COOP handled the error and stored the full stack in workspace `.coop/logs/cli.log`
 - outside a workspace, the fallback path is `~/.coop/logs/cli.log` or `COOP_HOME/logs/cli.log`
 
 Useful commands:
@@ -229,5 +235,18 @@ Meaning:
 - the installed COOP UI package is older than the Tailwind 4 PostCSS layout expected by your repo
 
 Fix:
-- upgrade to COOP `1.1.0` or newer
+- upgrade to COOP `2.0.0` or newer
 - reinstall dependencies so `@tailwindcss/postcss` is present
+
+## `Multiple COOP projects found. Pass --project <id> or run 'coop project use <id>'.`
+
+Meaning:
+- the workspace has more than one COOP project and the command could not infer which one to use
+
+Fix:
+```bash
+coop project list
+coop project use <id>
+# or for a one-off command
+coop --project <id> list tasks
+```

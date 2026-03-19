@@ -23,8 +23,24 @@ function makeRepo(prefix: string): string {
   return root;
 }
 
+function coopProjectDir(repoDir: string): string {
+  const projectsDir = path.join(repoDir, ".coop", "projects");
+  if (!fs.existsSync(projectsDir)) {
+    return path.join(repoDir, ".coop");
+  }
+  const projectDirs = fs
+    .readdirSync(projectsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(projectsDir, entry.name))
+    .sort((a, b) => a.localeCompare(b));
+  if (projectDirs.length !== 1) {
+    throw new Error(`Expected exactly one COOP project in ${projectsDir}, found ${projectDirs.length}.`);
+  }
+  return projectDirs[0]!;
+}
+
 function setDependsOn(repoDir: string, taskId: string, dependsOn: string[]): void {
-  const filePath = path.join(repoDir, ".coop", "tasks", `${taskId}.md`);
+  const filePath = path.join(coopProjectDir(repoDir), "tasks", `${taskId}.md`);
   const content = fs.readFileSync(filePath, "utf8");
   const lines = content.split(/\r?\n/);
   const open = lines.indexOf("---");
@@ -61,7 +77,7 @@ function setDependsOn(repoDir: string, taskId: string, dependsOn: string[]): voi
 }
 
 function setTaskAssignee(repoDir: string, taskId: string, assignee: string): void {
-  const filePath = path.join(repoDir, ".coop", "tasks", `${taskId}.md`);
+  const filePath = path.join(coopProjectDir(repoDir), "tasks", `${taskId}.md`);
   const content = fs.readFileSync(filePath, "utf8");
   const lines = content.split(/\r?\n/);
   const open = lines.indexOf("---");
@@ -91,7 +107,7 @@ function setTaskAssignee(repoDir: string, taskId: string, assignee: string): voi
 }
 
 function enableAuthorization(repoDir: string): void {
-  const configPath = path.join(repoDir, ".coop", "config.yml");
+  const configPath = path.join(coopProjectDir(repoDir), "config.yml");
   fs.appendFileSync(
     configPath,
     [
@@ -111,7 +127,7 @@ function enableAuthorization(repoDir: string): void {
 
 function writeBackendResourceProfile(repoDir: string): void {
   fs.writeFileSync(
-    path.join(repoDir, ".coop", "resources", "backend_team.yml"),
+    path.join(coopProjectDir(repoDir), "resources", "backend_team.yml"),
     [
       "id: backend_team",
       "type: human",
@@ -131,7 +147,7 @@ function writeBackendResourceProfile(repoDir: string): void {
 
 function writeConsolePlugin(repoDir: string): void {
   fs.writeFileSync(
-    path.join(repoDir, ".coop", "plugins", "console-log.yml"),
+    path.join(coopProjectDir(repoDir), "plugins", "console-log.yml"),
     [
       "id: console-log",
       "name: Console Log",
@@ -156,7 +172,7 @@ function writeRunLog(
   durationSeconds: number,
 ): void {
   fs.writeFileSync(
-    path.join(repoDir, ".coop", "runs", `${runId}.yml`),
+    path.join(coopProjectDir(repoDir), "runs", `${runId}.yml`),
     [
       `id: ${runId}`,
       `task: ${taskId}`,
@@ -314,11 +330,11 @@ describe.sequential("CLI runtime", () => {
         "Subscription page",
       ]),
     );
-    const tasksBeforeFromIdea = fs.readdirSync(path.join(repoRoot, ".coop", "tasks")).length;
+    const tasksBeforeFromIdea = fs.readdirSync(path.join(coopProjectDir(repoRoot), "tasks")).length;
     const fromIdea = await runInRepo(repoRoot, ["create", "task", "--from", "IDEA-101", "--ai"]);
     assertSuccess(fromIdea);
     expect(fromIdea.output).toContain("Linked");
-    const tasksAfterFromIdea = fs.readdirSync(path.join(repoRoot, ".coop", "tasks")).length;
+    const tasksAfterFromIdea = fs.readdirSync(path.join(coopProjectDir(repoRoot), "tasks")).length;
     expect(tasksAfterFromIdea).toBeGreaterThan(tasksBeforeFromIdea);
     assertSuccess(await runInRepo(repoRoot, ["alias", "T-101", "PAY_UPI"]));
     assertSuccess(await runInRepo(repoRoot, ["list", "tasks"]));
@@ -394,7 +410,7 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(await runInRepo(repoRoot, ["config", "project.aliases", "pay,ledger.master"]));
     assertSuccess(await runInRepo(repoRoot, ["config", "ai.provider", "mock"]));
     assertSuccess(await runInRepo(repoRoot, ["config", "ai.model", "mock-local"]));
-    const configFile = fs.readFileSync(path.join(repoRoot, ".coop", "config.yml"), "utf8");
+    const configFile = fs.readFileSync(path.join(coopProjectDir(repoRoot), "config.yml"), "utf8");
     expect(configFile).toContain("name: Payments Platform");
     expect(configFile).toContain("id: payments-platform");
     expect(configFile).toContain("- pay");
@@ -488,7 +504,7 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(transitioned);
     expect(transitioned.output).toContain("[COOP][plugin:console-log] PLUGIN PLUG-101 -> in_progress by alice");
 
-    const logPath = path.join(repoRoot, ".coop", "runs", "plugin-events.log");
+    const logPath = path.join(coopProjectDir(repoRoot), "runs", "plugin-events.log");
     expect(fs.existsSync(logPath)).toBe(true);
     const log = fs.readFileSync(logPath, "utf8");
     expect(log).toContain("\"plugin_id\":\"console-log\"");

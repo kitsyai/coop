@@ -6,6 +6,7 @@ import {
   analyze_feasibility,
   load_graph,
   parseTaskFile,
+  resolve_project,
   resolve_external_dependencies,
   type CoopConfig,
   type ExternalDependencyResolution,
@@ -14,7 +15,7 @@ import {
 } from "@kitsy/coop-core";
 
 import { resolveDelivery } from "../utils/delivery";
-import { coopDir, readCoopConfig, readCoopIdentity, resolveRepoRoot } from "../utils/repo";
+import { readCoopConfig, readCoopIdentity, resolveProject, resolveRepoRoot } from "../utils/repo";
 
 export type ApiServerOptions = {
   fetch_impl?: typeof fetch;
@@ -64,7 +65,7 @@ function taskSummary(graph: TaskGraph, task: Task, external: ExternalDependencyR
 }
 
 function taskFileById(root: string, id: string): string | null {
-  const tasksDir = path.join(root, ".coop", "tasks");
+  const tasksDir = path.join(resolveProject(root).root, "tasks");
   if (!fs.existsSync(tasksDir)) return null;
   const entries = fs.readdirSync(tasksDir, { withFileTypes: true });
   const target = `${id}.md`.toLowerCase();
@@ -149,7 +150,8 @@ export function createApiServer(root: string, options: ApiServerOptions = {}): h
         return;
       }
 
-      const coopPath = coopDir(repoRoot);
+      const project = resolveProject(repoRoot);
+      const coopPath = project.root;
       const graph = load_graph(coopPath);
       const resolutions = await externalResolutions(repoRoot, graph, options);
 

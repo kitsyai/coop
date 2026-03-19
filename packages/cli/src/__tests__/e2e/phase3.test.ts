@@ -63,8 +63,24 @@ function assertSuccess(result: CommandResult): void {
   expect(result.code, result.output).toBe(0);
 }
 
+function coopProjectDir(repoDir: string): string {
+  const projectsDir = path.join(repoDir, ".coop", "projects");
+  if (!fs.existsSync(projectsDir)) {
+    return path.join(repoDir, ".coop");
+  }
+  const projectDirs = fs
+    .readdirSync(projectsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(projectsDir, entry.name))
+    .sort((a, b) => a.localeCompare(b));
+  if (projectDirs.length !== 1) {
+    throw new Error(`Expected exactly one COOP project in ${projectsDir}, found ${projectDirs.length}.`);
+  }
+  return projectDirs[0]!;
+}
+
 function appendAuthorization(repoDir: string): void {
-  const configPath = path.join(repoDir, ".coop", "config.yml");
+  const configPath = path.join(coopProjectDir(repoDir), "config.yml");
   fs.appendFileSync(
     configPath,
     [
@@ -84,7 +100,7 @@ function appendAuthorization(repoDir: string): void {
 
 function writeBackendResourceProfile(repoDir: string): void {
   fs.writeFileSync(
-    path.join(repoDir, ".coop", "resources", "backend_team.yml"),
+    path.join(coopProjectDir(repoDir), "resources", "backend_team.yml"),
     [
       "id: backend_team",
       "type: human",
@@ -106,7 +122,7 @@ function writeBackendResourceProfile(repoDir: string): void {
 
 function writeConsolePlugin(repoDir: string): void {
   fs.writeFileSync(
-    path.join(repoDir, ".coop", "plugins", "console-log.yml"),
+    path.join(coopProjectDir(repoDir), "plugins", "console-log.yml"),
     [
       "id: console-log",
       "name: Console Log",
@@ -287,7 +303,7 @@ describe("Phase 3 CLI E2E", () => {
       expect(status.output).toContain("Upcoming Risks");
       expect(status.output).toContain("P3DEL");
 
-      const pluginLogPath = path.join(tempRoot, ".coop", "runs", "plugin-events.log");
+      const pluginLogPath = path.join(coopProjectDir(tempRoot), "runs", "plugin-events.log");
       expect(fs.existsSync(pluginLogPath)).toBe(true);
       const pluginLog = fs.readFileSync(pluginLogPath, "utf8");
       expect(pluginLog).toContain("\"plugin_id\":\"console-log\"");

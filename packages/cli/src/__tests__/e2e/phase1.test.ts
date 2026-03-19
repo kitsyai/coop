@@ -65,8 +65,24 @@ function assertSuccess(result: CommandResult): void {
   expect(result.code, result.output).toBe(0);
 }
 
+function coopProjectDir(repoDir: string): string {
+  const projectsDir = path.join(repoDir, ".coop", "projects");
+  if (!fs.existsSync(projectsDir)) {
+    return path.join(repoDir, ".coop");
+  }
+  const projectDirs = fs
+    .readdirSync(projectsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(projectsDir, entry.name))
+    .sort((a, b) => a.localeCompare(b));
+  if (projectDirs.length !== 1) {
+    throw new Error(`Expected exactly one COOP project in ${projectsDir}, found ${projectDirs.length}.`);
+  }
+  return projectDirs[0]!;
+}
+
 function setDependsOn(repoDir: string, taskId: string, dependsOn: string[]): void {
-  const filePath = path.join(repoDir, ".coop", "tasks", `${taskId}.md`);
+  const filePath = path.join(coopProjectDir(repoDir), "tasks", `${taskId}.md`);
   const content = fs.readFileSync(filePath, "utf8");
   const lines = content.split(/\r?\n/);
   const open = lines.indexOf("---");
@@ -119,28 +135,36 @@ describe("Phase 1 E2E", () => {
 
         const requiredPaths = [
           ".coop",
+          ".coop/projects",
           ".coop/.gitignore",
           ".coop/.ignore",
-          ".coop/ideas",
-          ".coop/tasks",
-          ".coop/tracks",
-          ".coop/deliveries",
-          ".coop/resources",
-          ".coop/templates",
-          ".coop/plugins",
-          ".coop/hooks",
-          ".coop/runs",
-          ".coop/decisions",
-          ".coop/history/tasks",
-          ".coop/history/deliveries",
-          ".coop/.index",
           ".coop/config.yml",
-          ".coop/schema-version",
-          ".coop/templates/task.md",
-          ".coop/templates/idea.md",
         ];
         for (const relativePath of requiredPaths) {
           expect(fs.existsSync(path.join(tempRoot, relativePath)), `Missing ${relativePath}`).toBe(true);
+        }
+        const projectRoot = coopProjectDir(tempRoot);
+        const projectRelativePaths = [
+          "ideas",
+          "tasks",
+          "tracks",
+          "deliveries",
+          "resources",
+          "templates",
+          "plugins",
+          "hooks",
+          "runs",
+          "decisions",
+          "history/tasks",
+          "history/deliveries",
+          ".index",
+          "config.yml",
+          "schema-version",
+          "templates/task.md",
+          "templates/idea.md",
+        ];
+        for (const relativePath of projectRelativePaths) {
+          expect(fs.existsSync(path.join(projectRoot, relativePath)), `Missing ${relativePath}`).toBe(true);
         }
 
         const ids = ["T-1", "T-2", "T-3", "T-4", "T-5"];
@@ -232,7 +256,7 @@ describe("Phase 1 E2E", () => {
           "Body for T-6",
         ]);
         assertSuccess(createCycleTask);
-        expect(fs.existsSync(path.join(tempRoot, ".coop", "tasks", "T-6.md"))).toBe(true);
+        expect(fs.existsSync(path.join(coopProjectDir(tempRoot), "tasks", "T-6.md"))).toBe(true);
         setDependsOn(tempRoot, "T-6", ["T-6"]);
 
         const validateCycle = runCoop(tempRoot, ["graph", "validate"]);
@@ -254,7 +278,7 @@ describe("Phase 1 E2E", () => {
       const createIdea = runCoop(tempRoot, ["create", "idea", "subscribe page"]);
       assertSuccess(createIdea);
 
-      const ideaDir = path.join(tempRoot, ".coop", "ideas");
+      const ideaDir = path.join(coopProjectDir(tempRoot), "ideas");
       const ideaFiles = fs.readdirSync(ideaDir).filter((entry) => entry.endsWith(".md"));
       expect(ideaFiles.length).toBe(1);
 
@@ -277,6 +301,7 @@ describe("Phase 1 E2E", () => {
       const init = runCoopBin(tempRoot, ["init"]);
       assertSuccess(init);
       expect(fs.existsSync(path.join(tempRoot, ".coop", "config.yml"))).toBe(true);
+      expect(fs.existsSync(path.join(coopProjectDir(tempRoot), "config.yml"))).toBe(true);
     } finally {
       fs.rmSync(tempRoot, { recursive: true, force: true });
     }
@@ -291,7 +316,7 @@ describe("Phase 1 E2E", () => {
       assertSuccess(runCoop(tempRoot, ["create", "task", "first task"]));
       assertSuccess(runCoop(tempRoot, ["create", "task", "second task"]));
 
-      const taskDir = path.join(tempRoot, ".coop", "tasks");
+      const taskDir = path.join(coopProjectDir(tempRoot), "tasks");
       const taskFiles = fs.readdirSync(taskDir).filter((entry) => entry.endsWith(".md"));
       expect(taskFiles.length).toBe(2);
 
@@ -336,7 +361,7 @@ describe("Phase 1 E2E", () => {
       assertSuccess(runCoop(tempRoot, ["init"]));
       assertSuccess(runCoop(tempRoot, ["create", "task", "payments api"]));
 
-      const taskFiles = fs.readdirSync(path.join(tempRoot, ".coop", "tasks")).filter((entry) => entry.endsWith(".md"));
+      const taskFiles = fs.readdirSync(path.join(coopProjectDir(tempRoot), "tasks")).filter((entry) => entry.endsWith(".md"));
       expect(taskFiles.length).toBe(1);
       const taskId = taskFiles[0]?.replace(/\.md$/i, "") ?? "";
       expect(taskId.length).toBeGreaterThan(0);
@@ -369,12 +394,12 @@ describe("Phase 1 E2E", () => {
       assertSuccess(runCoop(tempRoot, ["init"]));
       assertSuccess(runCoop(tempRoot, ["create", "task", "index format task"]));
 
-      const taskFiles = fs.readdirSync(path.join(tempRoot, ".coop", "tasks")).filter((entry) => entry.endsWith(".md"));
+      const taskFiles = fs.readdirSync(path.join(coopProjectDir(tempRoot), "tasks")).filter((entry) => entry.endsWith(".md"));
       const taskId = taskFiles[0]?.replace(/\.md$/i, "") ?? "";
       assertSuccess(runCoop(tempRoot, ["alias", taskId, "PAY_UPI"]));
 
-      const yamlPath = path.join(tempRoot, ".coop", ".index", "aliases.yml");
-      const jsonPath = path.join(tempRoot, ".coop", ".index", "aliases.json");
+      const yamlPath = path.join(coopProjectDir(tempRoot), ".index", "aliases.yml");
+      const jsonPath = path.join(coopProjectDir(tempRoot), ".index", "aliases.json");
       expect(fs.existsSync(yamlPath)).toBe(true);
       expect(fs.existsSync(jsonPath)).toBe(false);
 
@@ -404,7 +429,7 @@ describe("Phase 1 E2E", () => {
       assertSuccess(runCoop(tempRoot, ["create", "task", "Food two", "--track", "food"]));
       assertSuccess(runCoop(tempRoot, ["create", "task", "Pay one", "--track", "pay"]));
 
-      const taskFiles = fs.readdirSync(path.join(tempRoot, ".coop", "tasks")).filter((entry) => entry.endsWith(".md"));
+      const taskFiles = fs.readdirSync(path.join(coopProjectDir(tempRoot), "tasks")).filter((entry) => entry.endsWith(".md"));
       expect(taskFiles).toContain("FOOD-1.md");
       expect(taskFiles).toContain("FOOD-2.md");
       expect(taskFiles).toContain("PAY-1.md");

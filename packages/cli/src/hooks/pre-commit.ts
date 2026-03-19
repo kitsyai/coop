@@ -4,8 +4,6 @@ import { spawnSync } from "node:child_process";
 
 import { detect_cycle, parseTaskContent, parseTaskFile, validateStructural, type Task, type TaskGraph } from "@kitsy/coop-core";
 
-import { listTaskFiles } from "../utils/repo";
-
 const HOOK_BLOCK_START = "# COOP_PRE_COMMIT_START";
 const HOOK_BLOCK_END = "# COOP_PRE_COMMIT_END";
 
@@ -23,6 +21,7 @@ type PreCommitCheckResult = {
 type StagedTask = {
   relativePath: string;
   absolutePath: string;
+  projectRoot: string;
   task: Task;
 };
 
@@ -54,7 +53,46 @@ function stagedTaskFiles(repoRoot: string): string[] {
     .map((entry) => entry.trim())
     .filter(Boolean)
     .map(toPosixPath)
-    .filter((entry) => entry.startsWith(".coop/tasks/") && entry.endsWith(".md"));
+    .filter(
+      (entry) =>
+        (entry.startsWith(".coop/tasks/") || /^\.coop\/projects\/[^/]+\/tasks\//.test(entry)) && entry.endsWith(".md"),
+    );
+}
+
+function projectRootFromRelativePath(repoRoot: string, relativePath: string): string {
+  const normalized = toPosixPath(relativePath);
+  const projectMatch = /^\.coop\/projects\/([^/]+)\/tasks\/.+\.md$/i.exec(normalized);
+  if (projectMatch?.[1]) {
+    return path.join(repoRoot, ".coop", "projects", projectMatch[1]);
+  }
+  if (normalized.startsWith(".coop/tasks/")) {
+    return path.join(repoRoot, ".coop");
+  }
+  throw new Error(`Unsupported staged COOP task path '${relativePath}'.`);
+}
+
+function listTaskFilesForProject(projectRoot: string): string[] {
+  const tasksDir = path.join(projectRoot, "tasks");
+  if (!fs.existsSync(tasksDir)) return [];
+
+  const out: string[] = [];
+  const stack = [tasksDir];
+  while (stack.length > 0) {
+    const current = stack.pop()!;
+    const entries = fs.readdirSync(current, { withFileTypes: true });
+    for (const entry of entries) {
+      const fullPath = path.join(current, entry.name);
+      if (entry.isDirectory()) {
+        stack.push(fullPath);
+        continue;
+      }
+      if (entry.isFile() && path.extname(entry.name).toLowerCase() === ".md") {
+        out.push(fullPath);
+      }
+    }
+  }
+
+  return out.sort((a, b) => a.localeCompare(b));
 }
 
 function readGitBlob(repoRoot: string, spec: string): string | null {
@@ -76,6 +114,7 @@ function parseStagedTasks(repoRoot: string, relativePaths: string[]): {
 
   for (const relativePath of relativePaths) {
     const absolutePath = path.join(repoRoot, ...relativePath.split("/"));
+    const projectRoot = projectRootFromRelativePath(repoRoot, relativePath);
     const stagedBlob = readGitBlob(repoRoot, `:${relativePath}`);
     if (!stagedBlob) {
       errors.push(`[COOP] Unable to read staged task '${relativePath}' from git index.`);
@@ -99,6 +138,7 @@ function parseStagedTasks(repoRoot: string, relativePaths: string[]): {
     staged.push({
       relativePath,
       absolutePath,
+      projectRoot,
       task,
     });
 
@@ -140,14 +180,14 @@ function buildGraphForCycleCheck(tasks: Task[]): TaskGraph {
   };
 }
 
-function collectTasksForCycleCheck(repoRoot: string, stagedTasks: StagedTask[]): Task[] {
+function collectTasksForCycleCheck(projectRoot: string, stagedTasks: StagedTask[]): Task[] {
   const stagedByPath = new Map<string, Task>();
   for (const staged of stagedTasks) {
     stagedByPath.set(toPosixPath(staged.absolutePath), staged.task);
   }
 
   const tasks: Task[] = [];
-  for (const filePath of listTaskFiles(repoRoot)) {
+  for (const filePath of listTaskFilesForProject(projectRoot)) {
     const normalized = toPosixPath(path.resolve(filePath));
     const stagedTask = stagedByPath.get(normalized);
     if (stagedTask) {
@@ -170,16 +210,26 @@ export function runPreCommitChecks(repoRoot: string): PreCommitCheckResult {
   const errors = [...parsed.errors];
 
   if (parsed.staged.length > 0 && errors.length === 0) {
-    try {
-      const tasks = collectTasksForCycleCheck(repoRoot, parsed.staged);
-      const graph = buildGraphForCycleCheck(tasks);
-      const cycle = detect_cycle(graph);
-      if (cycle) {
-        errors.push(`[COOP] Dependency cycle detected: ${cycle.join(" -> ")}.`);
+    const stagedByProject = new Map<string, StagedTask[]>();
+    for (const staged of parsed.staged) {
+      const existing = stagedByProject.get(staged.projectRoot) ?? [];
+      existing.push(staged);
+      stagedByProject.set(staged.projectRoot, existing);
+    }
+
+    for (const [projectRoot, stagedTasks] of stagedByProject.entries()) {
+      try {
+        const tasks = collectTasksForCycleCheck(projectRoot, stagedTasks);
+        const graph = buildGraphForCycleCheck(tasks);
+        const cycle = detect_cycle(graph);
+        if (cycle) {
+          const projectLabel = toPosixPath(path.relative(repoRoot, projectRoot));
+          errors.push(`[COOP] Dependency cycle detected in ${projectLabel}: ${cycle.join(" -> ")}.`);
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        errors.push(`[COOP] Failed to run dependency cycle check: ${message}`);
       }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      errors.push(`[COOP] Failed to run dependency cycle check: ${message}`);
     }
   }
 

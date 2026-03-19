@@ -1,9 +1,9 @@
 import fs from "node:fs";
-import path from "node:path";
 
 import {
   IndexManager,
   analyze_feasibility,
+  resolve_project,
   compute_velocity,
   detect_delivery_risks,
   load_completed_runs,
@@ -88,9 +88,13 @@ function loadGraph(coopDir: string): TaskGraph {
 }
 
 export function readCoopSnapshot(repoRoot: string, today = new Date().toISOString().slice(0, 10)): UiSnapshot {
-  const coopDir = path.join(path.resolve(repoRoot), ".coop");
+  const project = resolve_project(repoRoot, {
+    project: process.env.COOP_PROJECT_ID,
+    require: true,
+  });
+  const coopDir = project.root;
   if (!fs.existsSync(coopDir)) {
-    throw new Error(`Missing .coop directory at ${coopDir}. Run 'coop init' and 'coop index build' first.`);
+    throw new Error(`Missing COOP project directory at ${coopDir}. Run 'coop init' and 'coop index rebuild' first.`);
   }
 
   const manager = new IndexManager(coopDir);
@@ -183,7 +187,7 @@ export function readCoopSnapshot(repoRoot: string, today = new Date().toISOStrin
 
   return {
     generatedAt: new Date().toISOString(),
-    repoRoot: path.resolve(repoRoot),
+    repoRoot: project.repo_root,
     statusCounts,
     velocity: {
       completedRuns: velocity.completed_runs,

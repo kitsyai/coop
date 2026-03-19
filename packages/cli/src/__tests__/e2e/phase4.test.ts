@@ -40,6 +40,22 @@ function assertSuccess(result: CommandResult): void {
   expect(result.code, result.output).toBe(0);
 }
 
+function coopProjectDir(repoDir: string): string {
+  const projectsDir = path.join(repoDir, ".coop", "projects");
+  if (!fs.existsSync(projectsDir)) {
+    return path.join(repoDir, ".coop");
+  }
+  const projectDirs = fs
+    .readdirSync(projectsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(projectsDir, entry.name))
+    .sort((a, b) => a.localeCompare(b));
+  if (projectDirs.length !== 1) {
+    throw new Error(`Expected exactly one COOP project in ${projectsDir}, found ${projectDirs.length}.`);
+  }
+  return projectDirs[0]!;
+}
+
 function writeTaskWithRunbook(repoDir: string): void {
   const content = [
     "---",
@@ -73,7 +89,7 @@ function writeTaskWithRunbook(repoDir: string): void {
     "",
   ].join("\n");
 
-  fs.writeFileSync(path.join(repoDir, ".coop", "tasks", "P4-101.md"), content, "utf8");
+  fs.writeFileSync(path.join(coopProjectDir(repoDir), "tasks", "P4-101.md"), content, "utf8");
 }
 
 describe("Phase 4 CLI E2E", () => {
@@ -108,7 +124,7 @@ describe("Phase 4 CLI E2E", () => {
       assertSuccess(executed);
       expect(executed.output).toContain("run completed");
 
-      const runsDir = path.join(tempRoot, ".coop", "runs");
+      const runsDir = path.join(coopProjectDir(tempRoot), "runs");
       const runLogs = fs.readdirSync(runsDir).filter((entry) => entry.endsWith(".yml"));
       expect(runLogs.length).toBeGreaterThan(0);
     } finally {

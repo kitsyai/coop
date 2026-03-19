@@ -63,8 +63,24 @@ function assertSuccess(result: CommandResult): void {
   expect(result.code, result.output).toBe(0);
 }
 
+function coopProjectDir(repoDir: string): string {
+  const projectsDir = path.join(repoDir, ".coop", "projects");
+  if (!fs.existsSync(projectsDir)) {
+    return path.join(repoDir, ".coop");
+  }
+  const projectDirs = fs
+    .readdirSync(projectsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(projectsDir, entry.name))
+    .sort((a, b) => a.localeCompare(b));
+  if (projectDirs.length !== 1) {
+    throw new Error(`Expected exactly one COOP project in ${projectsDir}, found ${projectDirs.length}.`);
+  }
+  return projectDirs[0]!;
+}
+
 function setDependsOn(repoDir: string, taskId: string, dependsOn: string[]): void {
-  const filePath = path.join(repoDir, ".coop", "tasks", `${taskId}.md`);
+  const filePath = path.join(coopProjectDir(repoDir), "tasks", `${taskId}.md`);
   const content = fs.readFileSync(filePath, "utf8");
   const lines = content.split(/\r?\n/);
   const open = lines.indexOf("---");
@@ -93,7 +109,7 @@ function setDependsOn(repoDir: string, taskId: string, dependsOn: string[]): voi
 }
 
 function setHumanHours(repoDir: string, taskId: string, hours: number): void {
-  const filePath = path.join(repoDir, ".coop", "tasks", `${taskId}.md`);
+  const filePath = path.join(coopProjectDir(repoDir), "tasks", `${taskId}.md`);
   const content = fs.readFileSync(filePath, "utf8");
   const lines = content.split(/\r?\n/);
   const open = lines.indexOf("---");
@@ -131,7 +147,7 @@ function setHumanHours(repoDir: string, taskId: string, hours: number): void {
 }
 
 function setDeliveryScope(repoDir: string, deliveryId: string, includeIds: string[]): void {
-  const filePath = path.join(repoDir, ".coop", "deliveries", `${deliveryId}.yml`);
+  const filePath = path.join(coopProjectDir(repoDir), "deliveries", `${deliveryId}.yml`);
   const lines = fs.readFileSync(filePath, "utf8").split(/\r?\n/);
   const scopeIndex = lines.findIndex((line) => line.trim() === "scope:");
   if (scopeIndex < 0) {
@@ -156,7 +172,7 @@ function setDeliveryScope(repoDir: string, deliveryId: string, includeIds: strin
 
 function writeBackendResourceProfile(repoDir: string): void {
   fs.writeFileSync(
-    path.join(repoDir, ".coop", "resources", "backend_team.yml"),
+    path.join(coopProjectDir(repoDir), "resources", "backend_team.yml"),
     [
       "id: backend_team",
       "type: human",
@@ -333,11 +349,12 @@ describe("Phase 2 CLI E2E", () => {
   );
 
   it("supports schema migration dry-run and apply", () => {
-    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-migrate-e2e-"));
-    try {
-      assertSuccess(runCoop(tempRoot, ["init"]));
-      fs.writeFileSync(path.join(tempRoot, ".coop", "schema-version"), "1\n", "utf8");
-      const taskFile = path.join(tempRoot, ".coop", "tasks", "LEG-1.md");
+      const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-migrate-e2e-"));
+      try {
+        assertSuccess(runCoop(tempRoot, ["init"]));
+      const projectRoot = coopProjectDir(tempRoot);
+      fs.writeFileSync(path.join(projectRoot, "schema-version"), "1\n", "utf8");
+      const taskFile = path.join(projectRoot, "tasks", "LEG-1.md");
       fs.writeFileSync(
         taskFile,
         [
@@ -360,12 +377,12 @@ describe("Phase 2 CLI E2E", () => {
       assertSuccess(dryRun);
       expect(dryRun.output).toContain("Schema migration (DRY RUN)");
       expect(fs.readFileSync(taskFile, "utf8")).toBe(before);
-      expect(fs.readFileSync(path.join(tempRoot, ".coop", "schema-version"), "utf8").trim()).toBe("1");
+      expect(fs.readFileSync(path.join(projectRoot, "schema-version"), "utf8").trim()).toBe("1");
 
       const apply = runCoop(tempRoot, ["migrate", "--to", "2"]);
       assertSuccess(apply);
       expect(apply.output).toContain("schema-version updated to v2");
-      expect(fs.readFileSync(path.join(tempRoot, ".coop", "schema-version"), "utf8").trim()).toBe("2");
+      expect(fs.readFileSync(path.join(projectRoot, "schema-version"), "utf8").trim()).toBe("2");
 
       const migrated = fs.readFileSync(taskFile, "utf8");
       expect(migrated).toContain("type: spike");
