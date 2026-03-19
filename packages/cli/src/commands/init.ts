@@ -144,6 +144,13 @@ triggers:
       operation: merge
 `;
 
+const COOP_IGNORE_TEMPLATE = `.index/
+logs/
+tmp/
+*.log
+*.tmp
+`;
+
 function ensureDir(dirPath: string): void {
   fs.mkdirSync(dirPath, { recursive: true });
 }
@@ -249,6 +256,8 @@ export function registerInitCommand(program: Command): void {
       writeIfMissing(path.join(coop, "templates/idea.md"), IDEA_TEMPLATE);
       writeIfMissing(path.join(coop, "plugins/console-log.yml"), PLUGIN_CONSOLE_TEMPLATE);
       writeIfMissing(path.join(coop, "plugins/github-pr.yml"), PLUGIN_GITHUB_TEMPLATE);
+      writeIfMissing(path.join(coop, ".ignore"), COOP_IGNORE_TEMPLATE);
+      writeIfMissing(path.join(coop, ".gitignore"), COOP_IGNORE_TEMPLATE);
       ensureGitignoreEntry(root, ".coop/.index/");
       const preCommitHook = installPreCommitHook(root);
       const postMergeHook = installPostMergeHook(root);

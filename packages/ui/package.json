@@ -1,6 +1,6 @@
 {
   "name": "@kitsy/coop-ui",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
@@ -17,6 +17,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@tailwindcss/postcss": "^4.2.1",
     "@kitsy/coop-core": "workspace:*",
     "@vitejs/plugin-react": "^6.0.1",
     "autoprefixer": "^10.4.27",
@@ -24,7 +25,7 @@
     "postcss": "^8.5.8",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
-    "tailwindcss": "^3.4.17",
+    "tailwindcss": "^4.2.1",
     "vite": "^8.0.0"
   },
   "devDependencies": {

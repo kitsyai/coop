@@ -6,6 +6,7 @@ import util from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { runCli } from "../../index";
+import { resolveCliLogFile } from "../../utils/logger";
 
 type CliResult = {
   code: number;
@@ -434,6 +435,30 @@ describe.sequential("CLI runtime", () => {
     const verbose = await runInRepo(repoRoot, ["log", "--last", "--verbose"]);
     assertSuccess(verbose);
     expect(verbose.output).toMatch(/\n\s*at\s+/);
+  });
+
+  it("writes fallback logs into the global COOP home when outside a workspace", async () => {
+    const outsideRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-cli-home-"));
+    const homeRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-home-"));
+    tempRoots.push(outsideRoot, homeRoot);
+    const previousHome = process.env.COOP_HOME;
+    process.env.COOP_HOME = homeRoot;
+
+    try {
+      const failed = await runInRepo(outsideRoot, ["transition", "task", "TASK-MISSING", "done"]);
+      expect(failed.code).toBe(1);
+
+      const logFile = resolveCliLogFile(outsideRoot);
+      expect(logFile).toBe(path.join(homeRoot, "logs", "cli.log"));
+      expect(fs.existsSync(logFile)).toBe(true);
+      expect(fs.readFileSync(logFile, "utf8")).toContain("TASK-MISSING");
+    } finally {
+      if (previousHome === undefined) {
+        delete process.env.COOP_HOME;
+      } else {
+        process.env.COOP_HOME = previousHome;
+      }
+    }
   });
 
   it("fires plugin triggers on task transition events", async () => {

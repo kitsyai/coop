@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+- fixed Windows/local-installed `coop` launcher behavior by shipping a dedicated bin wrapper
+- kept both local and global `coop` usage workspace-local by resolving the nearest parent `.coop/` as well as `.git/`
+- added `.coop/.ignore` and `.coop/.gitignore` during `coop init` so logs and temp files stay out of git by default
+- moved non-workspace CLI error logs to `~/.coop/logs/cli.log` (or `COOP_HOME/logs/cli.log`)
+- fixed `coop ui` for Tailwind 4 / PostCSS by switching to `@tailwindcss/postcss`
+
 ## 1.0.0
 
 Initial production-grade COOP release.

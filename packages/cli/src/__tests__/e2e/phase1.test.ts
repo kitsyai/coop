@@ -57,6 +57,10 @@ function runCoop(cwd: string, args: string[]): CommandResult {
   return run(process.execPath, [CLI_DIST_ENTRY, ...args], cwd);
 }
 
+function runCoopBin(cwd: string, args: string[]): CommandResult {
+  return run(process.execPath, [path.join(WORKSPACE_ROOT, "packages", "cli", "bin", "coop.js"), ...args], cwd);
+}
+
 function assertSuccess(result: CommandResult): void {
   expect(result.code, result.output).toBe(0);
 }
@@ -115,6 +119,8 @@ describe("Phase 1 E2E", () => {
 
         const requiredPaths = [
           ".coop",
+          ".coop/.gitignore",
+          ".coop/.ignore",
           ".coop/ideas",
           ".coop/tasks",
           ".coop/tracks",
@@ -256,6 +262,21 @@ describe("Phase 1 E2E", () => {
       const ideaContent = fs.readFileSync(ideaFilePath, "utf8");
       expect(ideaContent).toMatch(/title:\s*["']?subscribe page["']?/);
       expect(ideaFiles[0]).toMatch(/^IDEA-[A-Z0-9]+-\d{6}-[A-Z0-9]+\.md$/);
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("runs through the packaged bin launcher", () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-bin-launcher-"));
+    try {
+      const help = runCoopBin(tempRoot, ["--help"]);
+      assertSuccess(help);
+      expect(help.output).toContain("Usage: coop");
+
+      const init = runCoopBin(tempRoot, ["init"]);
+      assertSuccess(init);
+      expect(fs.existsSync(path.join(tempRoot, ".coop", "config.yml"))).toBe(true);
     } finally {
       fs.rmSync(tempRoot, { recursive: true, force: true });
     }

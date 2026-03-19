@@ -2,6 +2,22 @@
 
 CLI package for COOP.
 
+Install globally:
+
+```bash
+npm i -g @kitsy/coop
+coop --help
+```
+
+Install locally in a repo:
+
+```bash
+pnpm add -D @kitsy/coop
+pnpm exec coop --help
+```
+
+Both entrypoints operate on the nearest parent `.coop/` workspace. If no workspace log target exists, CLI errors fall back to `~/.coop/logs/cli.log` or `COOP_HOME/logs/cli.log`.
+
 Current implemented command families:
 - `coop`
 - `coop init`
@@ -46,6 +62,7 @@ Known limitations:
 - Authorization is advisory and config-driven (`.coop/config.yml -> authorization`).
 - Plugin runtime supports manifest triggers under `.coop/plugins/*.yml` (webhook + console + `github_pr` actions).
 - `coop ui` is read-only and depends on local `.coop/.index` data. The command rebuilds stale indexes before launch.
+- `coop init` creates `.coop/.ignore` and `.coop/.gitignore` so logs, tmp files, and index artifacts are not committed by default.
 
 GitHub integration quick example:
 ```yaml

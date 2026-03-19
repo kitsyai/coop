@@ -163,7 +163,7 @@ export async function runCli(argv: string[] = process.argv): Promise<void> {
 function isMainModule(): boolean {
   const entry = process.argv[1];
   if (!entry) return false;
-  return import.meta.url === pathToFileURL(path.resolve(entry)).href;
+  return path.resolve(entry) === fileURLToPath(import.meta.url);
 }
 
 if (isMainModule()) {

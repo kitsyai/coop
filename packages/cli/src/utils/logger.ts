@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { coopDir, resolveRepoRoot } from "./repo";
+import { coopDir, resolveCoopHome, resolveRepoRoot } from "./repo";
 
 export type CliLogEntry = {
   timestamp: string;
@@ -23,10 +23,10 @@ function resolveRepoSafe(start = process.cwd()): string {
 export function resolveCliLogFile(start = process.cwd()): string {
   const root = resolveRepoSafe(start);
   const coop = coopDir(root);
-  if (fs.existsSync(coop)) {
+  if (fs.existsSync(path.join(coop, "config.yml"))) {
     return path.join(coop, "logs", "cli.log");
   }
-  return path.join(root, ".coop-cli.log");
+  return path.join(resolveCoopHome(), "logs", "cli.log");
 }
 
 function appendLogEntry(entry: CliLogEntry, logFile: string): void {

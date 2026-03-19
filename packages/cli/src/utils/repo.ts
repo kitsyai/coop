@@ -41,10 +41,18 @@ export type CoopIdentity = {
   repoRoot: string;
 };
 
+export function resolveCoopHome(): string {
+  const configured = process.env.COOP_HOME?.trim();
+  if (configured) {
+    return path.resolve(configured);
+  }
+  return path.join(os.homedir(), ".coop");
+}
+
 export function resolveRepoRoot(start: string = process.cwd()): string {
   let current = path.resolve(start);
   while (true) {
-    if (fs.existsSync(path.join(current, ".git"))) {
+    if (fs.existsSync(path.join(current, ".git")) || fs.existsSync(path.join(current, ".coop"))) {
       return current;
     }
     const parent = path.dirname(current);

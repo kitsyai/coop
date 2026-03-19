@@ -17,6 +17,20 @@ pnpm install
 pnpm build
 ```
 
+For CLI usage:
+
+```bash
+# global install
+npm i -g @kitsy/coop
+coop --help
+
+# local install inside another repo
+pnpm add -D @kitsy/coop
+pnpm exec coop --help
+```
+
+Both local and global installs operate on the nearest parent workspace containing `.coop/` or `.git/`.
+
 ## Tests
 
 ```bash
@@ -25,9 +39,9 @@ pnpm test
 
 ## Implementation Status
 
-- Completed: Phase 0, Phase 1, Phase 2, Phase 3.1, Phase 3.2, Phase 3.3, Phase 3.4, Phase 3.5, Phase 3.6, Phase 4.1, Phase 4.2, Phase 4.3, Phase 5.1, Phase 5.2, Phase 5.3, Phase 5.4, Phase 6.1, Phase 6.2
+- Completed: Phase 0, Phase 1, Phase 2, Phase 3.1, Phase 3.2, Phase 3.3, Phase 3.4, Phase 3.5, Phase 3.6, Phase 4.1, Phase 4.2, Phase 4.3, Phase 5.1, Phase 5.2, Phase 5.3, Phase 5.4, Phase 6.1, Phase 6.2, Phase 6.3
 - Quality gates completed: Q.1 (coverage audit), Q.2 (documentation sync), Q.3 (performance benchmark)
-- Next: Phase 6.3
+- Next: MCP/AI compliance hardening and the interactive UI foundation track
 
 ## Working Commands
 
@@ -174,4 +188,5 @@ Operator docs:
 - `coop ui` is a local dev server and read-only viewer. It does not support write operations or auth.
 - GitHub sync currently covers pull request lifecycle only; issue sync and richer repo automation remain future work.
 - Cross-repo dependencies resolve through the read-only API server, but the main interactive CLI planning path is still local-first.
+- Global config-home support is currently limited to CLI logs under `~/.coop/`; repo data still lives in the current workspace `.coop/`.
 

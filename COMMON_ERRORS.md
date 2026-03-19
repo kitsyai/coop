@@ -215,9 +215,19 @@ Fix:
 
 Meaning:
 - COOP handled the error and stored the full stack in `.coop/logs/cli.log`
+- outside a workspace, the fallback path is `~/.coop/logs/cli.log` or `COOP_HOME/logs/cli.log`
 
 Useful commands:
 ```bash
 coop log --last
 coop log --last --verbose
 ```
+
+## `[plugin:vite:css] ... use '@tailwindcss/postcss'`
+
+Meaning:
+- the installed COOP UI package is older than the Tailwind 4 PostCSS layout expected by your repo
+
+Fix:
+- upgrade to COOP `1.1.0` or newer
+- reinstall dependencies so `@tailwindcss/postcss` is present

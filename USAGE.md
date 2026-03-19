@@ -7,8 +7,19 @@ One-stop command reference for the current COOP CLI and MCP workflow.
 - Node.js `>= 20`
 - `pnpm install`
 - `pnpm build` if you want the built binaries
-- Run all `coop` commands from inside a Git repository
+- Run `coop` from inside a Git repository or any directory tree that already contains `.coop/`
 - For most commands, the repository must already contain `.coop/`
+
+Install patterns:
+```bash
+# global
+npm i -g @kitsy/coop
+coop --help
+
+# local in a repo
+pnpm add -D @kitsy/coop
+pnpm exec coop --help
+```
 
 ## Bootstrap
 
@@ -23,6 +34,8 @@ coop init
 What it creates:
 - `.coop/` workspace structure
 - `.coop/config.yml`
+- `.coop/.ignore`
+- `.coop/.gitignore`
 - `.coop/templates/*`
 - `.coop/plugins/console-log.yml`
 - `.coop/plugins/github-pr.yml`
@@ -130,6 +143,7 @@ coop ui --no-open --port 4178
 
 Dependencies:
 - `coop ui` is currently read-only
+- if your consumer repo pins Tailwind 4, use COOP `1.1.0+` so the bundled UI PostCSS config uses `@tailwindcss/postcss`
 
 ## Aliases And Config
 
@@ -302,3 +316,17 @@ coop merge-driver delivery %O %A %B
 ```
 
 These are mainly for Git automation and internal integration.
+
+## Global Home
+
+When a command fails outside an initialized workspace, COOP writes fallback CLI logs to:
+
+```bash
+~/.coop/logs/cli.log
+```
+
+Override with:
+
+```bash
+COOP_HOME=/custom/path
+```
