@@ -40,6 +40,13 @@ type ProjectIdentity = {
   projectAliases: string[];
 };
 
+const COOP_IGNORE_TEMPLATE = `.index/
+logs/
+tmp/
+*.log
+*.tmp
+`;
+
 function parseTargetVersion(raw: string | undefined): number {
   if (!raw) return CURRENT_SCHEMA_VERSION;
   const parsed = Number(raw);
@@ -47,6 +54,26 @@ function parseTargetVersion(raw: string | undefined): number {
     throw new Error(`Invalid target schema version '${raw}'.`);
   }
   return parsed;
+}
+
+function writeIfMissing(filePath: string, content: string): void {
+  if (!fs.existsSync(filePath)) {
+    fs.writeFileSync(filePath, content, "utf8");
+  }
+}
+
+function ensureGitignoreEntry(root: string, entry: string): void {
+  const gitignorePath = path.join(root, ".gitignore");
+  if (!fs.existsSync(gitignorePath)) {
+    fs.writeFileSync(gitignorePath, `${entry}\n`, "utf8");
+    return;
+  }
+  const content = fs.readFileSync(gitignorePath, "utf8");
+  const lines = content.split(/\r?\n/).map((line) => line.trim());
+  if (!lines.includes(entry)) {
+    const suffix = content.endsWith("\n") ? "" : "\n";
+    fs.writeFileSync(gitignorePath, `${content}${suffix}${entry}\n`, "utf8");
+  }
 }
 
 function legacyWorkspaceProjectEntries(root: string): string[] {
@@ -235,6 +262,10 @@ async function migrateWorkspaceLayout(root: string, options: WorkspaceLayoutOpti
 
   const workspace = readWorkspaceConfig(root);
   writeWorkspaceConfig(root, { ...workspace, version: 2, current_project: projectId });
+  writeIfMissing(path.join(workspaceDir, ".ignore"), COOP_IGNORE_TEMPLATE);
+  writeIfMissing(path.join(workspaceDir, ".gitignore"), COOP_IGNORE_TEMPLATE);
+  ensureGitignoreEntry(root, ".coop/logs/");
+  ensureGitignoreEntry(root, ".coop/tmp/");
 
   const manager = new IndexManager(projectRoot);
   manager.build_full_index();

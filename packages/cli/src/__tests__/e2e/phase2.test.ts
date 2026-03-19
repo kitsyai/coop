@@ -474,11 +474,16 @@ describe("Phase 2 CLI E2E", () => {
       expect(fs.existsSync(path.join(projectRoot, "tasks", "LEG-1.md"))).toBe(true);
       const workspaceConfig = fs.readFileSync(path.join(tempRoot, ".coop", "config.yml"), "utf8");
       expect(workspaceConfig).toContain("current_project: webapp");
+      expect(fs.readFileSync(path.join(tempRoot, ".coop", ".ignore"), "utf8")).toContain("logs/");
+      expect(fs.readFileSync(path.join(tempRoot, ".coop", ".gitignore"), "utf8")).toContain("tmp/");
       const projectConfig = fs.readFileSync(path.join(projectRoot, "config.yml"), "utf8");
       expect(projectConfig).toContain("name: Web App");
       expect(projectConfig).toContain("id: webapp");
       expect(projectConfig).toContain("- heypkv");
       expect(projectConfig).toContain("- frontend");
+      const repoGitignore = fs.readFileSync(path.join(tempRoot, ".gitignore"), "utf8");
+      expect(repoGitignore).toContain(".coop/logs/");
+      expect(repoGitignore).toContain(".coop/tmp/");
     } finally {
       fs.rmSync(tempRoot, { recursive: true, force: true });
     }
