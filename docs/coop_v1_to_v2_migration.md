@@ -101,7 +101,7 @@ coop --project <id> list tasks
 ## `heypkv-webapp` Example
 
 ```bash
-pnpm add -D @kitsy/coop@2.0.0
+pnpm add -D @kitsy/coop@2.1.0
 pnpm exec coop migrate workspace-layout --to v2
 pnpm exec coop index rebuild
 pnpm exec coop graph next --delivery MVP

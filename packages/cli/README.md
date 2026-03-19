@@ -7,6 +7,7 @@ Install globally:
 ```bash
 npm i -g @kitsy/coop
 coop --help
+coop help-ai --format json
 ```
 
 Install locally in a repo:
@@ -14,6 +15,14 @@ Install locally in a repo:
 ```bash
 pnpm add -D @kitsy/coop
 pnpm exec coop --help
+```
+
+For AI-oriented command discovery:
+
+```bash
+coop help-ai
+coop help-ai --format json
+coop help-ai --format markdown
 ```
 
 Both entrypoints operate on the nearest parent `.coop/` workspace. If no workspace log target exists, CLI errors fall back to `~/.coop/logs/cli.log` or `COOP_HOME/logs/cli.log`.

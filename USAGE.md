@@ -15,6 +15,7 @@ Install patterns:
 # global
 npm i -g @kitsy/coop
 coop --help
+coop help-ai --format json
 
 # local in a repo
 pnpm add -D @kitsy/coop

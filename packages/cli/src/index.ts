@@ -10,6 +10,7 @@ import { registerAssignCommand } from "./commands/assign";
 import { registerConfigCommand } from "./commands/config";
 import { registerCreateCommand } from "./commands/create";
 import { registerGraphCommand } from "./commands/graph";
+import { registerHelpAiCommand } from "./commands/help-ai";
 import { registerIndexCommand } from "./commands/index";
 import { registerInitCommand } from "./commands/init";
 import { registerListCommand } from "./commands/list";
@@ -75,6 +76,7 @@ export function createProgram(): Command {
   registerTransitionCommand(program);
   registerTaskFlowCommands(program);
   registerGraphCommand(program);
+  registerHelpAiCommand(program);
   registerIndexCommand(program);
   registerLogCommand(program);
   registerMigrateCommand(program);

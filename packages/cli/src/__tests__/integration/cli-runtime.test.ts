@@ -673,6 +673,22 @@ describe.sequential("CLI runtime", () => {
     expect(started.output).toContain("Updated FLOW-103: todo -> in_progress");
   });
 
+  it("prints AI-oriented help in text and json formats", async () => {
+    const repoRoot = makeRepo("coop-cli-help-ai-");
+    tempRoots.push(repoRoot);
+
+    const text = await runInRepo(repoRoot, ["help-ai"]);
+    assertSuccess(text);
+    expect(text.output).toContain("COOP AI Help");
+    expect(text.output).toContain("coop refine task PM-101");
+    expect(text.output).toContain("coop-mcp --repo C:/path/to/repo");
+
+    const json = await runInRepo(repoRoot, ["help-ai", "--format", "json"]);
+    assertSuccess(json);
+    const parsed = JSON.parse(json.stdout) as { command_groups: Array<{ name: string }> };
+    expect(parsed.command_groups.some((group) => group.name === "Execute And Integrate")).toBe(true);
+  });
+
   it("enforces advisory authorization on transitions and delivery commit", async () => {
     const repoRoot = makeRepo("coop-cli-auth-");
     tempRoots.push(repoRoot);

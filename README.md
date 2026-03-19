@@ -23,6 +23,7 @@ For CLI usage:
 # global install
 npm i -g @kitsy/coop
 coop --help
+coop help-ai --format json
 
 # local install inside another repo
 pnpm add -D @kitsy/coop
@@ -34,6 +35,14 @@ Both local and global installs operate on the nearest parent workspace containin
 AI backends now support both direct API providers and installed code-agent CLIs:
 - API/LLM: `openai`, `anthropic`, `gemini`, `ollama`, `mock`
 - CLI/code-agent: `codex_cli`, `claude_cli`, `gemini_cli`
+
+For AI-oriented capability discovery:
+
+```bash
+coop help-ai
+coop help-ai --format json
+coop help-ai --format markdown
+```
 
 ## Workspace Layout
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.1.0
+
+- added first-class planning discipline fields on tasks: `acceptance`, `tests_required`, and `origin`
+- updated task parsing, writing, validation, `show`, and GitHub integration to preserve and surface planning-grade context
+- added provider-backed refinement workflows with `coop refine idea`, `coop refine task`, and canonical draft application via `coop apply draft`
+- added structured ingestion for tasks and ideas from files or stdin with `coop create task --from-file|--stdin` and `coop create idea --from-file|--stdin`
+- added workflow commands for deterministic execution handoff: `coop next task`, `coop pick task`, and `coop start task`
+- added CLI-backed AI adapters for `codex`, `claude`, and `gemini`, so COOP can refine and run tasks through installed agent CLIs in addition to API-key providers
+- added `coop help-ai` with `text`, `json`, and `markdown` output so agents can discover COOP capabilities and command usage without scraping generic help output
+- expanded planning and workflow docs to support Git-first, agent-assisted backlog authoring and execution
+
 ## 2.0.0
 
 - introduced the COOP v2 multi-project workspace layout under `.coop/projects/<project.id>/...`
