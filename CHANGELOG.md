@@ -1,18 +1,15 @@
 # Changelog
 
-## 2.0.1
-
-- added explicit project identity flags to `coop init`: `--name`, `--id`, `--aliases`, `--yes`, and `--interactive`
-- made `coop init --yes` use the repo folder name and its slugified id by default
-- added the same explicit identity surface to `coop migrate workspace-layout --to v2`
-- improved v2 migration ergonomics so project naming is explicit during upgrade, not only during fresh init
-
 ## 2.0.0
 
 - introduced the COOP v2 multi-project workspace layout under `.coop/projects/<project.id>/...`
 - added workspace-level config with `current_project` selection and automatic single-project resolution
 - added `coop project list|create|use|show` for managing multiple COOP projects in one workspace
 - added explicit v1 -> v2 migration via `coop migrate workspace-layout --to v2`
+- added explicit project identity flags to `coop init`: `--name`, `--id`, `--aliases`, `--yes`, and `--interactive`
+- made `coop init --yes` use the repo folder name and its slugified id by default
+- added the same explicit identity surface to `coop migrate workspace-layout --to v2`
+- improved v2 migration ergonomics so project naming is explicit during upgrade, not only during fresh init
 - updated CLI, UI, MCP, API, hooks, and index handling to resolve the active project instead of assuming a flat `.coop/*` layout
 - preserved legacy flat-layout detection only for migration and compatibility reads
 - updated the test suite and operator docs for the v2 layout
