@@ -88,6 +88,9 @@ coop project use docs
 coop create task "Implement webhook pipeline"
 coop create task --title "Lock auth contract" --acceptance "Contract approved,Client mapping documented" --tests-required "Contract fixture test" --authority-ref docs/webapp-mvp-plan.md#auth
 coop create task --from IDEA-101 --ai
+coop refine idea IDEA-101
+coop refine task PM-100
+coop apply draft --from-file .coop/projects/<project.id>/tmp/refinements/task-PM-100.yml
 coop create idea "Subscription page"
 coop create track --name "Backend" --profiles backend_team --max-wip 6
 coop create delivery --name MVP --scope PM-100,PM-101 --target-date 2026-06-01
@@ -121,6 +124,7 @@ coop view capacity
 coop ui
 coop run task PM-100 --dry-run
 coop run task PM-100
+cat refinement.yml | coop apply draft --stdin
 coop serve --port 3847
 
 # MCP

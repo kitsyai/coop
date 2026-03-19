@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { resolve_provider_config } from "../config";
 import { create_provider } from "../factory";
-import { create_provider_agent_client, create_provider_idea_decomposer } from "../provider-client";
+import { create_provider_agent_client, create_provider_idea_decomposer, create_provider_refinement_client } from "../provider-client";
 
 describe("provider config", () => {
   it("defaults to mock provider when not configured", () => {
@@ -94,5 +94,19 @@ describe("provider adapters", () => {
       body: "Body",
     });
     expect(Array.isArray(drafts)).toBe(true);
+
+    const refinement = create_provider_refinement_client({ ai: { provider: "mock" } });
+    const refinedTask = await refinement.refineTask("prompt", {
+      task: {
+        id: "PM-1",
+        title: "Task",
+        type: "feature",
+        status: "todo",
+        created: "2026-03-10",
+        updated: "2026-03-10",
+      },
+      body: "## Objective\nTask",
+    });
+    expect(refinedTask).toBeNull();
   });
 });

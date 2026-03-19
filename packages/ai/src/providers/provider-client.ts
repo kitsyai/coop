@@ -1,5 +1,7 @@
 import type { AgentClient, AgentResponse } from "../executor/executor";
 import type { DecomposedTaskDraft, IdeaDecomposerClient } from "../decomposition/decompose";
+import type { IdeaRefinementInput, RefinementClient, TaskRefinementInput } from "../refinement/refine";
+import { parseRefinementDraftResponse } from "../refinement/refine";
 import { create_provider } from "./factory";
 
 function parseJsonArray(text: string): unknown[] | null {
@@ -66,6 +68,13 @@ function toTaskDrafts(value: unknown[]): DecomposedTaskDraft[] {
   return out;
 }
 
+function refinementSystemPrompt(mode: "idea" | "task"): string {
+  if (mode === "idea") {
+    return "Return ONLY JSON object with keys summary and proposals. proposals must be an array of task proposals with action(create), title, type, priority, track, acceptance, tests_required, body.";
+  }
+  return "Return ONLY JSON object with keys summary and proposals. proposals must be an array with one update proposal containing action(update), target_id, title, type, status, track, priority, depends_on, acceptance, tests_required, authority_refs, derived_refs, body.";
+}
+
 function asAgentResponse(text: string, tokens?: number): AgentResponse {
   return {
     summary: text.trim(),
@@ -117,6 +126,26 @@ export function create_provider_idea_decomposer(config: unknown): IdeaDecomposer
         return [];
       }
       return toTaskDrafts(parsed);
+    },
+  };
+}
+
+export function create_provider_refinement_client(config: unknown): RefinementClient {
+  const provider = create_provider(config);
+  return {
+    async refineIdea(prompt: string, input: IdeaRefinementInput) {
+      const result = await provider.complete({
+        system: refinementSystemPrompt("idea"),
+        prompt,
+      });
+      return parseRefinementDraftResponse(result.text, "idea", input.idea_id, input.title);
+    },
+    async refineTask(prompt: string, input: TaskRefinementInput) {
+      const result = await provider.complete({
+        system: refinementSystemPrompt("task"),
+        prompt,
+      });
+      return parseRefinementDraftResponse(result.text, "task", input.task.id, input.task.title);
     },
   };
 }

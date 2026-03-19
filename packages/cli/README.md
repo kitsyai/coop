@@ -27,6 +27,9 @@ Current implemented command families:
 - `coop create task ...`
 - `coop create task --acceptance <csv> --tests-required <csv> --authority-ref <ref> --derived-ref <ref>`
 - `coop create task --from <idea> --ai`
+- `coop refine idea <id> [--apply] [--input-file <path>] [--stdin]`
+- `coop refine task <id> [--apply] [--input-file <path>] [--stdin]`
+- `coop apply draft --from-file <path> | --stdin`
 - `coop create idea ...`
 - `coop create track ...`
 - `coop create delivery ... [--commit] [--user <user>] [--force]`

@@ -66,6 +66,9 @@ coop create task "Implement subscription endpoint"
 coop create task --id PM-101 --title "Webhook ingestion" --track backend --priority p1
 coop create task --title "Lock auth contract" --acceptance "Contract approved,Client mapping documented" --tests-required "Contract fixture test" --authority-ref docs/webapp-mvp-plan.md#auth
 coop create task --from IDEA-101 --ai
+coop refine idea IDEA-101
+coop refine task PM-101
+coop apply draft --from-file .coop/projects/<project.id>/tmp/refinements/task-PM-101.yml
 coop create track --name "Backend" --profiles backend_team --max-wip 6
 coop create delivery --name MVP --profiles backend_team --scope PM-101,PM-102 --target-date 2026-06-01
 coop create delivery --name "Q2 Release" --commit --user lead-user
@@ -75,6 +78,7 @@ Dependencies:
 - `coop create task --from ... --ai` needs AI provider config in `.coop/projects/<project.id>/config.yml`
 - `coop create delivery --commit` may require authorization config
 - `coop create task --acceptance/--tests-required/--authority-ref/--derived-ref` writes planning-grade task metadata directly into frontmatter
+- `coop refine ...` uses the active AI provider config and writes a reviewable draft before canonical task files are changed
 
 ## Inspect Work
 
@@ -225,6 +229,31 @@ coop run task PM-101 --step test
 Dependencies:
 - current runtime is local and guarded
 - external provider config is optional, depending on your task/config
+
+## Refinement And Draft Apply
+
+Requires:
+- `.coop/`
+- active AI provider config for provider-backed refinement, or fallback behavior
+
+Usage:
+```bash
+coop refine idea IDEA-101
+coop refine idea IDEA-101 --apply
+coop refine idea IDEA-101 --input-file docs/plans/auth-brief.md
+coop refine task PM-101
+coop refine task PM-101 --stdin < docs/plans/task-brief.md
+coop apply draft --from-file .coop/projects/<project.id>/tmp/refinements/task-PM-101.yml
+cat draft.yml | coop apply draft --stdin
+```
+
+Behavior:
+- `coop refine idea` produces a YAML refinement draft with proposed create operations
+- `coop refine task` produces a YAML refinement draft with update operations for the target task
+- by default, refine writes the draft under `.coop/projects/<project.id>/tmp/refinements/`
+- `--apply` applies the generated draft immediately
+- `coop apply draft` is the canonical write path for file/stdin-driven draft ingestion
+- canonical task files are still written only by COOP after parse + validate + normalize
 
 ## GitHub PR Sync
 

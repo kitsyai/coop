@@ -356,6 +356,36 @@ describe.sequential("CLI runtime", () => {
     expect(shownTask.output).toContain("Tests Required:");
     expect(shownTask.output).toContain("docs/webapp-mvp-plan.md#backend");
     assertSuccess(await runInRepo(repoRoot, ["show", "idea", "IDEA-101"]));
+    const ideaDraftFile = path.join(repoRoot, "idea-refine.yml");
+    const refinedIdea = await runInRepo(repoRoot, [
+      "refine",
+      "idea",
+      "IDEA-101",
+      "--output-file",
+      ideaDraftFile,
+    ]);
+    assertSuccess(refinedIdea);
+    expect(refinedIdea.output).toContain("refinement draft created");
+    expect(fs.existsSync(ideaDraftFile)).toBe(true);
+    const applyIdeaDraft = await runInRepo(repoRoot, ["apply", "draft", "--from-file", ideaDraftFile]);
+    assertSuccess(applyIdeaDraft);
+    expect(applyIdeaDraft.output).toContain("applied draft");
+
+    const taskRefineFile = path.join(repoRoot, "task-refine.yml");
+    const refinedTask = await runInRepo(repoRoot, [
+      "refine",
+      "task",
+      "PAY_UPI",
+      "--output-file",
+      taskRefineFile,
+    ]);
+    assertSuccess(refinedTask);
+    expect(fs.existsSync(taskRefineFile)).toBe(true);
+    const applyTaskDraft = await runInRepo(repoRoot, ["apply", "draft", "--from-file", taskRefineFile]);
+    assertSuccess(applyTaskDraft);
+    const shownRefinedTask = await runInRepo(repoRoot, ["show", "task", "PAY_UPI"]);
+    assertSuccess(shownRefinedTask);
+    expect(shownRefinedTask.output).toContain("Acceptance:");
     const runDry = await runInRepo(repoRoot, ["run", "task", "T-101", "--dry-run"]);
     assertSuccess(runDry);
     expect(runDry.output).toContain("\"task_id\": \"T-101\"");
