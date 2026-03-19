@@ -48,7 +48,7 @@ Current implemented command families:
 - `coop serve [--host <host>] [--port <port>] [--repo <path>]`
 - `coop webhook github [--host <host>] [--port <port>] [--repo <path>]`
 - `coop migrate --dry-run --to 2`
-- `coop migrate workspace-layout --to v2`
+- `coop migrate workspace-layout --to v2 [--name <name>] [--id <id>] [--aliases <csv>] [--yes]`
 - `coop alias ...`
 - `coop list alias [pattern]`
 - `coop config index.data yaml|json`

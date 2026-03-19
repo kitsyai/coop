@@ -393,4 +393,94 @@ describe("Phase 2 CLI E2E", () => {
       fs.rmSync(tempRoot, { recursive: true, force: true });
     }
   });
+
+  it("supports workspace-layout migration with explicit identity flags", () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-workspace-layout-e2e-"));
+    try {
+      const workspaceDir = path.join(tempRoot, ".coop");
+      fs.mkdirSync(path.join(workspaceDir, "tasks"), { recursive: true });
+      fs.mkdirSync(path.join(workspaceDir, "templates"), { recursive: true });
+      fs.writeFileSync(
+        path.join(workspaceDir, "config.yml"),
+        [
+          "version: 1",
+          "project:",
+          '  name: "Legacy Demo"',
+          '  id: "legacy-demo"',
+          "  aliases:",
+          "    - legacy",
+          "",
+          "hooks:",
+          "  on_task_transition: .coop/hooks/on-task-transition.sh",
+          "  on_delivery_complete: .coop/hooks/on-delivery-complete.sh",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      fs.writeFileSync(path.join(workspaceDir, "schema-version"), "2\n", "utf8");
+      fs.writeFileSync(
+        path.join(workspaceDir, "tasks", "LEG-1.md"),
+        [
+          "---",
+          "id: LEG-1",
+          'title: "Legacy task"',
+          "type: feature",
+          "status: todo",
+          "created: 2026-01-01",
+          "updated: 2026-01-01",
+          "track: unassigned",
+          "depends_on: []",
+          "---",
+          "",
+          "body",
+        ].join("\n"),
+        "utf8",
+      );
+
+      const dryRun = runCoop(tempRoot, [
+        "migrate",
+        "workspace-layout",
+        "--dry-run",
+        "--to",
+        "v2",
+        "--name",
+        "Web App",
+        "--id",
+        "webapp",
+        "--aliases",
+        "heypkv,frontend",
+      ]);
+      assertSuccess(dryRun);
+      expect(dryRun.output).toContain("Workspace layout migration (DRY RUN)");
+      expect(dryRun.output).toContain("project: webapp");
+      expect(dryRun.output).toContain("name: Web App");
+
+      const apply = runCoop(tempRoot, [
+        "migrate",
+        "workspace-layout",
+        "--to",
+        "v2",
+        "--name",
+        "Web App",
+        "--id",
+        "webapp",
+        "--aliases",
+        "heypkv,frontend",
+      ]);
+      assertSuccess(apply);
+
+      const projectRoot = path.join(tempRoot, ".coop", "projects", "webapp");
+      expect(fs.existsSync(projectRoot)).toBe(true);
+      expect(fs.existsSync(path.join(projectRoot, "tasks", "LEG-1.md"))).toBe(true);
+      const workspaceConfig = fs.readFileSync(path.join(tempRoot, ".coop", "config.yml"), "utf8");
+      expect(workspaceConfig).toContain("current_project: webapp");
+      const projectConfig = fs.readFileSync(path.join(projectRoot, "config.yml"), "utf8");
+      expect(projectConfig).toContain("name: Web App");
+      expect(projectConfig).toContain("id: webapp");
+      expect(projectConfig).toContain("- heypkv");
+      expect(projectConfig).toContain("- frontend");
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
 });

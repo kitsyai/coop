@@ -196,7 +196,8 @@ coop index status --verbose
 coop index rebuild
 coop migrate --dry-run --to 2
 coop migrate --to 2
-coop migrate workspace-layout --to v2
+coop migrate workspace-layout --to v2 --yes
+coop migrate workspace-layout --to v2 --name "Web App" --id webapp --aliases heypkv,frontend
 ```
 
 ## AI Execution
