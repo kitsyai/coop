@@ -62,6 +62,8 @@ Requires:
 Usage:
 ```bash
 coop create idea "Subscription page"
+coop create idea --from-file idea-draft.yml
+cat idea-draft.md | coop create idea --stdin
 coop create task "Implement subscription endpoint"
 coop create task --id PM-101 --title "Webhook ingestion" --track backend --priority p1
 coop create task --title "Lock auth contract" --acceptance "Contract approved,Client mapping documented" --tests-required "Contract fixture test" --authority-ref docs/webapp-mvp-plan.md#auth
@@ -77,6 +79,7 @@ coop create delivery --name "Q2 Release" --commit --user lead-user
 ```
 
 Dependencies:
+- `coop create idea --from-file/--stdin` accepts a simple idea draft in YAML or markdown frontmatter and canonicalizes it before writing the final idea file
 - `coop create task --from ... --ai` needs AI provider config in `.coop/projects/<project.id>/config.yml`
 - `coop create delivery --commit` may require authorization config
 - `coop create task --acceptance/--tests-required/--authority-ref/--derived-ref` writes planning-grade task metadata directly into frontmatter

@@ -24,6 +24,7 @@ import { create_provider_idea_decomposer, decompose_idea_to_tasks } from "@kitsy
 
 import { ask } from "../utils/prompt";
 import { resolveReference } from "../utils/aliases";
+import { parseIdeaDraftInput, writeIdeaFromDraft } from "../utils/idea-drafts";
 import { applyRefinementDraft, assignCreateProposalIds, ensureValidCreateOnlyDraft, parseTaskDraftOrRefinement, readDraftContent } from "../utils/refinement-drafts";
 import {
   ensureCoopInitialized,
@@ -65,6 +66,8 @@ type CreateIdeaOptions = {
   status?: string;
   tags?: string;
   body?: string;
+  fromFile?: string;
+  stdin?: boolean;
   interactive?: boolean;
 };
 
@@ -444,15 +447,41 @@ export function registerCreateCommand(program: Command): void {
     .option("--id <id>", "Idea id")
     .option("--title <title>", "Idea title")
     .option("--author <author>", "Idea author")
-    .option("--source <source>", "Idea source", "manual")
+    .option("--source <source>", "Idea source")
     .option("--status <status>", `Idea status (${Object.values(IdeaStatus).join(", ")})`)
     .option("--tags <tags>", "Comma-separated tags")
     .option("--body <body>", "Markdown body")
+    .option("--from-file <path>", "Create an idea from an idea draft file")
+    .option("--stdin", "Read idea draft from stdin")
     .option("--interactive", "Prompt for optional fields")
     .action(async (titleArg: string | undefined, options: CreateIdeaOptions) => {
       const root = resolveRepoRoot();
       const coop = ensureCoopInitialized(root);
       const interactive = Boolean(options.interactive);
+
+      if (options.fromFile?.trim() || options.stdin) {
+        if (
+          options.id ||
+          options.title ||
+          titleArg ||
+          options.author ||
+          options.source ||
+          options.status ||
+          options.tags ||
+          options.body
+        ) {
+          throw new Error("Cannot combine --from-file/--stdin with direct idea field flags. Use one input mode.");
+        }
+
+        const draftInput = await readDraftContent(root, {
+          fromFile: options.fromFile,
+          stdin: options.stdin,
+        });
+        const written = writeIdeaFromDraft(root, coop, parseIdeaDraftInput(draftInput.content, draftInput.source));
+        console.log(`[COOP] created 1 idea file from ${draftInput.source}`);
+        console.log(`Created idea: ${path.relative(root, written)}`);
+        return;
+      }
 
       const title = options.title?.trim() || titleArg?.trim() || (await ask("Idea title"));
       if (!title) throw new Error("Idea title is required.");

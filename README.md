@@ -90,6 +90,8 @@ coop create task --title "Lock auth contract" --acceptance "Contract approved,Cl
 coop create task --from-file task-draft.yml
 cat task-draft.md | coop create task --stdin
 coop create task --from IDEA-101 --ai
+coop create idea --from-file idea-draft.yml
+cat idea-draft.md | coop create idea --stdin
 coop refine idea IDEA-101
 coop refine task PM-100
 coop apply draft --from-file .coop/projects/<project.id>/tmp/refinements/task-PM-100.yml

@@ -313,6 +313,86 @@ describe("Phase 1 E2E", () => {
     }
   });
 
+  it("creates an idea from a YAML draft file", () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-idea-from-file-"));
+    try {
+      assertSuccess(runCoop(tempRoot, ["init"]));
+
+      const draftPath = path.join(tempRoot, "idea-draft.yml");
+      fs.writeFileSync(
+        draftPath,
+        [
+          'title: "Payments launch plan"',
+          'author: "pkvsi"',
+          'source: "planning"',
+          'status: "exploring"',
+          "tags:",
+          '  - "payments"',
+          '  - "mvp"',
+          'body: |',
+          '  ## Objective',
+          '  Capture the payments rollout plan.',
+        ].join("\n"),
+        "utf8",
+      );
+
+      const created = runCoop(tempRoot, ["create", "idea", "--from-file", draftPath]);
+      assertSuccess(created);
+      expect(created.output).toContain("[COOP] created 1 idea file");
+
+      const ideaFiles = fs.readdirSync(path.join(coopProjectDir(tempRoot), "ideas")).filter((entry) => entry.endsWith(".md"));
+      expect(ideaFiles.length).toBe(1);
+      const ideaContent = fs.readFileSync(path.join(coopProjectDir(tempRoot), "ideas", ideaFiles[0] ?? ""), "utf8");
+      expect(ideaContent).toContain("title: Payments launch plan");
+      expect(ideaContent).toContain("author: pkvsi");
+      expect(ideaContent).toContain("status: exploring");
+      expect(ideaContent).toContain("source: planning");
+      expect(ideaContent).toContain("  - payments");
+      expect(ideaContent).toContain("## Objective");
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("creates an idea from stdin markdown frontmatter", () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-idea-stdin-"));
+    try {
+      assertSuccess(runCoop(tempRoot, ["init"]));
+
+      const draftInput = [
+        "---",
+        'title: "Invite flow discovery"',
+        'author: "pkvsi"',
+        'source: "discovery"',
+        'status: "captured"',
+        "tags:",
+        '  - "auth"',
+        "---",
+        "",
+        "## Objective",
+        "Capture invite flow questions.",
+        "",
+      ].join("\n");
+
+      const created = runWithOptions(process.execPath, [CLI_DIST_ENTRY, "create", "idea", "--stdin"], tempRoot, {
+        input: draftInput,
+      });
+      assertSuccess(created);
+      expect(created.output).toContain("[COOP] created 1 idea file");
+
+      const ideaFiles = fs.readdirSync(path.join(coopProjectDir(tempRoot), "ideas")).filter((entry) => entry.endsWith(".md"));
+      expect(ideaFiles.length).toBe(1);
+      const ideaContent = fs.readFileSync(path.join(coopProjectDir(tempRoot), "ideas", ideaFiles[0] ?? ""), "utf8");
+      expect(ideaContent).toContain("title: Invite flow discovery");
+      expect(ideaContent).toContain("author: pkvsi");
+      expect(ideaContent).toContain("source: discovery");
+      expect(ideaContent).toContain("status: captured");
+      expect(ideaContent).toContain("## Objective");
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+
   it("runs through the packaged bin launcher", () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-bin-launcher-"));
     try {
