@@ -8,7 +8,7 @@ COOP is a Git-native engineering orchestration toolkit that models work as files
 - `packages/cli` (`@kitsy/coop`): command-line interface and published `coop` binary.
 - `packages/ai` (`@kitsy/coop-ai`): agent contract, routing, sandbox, execution, and decomposition runtime.
 - `packages/ui` (`@kitsy/coop-ui`): local read-only dashboard for status, delivery health, and graph views.
-- `packages/mcp` (`@kitsy/coop-mcp`): MCP server shell (to be implemented in later phases).
+- `packages/mcp` (`@kitsy/coop-mcp`): MCP server for COOP tools and resources over `stdio`.
 
 ## Install And Build
 
@@ -25,9 +25,9 @@ pnpm test
 
 ## Implementation Status
 
-- Completed: Phase 0, Phase 1, Phase 2, Phase 3.1, Phase 3.2, Phase 3.3, Phase 3.4, Phase 3.5, Phase 3.6, Phase 4.1, Phase 4.2, Phase 4.3 (core items), Phase 5.1, Phase 5.2, Phase 5.3, Phase 5.4
+- Completed: Phase 0, Phase 1, Phase 2, Phase 3.1, Phase 3.2, Phase 3.3, Phase 3.4, Phase 3.5, Phase 3.6, Phase 4.1, Phase 4.2, Phase 4.3, Phase 5.1, Phase 5.2, Phase 5.3, Phase 5.4, Phase 6.1, Phase 6.2
 - Quality gates completed: Q.1 (coverage audit), Q.2 (documentation sync), Q.3 (performance benchmark)
-- Next: Phase 5.5
+- Next: Phase 6.3
 
 ## Working Commands
 
@@ -71,6 +71,14 @@ coop view capacity
 coop ui
 coop run task PM-100 --dry-run
 coop run task PM-100
+
+# MCP
+pnpm --filter @kitsy/coop-mcp build
+coop-mcp --repo C:/path/to/repo
+
+# GitHub PR sync
+coop transition task PM-100 in_review
+coop webhook github --port 8787
 
 # Index management
 coop index status --verbose
@@ -122,6 +130,15 @@ coop config ai.model gpt-5-mini
 
 # Advisory authorization checks (config-driven)
 coop create delivery --name "Q2 Release" --commit --user lead-user
+
+# GitHub config in .coop/config.yml
+# github:
+#   owner: kitsy
+#   repo: coop
+#   base_branch: main
+#   token_env: GITHUB_TOKEN
+#   webhook_secret_env: GITHUB_WEBHOOK_SECRET
+#   merge_method: squash
 ```
 
 ## Specifications
@@ -135,7 +152,7 @@ See the `docs/` directory for implementation specs:
 
 ## Known Limitations
 
-- `coop run task` currently uses a local mock AI client (no external provider integration yet).
+- `coop run task` still uses a guarded local runtime and does not yet cover the full production agent lifecycle implied by the UI/MCP roadmap.
 - `coop ui` is a local dev server and read-only viewer. It does not support write operations or auth.
-- MCP package is still a scaffold.
+- GitHub sync currently covers pull request lifecycle only; issue sync and richer repo automation remain future work.
 

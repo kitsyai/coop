@@ -26,6 +26,7 @@ Current implemented command families:
 - `coop view burndown --delivery <name> [--today <date>]`
 - `coop view capacity [--today <date>]`
 - `coop ui [--host <host>] [--port <port>] [--no-open]`
+- `coop webhook github [--host <host>] [--port <port>] [--repo <path>]`
 - `coop migrate --dry-run --to 2`
 - `coop alias ...`
 - `coop list alias [pattern]`
@@ -39,8 +40,24 @@ Known limitations:
 - `ext` is still a placeholder for future phases.
 - Provider-backed AI is supported for `openai`, `anthropic`, `gemini`, and `ollama` via `.coop/config.yml` + env vars.
 - Authorization is advisory and config-driven (`.coop/config.yml -> authorization`).
-- Plugin runtime supports manifest triggers under `.coop/plugins/*.yml` (webhook + console actions).
+- Plugin runtime supports manifest triggers under `.coop/plugins/*.yml` (webhook + console + `github_pr` actions).
 - `coop ui` is read-only and depends on local `.coop/.index` data. The command rebuilds stale indexes before launch.
+
+GitHub integration quick example:
+```yaml
+github:
+  owner: kitsy
+  repo: coop
+  base_branch: main
+  token_env: GITHUB_TOKEN
+  webhook_secret_env: GITHUB_WEBHOOK_SECRET
+  merge_method: squash
+```
+
+With `.coop/plugins/github-pr.yml` enabled:
+- `coop transition task PM-101 in_review` creates or updates a PR
+- `coop transition task PM-101 done` merges the linked PR
+- `coop webhook github --port 8787` receives GitHub review/merge webhooks and syncs task status
 
 Provider config quick example:
 ```yaml

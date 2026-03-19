@@ -23,7 +23,21 @@ export type PluginRunOptions = {
   graph?: TaskGraph;
   env?: EnvMap;
   fetch_impl?: typeof fetch;
+  action_handlers?: Partial<Record<PluginAction["type"], PluginActionHandler>>;
 };
+
+export type PluginActionHandlerResult = {
+  statusCode?: number;
+  message?: string;
+};
+
+export type PluginActionHandler = (
+  plugin: PluginManifest,
+  trigger: PluginTrigger,
+  action: PluginAction,
+  context: TemplateContext,
+  env: EnvMap,
+) => Promise<PluginActionHandlerResult>;
 
 type TemplateContext = {
   event: Record<string, unknown>;
@@ -163,6 +177,21 @@ function executeConsoleAction(
   return { message };
 }
 
+async function executeCustomAction(
+  plugin: PluginManifest,
+  trigger: PluginTrigger,
+  action: PluginAction,
+  context: TemplateContext,
+  env: EnvMap,
+  actionHandlers: Partial<Record<PluginAction["type"], PluginActionHandler>>,
+): Promise<PluginActionHandlerResult> {
+  const handler = actionHandlers[action.type];
+  if (!handler) {
+    throw new Error(`Plugin action '${action.type}' requires a registered action handler.`);
+  }
+  return handler(plugin, trigger, action, context, env);
+}
+
 /**
  * Runs matching plugin triggers for a single event.
  * [SPEC: Architecture v2.0 §19]
@@ -175,6 +204,7 @@ export async function run_plugins_for_event(
   const env = options.env ?? (process.env as EnvMap);
   const fetchImpl = options.fetch_impl ?? fetch;
   const graph = options.graph;
+  const actionHandlers = options.action_handlers ?? {};
 
   const plugins = load_plugins(coopDir);
   const context = buildContext(event, graph);
@@ -201,9 +231,14 @@ export async function run_plugins_for_event(
           base.success = true;
           base.status_code = result.statusCode;
           base.message = result.message;
-        } else {
+        } else if (trigger.action.type === "console") {
           const result = executeConsoleAction(plugin, trigger.action, context, env);
           base.success = true;
+          base.message = result.message;
+        } else {
+          const result = await executeCustomAction(plugin, trigger, trigger.action, context, env, actionHandlers);
+          base.success = true;
+          base.status_code = result.statusCode;
           base.message = result.message;
         }
       } catch (error) {

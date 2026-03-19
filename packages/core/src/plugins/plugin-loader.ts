@@ -19,7 +19,15 @@ export type PluginActionConsole = {
   template: string;
 };
 
-export type PluginAction = PluginActionWebhook | PluginActionConsole;
+export type PluginActionGitHubPr = {
+  type: "github_pr";
+  operation: "create_or_update" | "merge";
+  branch?: string;
+  base_branch?: string;
+  draft?: boolean;
+};
+
+export type PluginAction = PluginActionWebhook | PluginActionConsole | PluginActionGitHubPr;
 
 export type PluginTrigger = {
   event: CoopEventType;
@@ -87,6 +95,23 @@ function parseAction(raw: unknown, source: string): PluginAction {
   if (actionType === "console") {
     const template = asString(record.template, "action.template", source);
     return { type: "console", template };
+  }
+  if (actionType === "github_pr") {
+    const operation = asString(record.operation, "action.operation", source).toLowerCase();
+    if (operation !== "create_or_update" && operation !== "merge") {
+      throw new Error(`${source}: unsupported action.operation '${operation}' for github_pr.`);
+    }
+    const branch = record.branch === undefined ? undefined : asString(record.branch, "action.branch", source);
+    const baseBranch =
+      record.base_branch === undefined ? undefined : asString(record.base_branch, "action.base_branch", source);
+    const draft = record.draft === undefined ? undefined : Boolean(record.draft);
+    return {
+      type: "github_pr",
+      operation,
+      branch,
+      base_branch: baseBranch,
+      draft,
+    };
   }
   throw new Error(`${source}: unsupported action.type '${actionType}'.`);
 }

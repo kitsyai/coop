@@ -22,6 +22,7 @@ import { registerStatusCommand } from "./commands/status";
 import { registerTransitionCommand } from "./commands/transition";
 import { registerUiCommand } from "./commands/ui";
 import { registerViewCommand } from "./commands/view";
+import { registerWebhookCommand } from "./commands/webhook";
 import { runPostMergeValidate } from "./hooks/post-merge-validate";
 import { runPreCommitChecks } from "./hooks/pre-commit";
 import { runMergeDriver } from "./merge-driver";
@@ -76,6 +77,7 @@ export function createProgram(): Command {
   registerStatusCommand(program);
   registerUiCommand(program);
   registerViewCommand(program);
+  registerWebhookCommand(program);
 
   registerPhasePlaceholder(program, "ext", 3, "Plugin extension commands");
 

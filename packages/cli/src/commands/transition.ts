@@ -1,7 +1,7 @@
 import path from "node:path";
 
 import {
-  CoopEventEmitter,
+  type PluginActionGitHubPr,
   TaskStatus,
   check_permission,
   load_auth_config,
@@ -14,6 +14,7 @@ import {
 } from "@kitsy/coop-core";
 import type { Command } from "commander";
 
+import { executeGitHubPluginAction } from "../integrations/github";
 import { resolveReference } from "../utils/aliases";
 import { coopDir, defaultCoopAuthor, readCoopConfig, resolveRepoRoot } from "../utils/repo";
 
@@ -79,23 +80,9 @@ export function registerTransitionCommand(program: Command): void {
 
       const filePath = path.join(root, ...reference.file.split("/"));
       const parsed = parseTaskFile(filePath);
-      const emitter = new CoopEventEmitter();
-      const pluginRuns: Promise<void>[] = [];
-      emitter.on("task.transitioned", (event) => {
-        pluginRuns.push(
-          run_plugins_for_event(coopPath, event, { graph }).then((results) => {
-            for (const result of results) {
-              if (!result.success) {
-                console.warn(`[COOP][plugin:${result.plugin_id}] ${result.error ?? "trigger execution failed."}`);
-              }
-            }
-          }),
-        );
-      });
       const result = transition(parsed.task, target as (typeof TaskStatus)[keyof typeof TaskStatus], {
         actor: options.actor ?? user,
         dependencyStatuses: dependencyStatusMapForTask(reference.id, graph),
-        eventEmitter: emitter,
       });
 
       if (!result.success) {
@@ -113,7 +100,28 @@ export function registerTransitionCommand(program: Command): void {
         raw: parsed.raw,
         filePath,
       });
-      await Promise.allSettled(pluginRuns);
+      const event = {
+        type: "task.transitioned" as const,
+        timestamp: new Date().toISOString(),
+        payload: {
+          task_id: result.task.id,
+          from: parsed.task.status,
+          to: result.task.status,
+          actor: options.actor ?? user,
+        },
+      };
+      const pluginResults = await run_plugins_for_event(coopPath, event, {
+        graph: load_graph(coopPath),
+        action_handlers: {
+          github_pr: async (plugin, trigger, action) =>
+            executeGitHubPluginAction(root, plugin, trigger, action as PluginActionGitHubPr, result.task.id),
+        },
+      });
+      for (const pluginResult of pluginResults) {
+        if (!pluginResult.success) {
+          console.warn(`[COOP][plugin:${pluginResult.plugin_id}] ${pluginResult.error ?? "trigger execution failed."}`);
+        }
+      }
 
       console.log(`Updated ${result.task.id}: ${parsed.task.status} -> ${result.task.status}`);
     });

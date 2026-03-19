@@ -79,6 +79,37 @@ describe("plugin system", () => {
     expect(plugins[0]?.triggers[0]?.action.type).toBe("console");
   });
 
+  it("loads github PR plugin manifests", () => {
+    const { coopDir } = createCoopRoot(
+      [
+        "id: github-pr",
+        "name: GitHub PR Sync",
+        "version: \"1.0.0\"",
+        "triggers:",
+        "  - event: task.transitioned",
+        "    filter:",
+        "      to: [in_review]",
+        "    action:",
+        "      type: github_pr",
+        "      operation: create_or_update",
+        "      branch: feature/pm-101",
+        "      base_branch: main",
+        "  - event: task.transitioned",
+        "    filter:",
+        "      to: [done]",
+        "    action:",
+        "      type: github_pr",
+        "      operation: merge",
+        "",
+      ].join("\n"),
+    );
+
+    const plugins = load_plugins(coopDir);
+    expect(plugins).toHaveLength(1);
+    expect(plugins[0]?.triggers[0]?.action.type).toBe("github_pr");
+    expect(plugins[0]?.triggers[1]?.action.type).toBe("github_pr");
+  });
+
   it("fires webhook plugins with template rendering and env secret resolution", async () => {
     const bodies: string[] = [];
     const headersSeen: string[] = [];

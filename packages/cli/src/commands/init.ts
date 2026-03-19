@@ -48,6 +48,14 @@ ai:
 plugins:
   enabled: []
 
+github:
+  owner: ""
+  repo: ""
+  base_branch: main
+  token_env: GITHUB_TOKEN
+  webhook_secret_env: GITHUB_WEBHOOK_SECRET
+  merge_method: squash
+
 hooks:
   on_task_transition: .coop/hooks/on-task-transition.sh
   on_delivery_complete: .coop/hooks/on-delivery-complete.sh
@@ -106,6 +114,24 @@ triggers:
     action:
       type: console
       template: "Task {{ task.id }} moved to {{ event.to }} by {{ event.actor }}"
+`;
+
+const PLUGIN_GITHUB_TEMPLATE = `id: github-pr
+name: "GitHub PR Sync"
+version: "1.0.0"
+triggers:
+  - event: task.transitioned
+    filter:
+      to: [in_review]
+    action:
+      type: github_pr
+      operation: create_or_update
+  - event: task.transitioned
+    filter:
+      to: [done]
+    action:
+      type: github_pr
+      operation: merge
 `;
 
 function ensureDir(dirPath: string): void {
@@ -212,6 +238,7 @@ export function registerInitCommand(program: Command): void {
       writeIfMissing(path.join(coop, "templates/task.md"), TASK_TEMPLATE);
       writeIfMissing(path.join(coop, "templates/idea.md"), IDEA_TEMPLATE);
       writeIfMissing(path.join(coop, "plugins/console-log.yml"), PLUGIN_CONSOLE_TEMPLATE);
+      writeIfMissing(path.join(coop, "plugins/github-pr.yml"), PLUGIN_GITHUB_TEMPLATE);
       ensureGitignoreEntry(root, ".coop/.index/");
       const preCommitHook = installPreCommitHook(root);
       const postMergeHook = installPostMergeHook(root);
