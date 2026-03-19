@@ -77,6 +77,8 @@ pnpm test
 ```bash
 # Workspace bootstrap
 coop init
+coop init --yes
+coop init --name "Web App" --id webapp --aliases heypkv,frontend
 coop project list
 coop project show
 coop project create docs --name "Docs"

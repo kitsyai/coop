@@ -29,6 +29,8 @@ Requires:
 Usage:
 ```bash
 coop init
+coop init --yes
+coop init --name "Web App" --id webapp --aliases heypkv,frontend
 coop project list
 coop project show
 coop project create docs --name "Docs"
@@ -49,6 +51,8 @@ What it creates:
 Project selection:
 - single-project workspaces auto-select the only project
 - multi-project workspaces require `--project <id>` or `coop project use <id>`
+- interactive shells can prompt for project identity during `coop init`
+- `coop init --yes` uses the repo folder name and its slug as defaults
 
 ## Create Work Items
 

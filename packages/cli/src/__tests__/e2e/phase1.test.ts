@@ -19,9 +19,19 @@ const WORKSPACE_ROOT = path.resolve(E2E_DIR, "../../../../../");
 const CLI_DIST_ENTRY = path.join(WORKSPACE_ROOT, "packages", "cli", "dist", "index.js");
 
 function run(command: string, args: string[], cwd: string): CommandResult {
+  return runWithOptions(command, args, cwd);
+}
+
+function runWithOptions(
+  command: string,
+  args: string[],
+  cwd: string,
+  options: { input?: string } = {},
+): CommandResult {
   const result = spawnSync(command, args, {
     cwd,
     encoding: "utf8",
+    input: options.input,
   });
 
   const spawnError = result.error ? `\n${String(result.error)}` : "";
@@ -81,6 +91,15 @@ function coopProjectDir(repoDir: string): string {
   return projectDirs[0]!;
 }
 
+function normalizeProjectId(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-+/g, "-");
+}
+
 function setDependsOn(repoDir: string, taskId: string, dependsOn: string[]): void {
   const filePath = path.join(coopProjectDir(repoDir), "tasks", `${taskId}.md`);
   const content = fs.readFileSync(filePath, "utf8");
@@ -121,6 +140,9 @@ function setDependsOn(repoDir: string, taskId: string, dependsOn: string[]): voi
 
 describe("Phase 1 E2E", () => {
   beforeAll(() => {
+    if (fs.existsSync(CLI_DIST_ENTRY)) {
+      return;
+    }
     const buildResult = runShell("pnpm build", WORKSPACE_ROOT);
     assertSuccess(buildResult);
   }, 120_000);
@@ -302,6 +324,48 @@ describe("Phase 1 E2E", () => {
       assertSuccess(init);
       expect(fs.existsSync(path.join(tempRoot, ".coop", "config.yml"))).toBe(true);
       expect(fs.existsSync(path.join(coopProjectDir(tempRoot), "config.yml"))).toBe(true);
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("uses repo folder defaults for init --yes", () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-init-yes-"));
+    try {
+      const init = runCoop(tempRoot, ["init", "--yes"]);
+      assertSuccess(init);
+
+      const projectRoot = coopProjectDir(tempRoot);
+      const config = fs.readFileSync(path.join(projectRoot, "config.yml"), "utf8");
+      const repoName = path.basename(tempRoot);
+      expect(config).toContain(`name: ${JSON.stringify(repoName)}`);
+      expect(config).toContain(`id: "${normalizeProjectId(repoName)}"`);
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("supports explicit init identity flags", () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-init-flags-"));
+    try {
+      const init = runCoop(tempRoot, [
+        "init",
+        "--name",
+        "Web App",
+        "--id",
+        "webapp",
+        "--aliases",
+        "heypkv,frontend",
+      ]);
+      assertSuccess(init);
+      expect(init.output).toContain("Project: webapp");
+
+      const projectRoot = coopProjectDir(tempRoot);
+      const config = fs.readFileSync(path.join(projectRoot, "config.yml"), "utf8");
+      expect(config).toContain('name: "Web App"');
+      expect(config).toContain('id: "webapp"');
+      expect(config).toContain('- "heypkv"');
+      expect(config).toContain('- "frontend"');
     } finally {
       fs.rmSync(tempRoot, { recursive: true, force: true });
     }

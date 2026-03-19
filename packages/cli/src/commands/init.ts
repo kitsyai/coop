@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { createInterface } from "node:readline/promises";
+import { stdin as input, stdout as output } from "node:process";
 
 import { CURRENT_SCHEMA_VERSION, write_schema_version } from "@kitsy/coop-core";
 import type { Command } from "commander";
@@ -16,13 +18,62 @@ import {
   writeWorkspaceConfig,
 } from "../utils/repo";
 
-function buildProjectConfig(root: string, projectId: string): string {
-  const repoName = repoDisplayName(root);
+type InitOptions = {
+  name?: string;
+  id?: string;
+  aliases?: string;
+  yes?: boolean;
+  interactive?: boolean;
+};
+
+type InitProjectIdentity = {
+  projectName: string;
+  projectId: string;
+  projectAliases: string[];
+};
+
+function normalizeProjectId(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-+/g, "-");
+}
+
+function parseAliases(value: string | undefined): string[] {
+  if (!value) return [];
+  return Array.from(
+    new Set(
+      value
+        .split(",")
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+        .map((entry) =>
+          entry
+            .toLowerCase()
+            .replace(/[^a-z0-9._-]+/g, "-")
+            .replace(/^-+|-+$/g, "")
+            .replace(/-+/g, "-"),
+        )
+        .filter(Boolean),
+    ),
+  );
+}
+
+function aliasesYaml(aliases: string[]): string {
+  if (aliases.length === 0) {
+    return " []";
+  }
+  return `\n${aliases.map((alias) => `    - "${alias}"`).join("\n")}`;
+}
+
+function buildProjectConfig(projectId: string, projectName: string, projectAliases: string[]): string {
   return `version: 2
 project:
-  name: "${repoName}"
+  name: ${JSON.stringify(projectName)}
   id: "${projectId}"
-  aliases: []
+  aliases:${aliasesYaml(projectAliases)}
 
 id_prefixes:
   idea: "IDEA"
@@ -226,14 +277,70 @@ function installMergeDrivers(root: string): string {
   return "Updated .gitattributes but could not register merge drivers in git config.";
 }
 
+async function promptInitIdentity(root: string, options: InitOptions): Promise<InitProjectIdentity> {
+  const rl = createInterface({ input, output });
+  const ask = async (question: string, fallback: string) => {
+    try {
+      const answer = await rl.question(`${question} [${fallback}]: `);
+      return answer.trim() || fallback;
+    } catch {
+      return fallback;
+    }
+  };
+  const defaultName = repoDisplayName(root);
+  try {
+    const initialName = options.name?.trim() || defaultName;
+    const projectName = options.name?.trim() || (await ask("Project name", initialName));
+    const defaultId = options.id?.trim() || normalizeProjectId(projectName) || repoIdentityId(root);
+    const projectIdRaw = options.id?.trim() || (await ask("Project id", defaultId));
+    const projectId = normalizeProjectId(projectIdRaw);
+    if (!projectId) {
+      throw new Error("Invalid project id. Use letters, numbers, and hyphens.");
+    }
+
+    const aliasesInput = options.aliases !== undefined ? options.aliases : await ask("Aliases (csv, optional)", "");
+    return {
+      projectName,
+      projectId,
+      projectAliases: parseAliases(aliasesInput),
+    };
+  } finally {
+    rl.close();
+  }
+}
+
+async function resolveInitIdentity(root: string, options: InitOptions): Promise<InitProjectIdentity> {
+  const defaultName = repoDisplayName(root);
+  const fallbackName = options.name?.trim() || defaultName;
+  const fallbackId = normalizeProjectId(options.id?.trim() || fallbackName) || repoIdentityId(root);
+  const fallbackAliases = parseAliases(options.aliases);
+  const interactive = Boolean(options.interactive || (!options.yes && input.isTTY && output.isTTY));
+
+  if (interactive) {
+    return promptInitIdentity(root, options);
+  }
+
+  return {
+    projectName: fallbackName,
+    projectId: fallbackId,
+    projectAliases: fallbackAliases,
+  };
+}
+
 export function registerInitCommand(program: Command): void {
   program
     .command("init")
     .description("Initialize .coop/ structure in the current repository")
-    .action(() => {
+    .option("--name <name>", "Project display name")
+    .option("--id <id>", "Project id")
+    .option("--aliases <csv>", "Comma-separated project aliases")
+    .option("-y, --yes", "Use defaults without prompting")
+    .option("--interactive", "Prompt for missing project identity values")
+    .action(async (options: InitOptions) => {
       const root = resolveRepoRoot();
       const workspaceDir = coopWorkspaceDir(root);
-      const projectId = repoIdentityId(root);
+      const identity = await resolveInitIdentity(root, options);
+      const projectId = identity.projectId;
       const projectRoot = path.join(workspaceDir, "projects", projectId);
 
       const dirs = [
@@ -257,7 +364,10 @@ export function registerInitCommand(program: Command): void {
         ensureDir(path.join(projectRoot, dir));
       }
 
-      writeIfMissing(path.join(projectRoot, "config.yml"), buildProjectConfig(root, projectId));
+      writeIfMissing(
+        path.join(projectRoot, "config.yml"),
+        buildProjectConfig(projectId, identity.projectName, identity.projectAliases),
+      );
       if (!fs.existsSync(path.join(projectRoot, "schema-version"))) {
         write_schema_version(projectRoot, CURRENT_SCHEMA_VERSION);
       }
@@ -279,6 +389,8 @@ export function registerInitCommand(program: Command): void {
       console.log(`- Root: ${root}`);
       console.log(`- Workspace: ${path.relative(root, workspaceDir)}`);
       console.log(`- Project: ${project.id} (${path.relative(root, project.root)})`);
+      console.log(`- Name: ${identity.projectName}`);
+      console.log(`- Aliases: ${identity.projectAliases.length > 0 ? identity.projectAliases.join(", ") : "(none)"}`);
       console.log(`- ${preCommitHook.message}`);
       if (preCommitHook.installed) {
         console.log(`- Hook: ${path.relative(root, preCommitHook.hookPath)}`);

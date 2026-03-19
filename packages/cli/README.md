@@ -22,7 +22,7 @@ COOP v2 stores project data under `.coop/projects/<project.id>/...` and keeps wo
 
 Current implemented command families:
 - `coop`
-- `coop init`
+- `coop init [--name <name>] [--id <id>] [--aliases <csv>] [--yes]`
 - `coop project list|create|use|show`
 - `coop create task ...`
 - `coop create task --from <idea> --ai`
