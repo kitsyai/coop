@@ -76,6 +76,11 @@ describe("Phase 4.1 contract builder", () => {
         "Wishlist items can be added",
         "Wishlist persists across sessions",
       ],
+      tests_required: ["Repository tests", "Migration smoke test"],
+      origin: {
+        authority_refs: ["docs/webapp-mvp-plan.md#phase-a"],
+        derived_refs: ["docs/refinements/wishlist.md#storage"],
+      },
     } as Task;
 
     const contract = build_contract(task, emptyGraph([task, related]), {
@@ -89,6 +94,10 @@ describe("Phase 4.1 contract builder", () => {
     expect(contract.goal).toContain("Wishlist items can be added");
     expect(contract.permissions.read_paths).toEqual(["apps/travel", "packages/db"]);
     expect(contract.constraints.max_tokens).toBe(50000);
+    expect(contract.context.tests_required).toEqual(["Repository tests", "Migration smoke test"]);
+    expect(contract.context.authority_refs).toEqual(["docs/webapp-mvp-plan.md#phase-a"]);
+    expect(contract.context.derived_refs).toEqual(["docs/refinements/wishlist.md#storage"]);
+    expect(contract.output_requirements).toContain("Required test: Repository tests");
     expect(contract.context.related_task_artifacts).toEqual([
       {
         task_id: "PM-100",

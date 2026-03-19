@@ -45,6 +45,15 @@ describe("task models", () => {
       depends_on: ["PM-100"],
       tags: ["storage", "api", "v1"],
       delivery: "MVP",
+      acceptance: ["Wishlist items persist per user", "Storage supports item ordering"],
+      tests_required: ["Repository tests for storage operations", "Migration smoke test"],
+      origin: {
+        authority_refs: ["docs/webapp-mvp-plan.md#phase-a"],
+        derived_refs: ["docs/derived/wishlist-planning.md#storage"],
+        promoted_from: ["IDEA-101"],
+        promoted_to: ["PM-102"],
+        snapshot_sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      },
       complexity: TaskComplexity.small,
       determinism: TaskDeterminism.high,
       estimate: {
@@ -118,6 +127,8 @@ describe("task models", () => {
     expect(task.execution?.executor).toBe(ExecutorType.ai);
     expect(task.artifacts?.produces?.[0]?.type).toBe(ArtifactType.pr);
     expect(task.risk?.level).toBe(RiskLevel.medium);
+    expect(task.acceptance?.[0]).toBe("Wishlist items persist per user");
+    expect(task.origin?.authority_refs?.[0]).toBe("docs/webapp-mvp-plan.md#phase-a");
     expectTypeOf(task).toMatchTypeOf<Task>();
   });
 });

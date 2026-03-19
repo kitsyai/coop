@@ -111,6 +111,12 @@ function writeSampleTask(
     updated: "2026-03-18",
     track: "backend",
     depends_on: [],
+    acceptance: ["Sync metadata", "Merge PR"],
+    tests_required: ["Webhook integration test"],
+    origin: {
+      authority_refs: ["docs/webapp-mvp-plan.md#github"],
+      derived_refs: ["docs/refinements/github-sync.md#task"],
+    },
     ...(rawEnterprise ? { enterprise: rawEnterprise } : {}),
     ...overrides,
   };
@@ -164,6 +170,21 @@ describe("GitHub integration", () => {
 
     expect(result.message).toContain("GitHub PR synced");
     expect(client.createPullRequest).toHaveBeenCalledTimes(1);
+    expect(client.createPullRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.stringContaining("## Acceptance Criteria"),
+      }),
+    );
+    expect(client.createPullRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.stringContaining("## Tests Required"),
+      }),
+    );
+    expect(client.createPullRequest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.stringContaining("Authority: docs/webapp-mvp-plan.md#github"),
+      }),
+    );
     const taskFile = readTaskFile(root);
     expect(taskFile).toContain("pr_number: 42");
     expect(taskFile).toContain("pr_url: https://github.com/kitsy/coop/pull/42");

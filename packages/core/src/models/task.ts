@@ -27,6 +27,15 @@ export interface TaskPlanning {
   depends_on?: string[];
   tags?: string[];
   delivery?: string | null;
+  acceptance?: string[];
+  tests_required?: string[];
+  origin?: {
+    authority_refs?: string[];
+    derived_refs?: string[];
+    promoted_from?: string[];
+    promoted_to?: string[];
+    snapshot_sha256?: string;
+  };
 }
 
 export interface TaskEstimate {

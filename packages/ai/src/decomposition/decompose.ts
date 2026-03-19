@@ -10,6 +10,8 @@ export interface DecomposedTaskDraft {
   type?: "feature" | "bug" | "chore" | "spike";
   priority?: "p0" | "p1" | "p2" | "p3";
   track?: string;
+  acceptance_criteria?: string[];
+  tests_required?: string[];
 }
 
 export interface IdeaDecomposerClient {
@@ -85,7 +87,7 @@ export function build_decomposition_prompt(input: IdeaDecompositionInput): strin
   return [
     "You are a planning agent for COOP.",
     "Decompose the idea into 2-5 implementation tasks.",
-    "Each task needs: title, type(feature|bug|chore|spike), priority(p0-p3), and body.",
+    "Each task needs: title, type(feature|bug|chore|spike), priority(p0-p3), body, acceptance_criteria, and tests_required.",
     `Idea ID: ${input.idea_id}`,
     `Title: ${input.title}`,
     "Body:",

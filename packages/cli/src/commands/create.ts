@@ -47,6 +47,10 @@ type CreateTaskOptions = {
   track?: string;
   priority?: string;
   body?: string;
+  acceptance?: string[];
+  testsRequired?: string[];
+  authorityRef?: string[];
+  derivedRef?: string[];
   interactive?: boolean;
 };
 
@@ -94,6 +98,10 @@ function parseCsv(value?: string): string[] {
     .filter(Boolean);
 }
 
+function collectMultiValue(value: string, previous: string[] = []): string[] {
+  return [...previous, ...parseCsv(value)];
+}
+
 function toNumber(value: string | undefined, field: string): number | undefined {
   if (value == null || value.trim().length === 0) return undefined;
   const parsed = Number(value);
@@ -120,6 +128,10 @@ type TaskDraft = {
   track: string;
   priority: NonNullable<Task["priority"]>;
   body: string;
+  acceptance: string[];
+  testsRequired: string[];
+  authorityRefs: string[];
+  derivedRefs: string[];
 };
 
 function resolveIdeaFile(root: string, idOrAlias: string): string {
@@ -143,6 +155,10 @@ function makeTaskDraft(input: {
   track: string;
   priority: string;
   body: string;
+  acceptance?: string[];
+  testsRequired?: string[];
+  authorityRefs?: string[];
+  derivedRefs?: string[];
 }): TaskDraft {
   return {
     title: input.title,
@@ -151,6 +167,10 @@ function makeTaskDraft(input: {
     track: input.track,
     priority: input.priority as NonNullable<Task["priority"]>,
     body: input.body,
+    acceptance: unique(input.acceptance ?? []),
+    testsRequired: unique(input.testsRequired ?? []),
+    authorityRefs: unique(input.authorityRefs ?? []),
+    derivedRefs: unique(input.derivedRefs ?? []),
   };
 }
 
@@ -170,6 +190,10 @@ export function registerCreateCommand(program: Command): void {
     .option("--track <track>", "Track id", "unassigned")
     .option("--priority <priority>", "Task priority", "p2")
     .option("--body <body>", "Markdown body")
+    .option("--acceptance <items>", "Comma-separated acceptance criteria", collectMultiValue, [])
+    .option("--tests-required <items>", "Comma-separated required tests", collectMultiValue, [])
+    .option("--authority-ref <ref>", "Authority document reference", collectMultiValue, [])
+    .option("--derived-ref <ref>", "Derived planning document reference", collectMultiValue, [])
     .option("--interactive", "Prompt for optional fields")
     .action(async (titleArg: string | undefined, options: CreateTaskOptions) => {
       const root = resolveRepoRoot();
@@ -185,6 +209,30 @@ export function registerCreateCommand(program: Command): void {
       const track = options.track?.trim() || (interactive ? await ask("Track", "unassigned") : "unassigned");
       const priority = options.priority?.trim() || (interactive ? await ask("Priority", "p2") : "p2");
       const body = options.body ?? (interactive ? await ask("Task body (optional)", "") : "");
+      const acceptance =
+        options.acceptance && options.acceptance.length > 0
+          ? unique(options.acceptance)
+          : interactive
+            ? parseCsv(await ask("Acceptance criteria (comma-separated, optional)", ""))
+            : [];
+      const testsRequired =
+        options.testsRequired && options.testsRequired.length > 0
+          ? unique(options.testsRequired)
+          : interactive
+            ? parseCsv(await ask("Tests required (comma-separated, optional)", ""))
+            : [];
+      const authorityRefs =
+        options.authorityRef && options.authorityRef.length > 0
+          ? unique(options.authorityRef)
+          : interactive
+            ? parseCsv(await ask("Authority refs (comma-separated, optional)", ""))
+            : [];
+      const derivedRefs =
+        options.derivedRef && options.derivedRef.length > 0
+          ? unique(options.derivedRef)
+          : interactive
+            ? parseCsv(await ask("Derived refs (comma-separated, optional)", ""))
+            : [];
       const date = todayIsoDate();
 
       const drafts: TaskDraft[] = [];
@@ -220,6 +268,11 @@ export function registerCreateCommand(program: Command): void {
                 body:
                   draft.body?.trim() ||
                   `Derived from idea ${sourceIdeaParsed.idea.id}: ${sourceIdeaParsed.idea.title}`,
+                acceptance: draft.acceptance_criteria ?? acceptance,
+                testsRequired: draft.tests_required ?? testsRequired,
+                authorityRefs:
+                  authorityRefs.length > 0 ? authorityRefs : [`ideas/${sourceIdeaParsed.idea.id}.md`],
+                derivedRefs,
               }),
             );
           }
@@ -240,6 +293,11 @@ export function registerCreateCommand(program: Command): void {
               track,
               priority,
               body: body || `Derived from idea ${sourceIdeaParsed.idea.id}: ${sourceIdeaParsed.idea.title}`,
+              acceptance,
+              testsRequired,
+              authorityRefs:
+                authorityRefs.length > 0 ? authorityRefs : [`ideas/${sourceIdeaParsed.idea.id}.md`],
+              derivedRefs,
             }),
           );
         }
@@ -254,6 +312,10 @@ export function registerCreateCommand(program: Command): void {
             track,
             priority,
             body,
+            acceptance,
+            testsRequired,
+            authorityRefs,
+            derivedRefs,
           }),
         );
       }
@@ -294,6 +356,16 @@ export function registerCreateCommand(program: Command): void {
           aliases: [],
           track: draft.track,
           priority: draft.priority,
+          acceptance: draft.acceptance,
+          tests_required: draft.testsRequired,
+          origin:
+            draft.authorityRefs.length > 0 || draft.derivedRefs.length > 0 || options.from?.trim()
+              ? {
+                  authority_refs: draft.authorityRefs,
+                  derived_refs: draft.derivedRefs,
+                  promoted_from: options.from?.trim() ? [sourceIdeaParsed?.idea.id ?? options.from.trim()] : undefined,
+                }
+              : undefined,
         };
 
         const filePath = path.join(coop, "tasks", `${id}.md`);

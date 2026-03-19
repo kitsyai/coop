@@ -29,6 +29,22 @@ depends_on:
   - PM-100
 tags: [storage, api, v1]
 delivery: MVP
+acceptance:
+  - "Persist items per user"
+  - "Support ordered retrieval"
+tests_required:
+  - "Storage repository tests"
+  - "Migration smoke test"
+origin:
+  authority_refs:
+    - docs/webapp-mvp-plan.md#phase-a
+  derived_refs:
+    - docs/refinements/wishlist.md#storage
+  promoted_from:
+    - IDEA-101
+  promoted_to:
+    - PM-102
+  snapshot_sha256: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 
 # Layer C - Estimation and Resources
 complexity: small
@@ -132,6 +148,9 @@ describe("task parser", () => {
     const parsed = parseTaskContent(FULL_SCHEMA_EXAMPLE, "schema-15.md");
     expect(parsed.task.id).toBe("PM-101");
     expect(parsed.task.priority).toBe("p1");
+    expect(parsed.task.acceptance).toEqual(["Persist items per user", "Support ordered retrieval"]);
+    expect(parsed.task.tests_required).toEqual(["Storage repository tests", "Migration smoke test"]);
+    expect(parsed.task.origin?.authority_refs).toEqual(["docs/webapp-mvp-plan.md#phase-a"]);
     expect(parsed.task.estimate?.expected_hours).toBe(6);
     expect(parsed.task.execution?.runbook?.length).toBe(4);
     expect(parsed.task.artifacts?.produces?.[1]?.type).toBe("migration");
@@ -188,6 +207,9 @@ Body line 2
       "depends_on:",
       "tags:",
       "delivery:",
+      "acceptance:",
+      "tests_required:",
+      "origin:",
       "complexity:",
       "determinism:",
       "estimate:",

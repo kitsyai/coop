@@ -86,6 +86,7 @@ coop project use docs
 
 # Create entities
 coop create task "Implement webhook pipeline"
+coop create task --title "Lock auth contract" --acceptance "Contract approved,Client mapping documented" --tests-required "Contract fixture test" --authority-ref docs/webapp-mvp-plan.md#auth
 coop create task --from IDEA-101 --ai
 coop create idea "Subscription page"
 coop create track --name "Backend" --profiles backend_team --max-wip 6

@@ -15,6 +15,17 @@ function stringify(value: unknown): string {
   return String(value);
 }
 
+function pushListSection(lines: string[], title: string, values?: string[]): void {
+  lines.push(`${title}:`);
+  if (!values || values.length === 0) {
+    lines.push("- none");
+    return;
+  }
+  for (const value of values) {
+    lines.push(`- ${value}`);
+  }
+}
+
 function loadComputedFromIndex(root: string, taskId: string): Record<string, unknown> | null {
   const indexPath = path.join(ensureCoopInitialized(root), ".index", "tasks.json");
   if (!fs.existsSync(indexPath)) {
@@ -89,11 +100,29 @@ function showTask(taskId: string): void {
     `Updated: ${task.updated}`,
     `File: ${path.relative(root, taskFile)}`,
     "",
+  ];
+
+  pushListSection(lines, "Acceptance", task.acceptance);
+  lines.push("");
+  pushListSection(lines, "Tests Required", task.tests_required);
+  lines.push("");
+  lines.push("Origin:");
+  if (!task.origin) {
+    lines.push("- none");
+  } else {
+    lines.push(`- Authority Refs: ${stringify(task.origin.authority_refs)}`);
+    lines.push(`- Derived Refs: ${stringify(task.origin.derived_refs)}`);
+    lines.push(`- Promoted From: ${stringify(task.origin.promoted_from)}`);
+    lines.push(`- Promoted To: ${stringify(task.origin.promoted_to)}`);
+    lines.push(`- Snapshot SHA256: ${task.origin.snapshot_sha256 ?? "-"}`);
+  }
+  lines.push(
+    "",
     "Body:",
     body || "-",
     "",
     "Computed:",
-  ];
+  );
 
   if (!computed) {
     lines.push(`index not built (${path.relative(root, path.join(coop, ".index", "tasks.json"))} missing)`);

@@ -75,6 +75,19 @@ function taskAcceptance(task: Task): string[] {
   return asStringArray(maybe) ?? [];
 }
 
+function taskTestsRequired(task: Task): string[] {
+  const maybe = asRecord(task).tests_required;
+  return asStringArray(maybe) ?? [];
+}
+
+function taskOriginRefs(task: Task): { authority_refs: string[]; derived_refs: string[] } {
+  const origin = asRecord(asRecord(task).origin);
+  return {
+    authority_refs: asStringArray(origin.authority_refs) ?? [],
+    derived_refs: asStringArray(origin.derived_refs) ?? [],
+  };
+}
+
 function collectRelatedArtifacts(task: Task, graph: TaskGraph): AgentContract["context"]["related_task_artifacts"] {
   const context = asRecord(task.execution?.context ?? {});
   const relatedTaskIds = dedupe(asStringArray(context.tasks) ?? []);
@@ -202,9 +215,12 @@ export function build_contract(task: Task, graph: TaskGraph, config: unknown): A
   const taskContextFiles = asStringArray(executionContext.files) ?? [];
   const taskContextTasks = asStringArray(executionContext.tasks) ?? [];
   const acceptance_criteria = taskAcceptance(task);
+  const tests_required = taskTestsRequired(task);
+  const origin_refs = taskOriginRefs(task);
   const related_task_artifacts = collectRelatedArtifacts(task, graph);
   const output_requirements = [
     ...DEFAULT_OUTPUT_REQUIREMENTS,
+    ...(tests_required.length > 0 ? tests_required.map((entry) => `Required test: ${entry}`) : []),
     ...(task.artifacts?.produces ?? []).map((artifact) => {
       if (artifact.path) {
         return `Produce ${artifact.type} artifact at ${artifact.path}`;
@@ -237,6 +253,9 @@ export function build_contract(task: Task, graph: TaskGraph, config: unknown): A
       files: taskContextFiles,
       tasks: taskContextTasks,
       acceptance_criteria,
+      tests_required,
+      authority_refs: origin_refs.authority_refs,
+      derived_refs: origin_refs.derived_refs,
       related_task_artifacts,
     },
     output_requirements,

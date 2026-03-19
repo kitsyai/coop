@@ -297,6 +297,14 @@ describe.sequential("CLI runtime", () => {
         "backend",
         "--priority",
         "p1",
+        "--acceptance",
+        "Task is shown in readiness list,Task carries planning refs",
+        "--tests-required",
+        "CLI integration test",
+        "--authority-ref",
+        "docs/webapp-mvp-plan.md#backend",
+        "--derived-ref",
+        "docs/refinements/backend.md#task",
       ]),
     );
     assertSuccess(
@@ -341,6 +349,12 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(await runInRepo(repoRoot, ["list", "ideas"]));
     assertSuccess(await runInRepo(repoRoot, ["list", "alias", "PAY*"]));
     assertSuccess(await runInRepo(repoRoot, ["show", "task", "PAY_UPI"]));
+    const shownTask = await runInRepo(repoRoot, ["show", "task", "PAY_UPI"]);
+    assertSuccess(shownTask);
+    expect(shownTask.output).toContain("Acceptance:");
+    expect(shownTask.output).toContain("Task is shown in readiness list");
+    expect(shownTask.output).toContain("Tests Required:");
+    expect(shownTask.output).toContain("docs/webapp-mvp-plan.md#backend");
     assertSuccess(await runInRepo(repoRoot, ["show", "idea", "IDEA-101"]));
     const runDry = await runInRepo(repoRoot, ["run", "task", "T-101", "--dry-run"]);
     assertSuccess(runDry);

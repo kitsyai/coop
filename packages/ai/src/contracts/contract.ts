@@ -26,6 +26,9 @@ export interface AgentContractContext {
   files: string[];
   tasks: string[];
   acceptance_criteria: string[];
+  tests_required: string[];
+  authority_refs: string[];
+  derived_refs: string[];
   related_task_artifacts: AgentContractRelatedArtifacts[];
 }
 

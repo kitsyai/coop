@@ -7,6 +7,7 @@ import type { ValidationError } from "./types";
 const ID_PATTERN = /^[A-Z0-9]+(?:-[A-Z0-9]+)+$/;
 const ALIAS_PATTERN = /^[A-Z0-9]+(?:[.-][A-Z0-9]+)*$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const SHA256_RE = /^[a-f0-9]{64}$/i;
 
 export interface StructuralValidationContext {
   filePath?: string;
@@ -25,6 +26,31 @@ function isIsoDate(value: string): boolean {
     return false;
   }
   return date.toISOString().slice(0, 10) === value;
+}
+
+function validateStringArrayField(
+  errors: ValidationError[],
+  field: string,
+  value: unknown,
+  options: { minLength?: number } = {},
+): void {
+  if (value === undefined) {
+    return;
+  }
+
+  if (!Array.isArray(value)) {
+    errors.push(error(field, `struct.${field}_array`, `Field '${field}' must be an array of strings.`));
+    return;
+  }
+
+  for (const entry of value) {
+    if (typeof entry !== "string" || entry.trim().length < (options.minLength ?? 1)) {
+      errors.push(
+        error(field, `struct.${field}_string`, `Field '${field}' entries must be non-empty strings.`),
+      );
+      return;
+    }
+  }
 }
 
 export function validateStructural(task: Task, context: StructuralValidationContext = {}): ValidationError[] {
@@ -102,6 +128,32 @@ export function validateStructural(task: Task, context: StructuralValidationCont
           continue;
         }
         seen.add(normalized);
+      }
+    }
+  }
+
+  validateStringArrayField(errors, "acceptance", task.acceptance);
+  validateStringArrayField(errors, "tests_required", task.tests_required);
+
+  if (task.origin !== undefined) {
+    if (!task.origin || typeof task.origin !== "object" || Array.isArray(task.origin)) {
+      errors.push(error("origin", "struct.origin_object", "Field 'origin' must be an object."));
+    } else {
+      validateStringArrayField(errors, "origin.authority_refs", task.origin.authority_refs);
+      validateStringArrayField(errors, "origin.derived_refs", task.origin.derived_refs);
+      validateStringArrayField(errors, "origin.promoted_from", task.origin.promoted_from);
+      validateStringArrayField(errors, "origin.promoted_to", task.origin.promoted_to);
+      if (
+        task.origin.snapshot_sha256 !== undefined &&
+        (typeof task.origin.snapshot_sha256 !== "string" || !SHA256_RE.test(task.origin.snapshot_sha256))
+      ) {
+        errors.push(
+          error(
+            "origin.snapshot_sha256",
+            "struct.origin_snapshot_sha256",
+            "Field 'origin.snapshot_sha256' must be a 64-character SHA-256 hex string.",
+          ),
+        );
       }
     }
   }

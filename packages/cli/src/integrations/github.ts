@@ -216,8 +216,23 @@ function extractAcceptanceCriteria(body: string): string[] {
   return items;
 }
 
+function extractTaskAcceptance(task: Task, markdownBody: string): string[] {
+  if (Array.isArray(task.acceptance) && task.acceptance.length > 0) {
+    return task.acceptance.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0);
+  }
+  return extractAcceptanceCriteria(markdownBody);
+}
+
+function extractTaskTests(task: Task): string[] {
+  if (!Array.isArray(task.tests_required)) {
+    return [];
+  }
+  return task.tests_required.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0);
+}
+
 function buildPrBody(task: Task, markdownBody: string): string {
-  const acceptance = extractAcceptanceCriteria(markdownBody);
+  const acceptance = extractTaskAcceptance(task, markdownBody);
+  const testsRequired = extractTaskTests(task);
   const lines = [
     `## COOP Task`,
     `- ID: ${task.id}`,
@@ -232,6 +247,22 @@ function buildPrBody(task: Task, markdownBody: string): string {
 
   if (acceptance.length > 0) {
     lines.push("", "## Acceptance Criteria", ...acceptance.map((item) => `- ${item}`));
+  }
+
+  if (testsRequired.length > 0) {
+    lines.push("", "## Tests Required", ...testsRequired.map((item) => `- ${item}`));
+  }
+
+  const authorityRefs = task.origin?.authority_refs ?? [];
+  const derivedRefs = task.origin?.derived_refs ?? [];
+  if (authorityRefs.length > 0 || derivedRefs.length > 0) {
+    lines.push("", "## Planning Refs");
+    if (authorityRefs.length > 0) {
+      lines.push(...authorityRefs.map((item) => `- Authority: ${item}`));
+    }
+    if (derivedRefs.length > 0) {
+      lines.push(...derivedRefs.map((item) => `- Derived: ${item}`));
+    }
   }
 
   return lines.join("\n");

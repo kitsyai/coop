@@ -64,6 +64,7 @@ Usage:
 coop create idea "Subscription page"
 coop create task "Implement subscription endpoint"
 coop create task --id PM-101 --title "Webhook ingestion" --track backend --priority p1
+coop create task --title "Lock auth contract" --acceptance "Contract approved,Client mapping documented" --tests-required "Contract fixture test" --authority-ref docs/webapp-mvp-plan.md#auth
 coop create task --from IDEA-101 --ai
 coop create track --name "Backend" --profiles backend_team --max-wip 6
 coop create delivery --name MVP --profiles backend_team --scope PM-101,PM-102 --target-date 2026-06-01
@@ -73,6 +74,7 @@ coop create delivery --name "Q2 Release" --commit --user lead-user
 Dependencies:
 - `coop create task --from ... --ai` needs AI provider config in `.coop/projects/<project.id>/config.yml`
 - `coop create delivery --commit` may require authorization config
+- `coop create task --acceptance/--tests-required/--authority-ref/--derived-ref` writes planning-grade task metadata directly into frontmatter
 
 ## Inspect Work
 
@@ -91,6 +93,12 @@ coop show idea IDEA-101
 coop show delivery MVP
 coop status --today 2026-03-19
 ```
+
+`coop show task` now renders:
+- acceptance criteria
+- tests required
+- authority/derived planning refs
+- task body plus computed readiness data
 
 ## Task Workflow
 

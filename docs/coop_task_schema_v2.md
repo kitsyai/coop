@@ -32,7 +32,7 @@ The task schema is governed by these constraints, in priority order:
 Each task is a Markdown file with YAML frontmatter:
 
 ```
-.coop/tasks/{id}.md
+.coop/projects/<project.id>/tasks/{id}.md
 ```
 
 Structure:
@@ -87,7 +87,7 @@ updated: 2026-03-06
 Unique identifier for this task across the repository. Format: `{prefix}-{number}` where prefix is configured in `.coop/config.yml` under `id_prefixes.task`.
 
 - Validation: Must match pattern `^[A-Z]+-\d+$`
-- Must be unique across all files in `.coop/tasks/`
+- Must be unique across all files in `.coop/projects/<project.id>/tasks/`
 - Must match the filename (without `.md` extension)
 - Once assigned, never changes. If a task is rewritten, it gets a new ID.
 
@@ -175,6 +175,21 @@ depends_on:
 tags: [storage, api, v1]
 
 delivery: MVP
+acceptance:
+  - "Wishlist items persist per user"
+  - "Ordered retrieval is preserved"
+tests_required:
+  - "Repository tests for storage operations"
+  - "Migration smoke test"
+origin:
+  authority_refs:
+    - docs/webapp-mvp-plan.md#phase-a
+  derived_refs:
+    - docs/refinements/wishlist.md#storage
+  promoted_from:
+    - IDEA-101
+  promoted_to: []
+  snapshot_sha256: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 ```
 
 ### Field Definitions
@@ -599,7 +614,7 @@ The validator runs in three contexts: `coop create task`, `coop validate`, and a
 
 | Rule | Error Level |
 |---|---|
-| `id` is unique across `.coop/tasks/` | Error |
+| `id` is unique across `.coop/projects/<project.id>/tasks/` | Error |
 | Each `depends_on` entry references an existing task | Error |
 | No cycles in dependency graph | Error |
 | `track` references an existing track file (or `unassigned`) | Warning |
@@ -680,6 +695,15 @@ interface TaskPlanning {
   depends_on?: string[];
   tags?: string[];
   delivery?: string | null;
+  acceptance?: string[];
+  tests_required?: string[];
+  origin?: {
+    authority_refs?: string[];
+    derived_refs?: string[];
+    promoted_from?: string[];
+    promoted_to?: string[];
+    snapshot_sha256?: string;
+  };
 }
 
 // Layer C — Estimation
@@ -813,6 +837,21 @@ depends_on:
   - PM-100
 tags: [storage, api, v1]
 delivery: MVP
+acceptance:
+  - "Wishlist items persist per user"
+  - "Ordered retrieval is preserved"
+tests_required:
+  - "Repository tests for storage operations"
+  - "Migration smoke test"
+origin:
+  authority_refs:
+    - docs/webapp-mvp-plan.md#phase-a
+  derived_refs:
+    - docs/refinements/wishlist.md#storage
+  promoted_from:
+    - IDEA-101
+  promoted_to: []
+  snapshot_sha256: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 
 # Layer C — Estimation & Resources
 complexity: small

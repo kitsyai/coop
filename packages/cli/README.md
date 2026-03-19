@@ -25,6 +25,7 @@ Current implemented command families:
 - `coop init [--name <name>] [--id <id>] [--aliases <csv>] [--yes]`
 - `coop project list|create|use|show`
 - `coop create task ...`
+- `coop create task --acceptance <csv> --tests-required <csv> --authority-ref <ref> --derived-ref <ref>`
 - `coop create task --from <idea> --ai`
 - `coop create idea ...`
 - `coop create track ...`

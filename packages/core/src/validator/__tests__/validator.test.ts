@@ -84,6 +84,34 @@ updated: 2026-03-06
     const issues = validateStructural(withUnknown);
     expect(issues.some((issue) => issue.field === "x_unknown")).toBe(false);
   });
+
+  it("validates planning-grade acceptance/tests/origin fields", () => {
+    const valid = baseTask({
+      acceptance: ["Contract captured"],
+      tests_required: ["Unit tests"],
+      origin: {
+        authority_refs: ["docs/webapp-mvp-plan.md#auth"],
+        derived_refs: ["docs/refinements/auth.md#contract"],
+        promoted_from: ["IDEA-101"],
+        promoted_to: ["AUTH-102"],
+        snapshot_sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      },
+    });
+    expect(validateStructural(valid)).toHaveLength(0);
+
+    const invalid = baseTask({
+      acceptance: ["", "Contract captured"],
+      tests_required: "unit" as unknown as string[],
+      origin: {
+        authority_refs: ["docs/webapp-mvp-plan.md#auth"],
+        snapshot_sha256: "not-a-sha",
+      },
+    });
+    const issues = validateStructural(invalid);
+    expect(issues.some((issue) => issue.rule === "struct.acceptance_string")).toBe(true);
+    expect(issues.some((issue) => issue.rule === "struct.tests_required_array")).toBe(true);
+    expect(issues.some((issue) => issue.rule === "struct.origin_snapshot_sha256")).toBe(true);
+  });
 });
 
 describe("12.2 referential validation", () => {
