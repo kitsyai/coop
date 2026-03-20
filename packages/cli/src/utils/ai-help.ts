@@ -2,6 +2,7 @@ import path from "node:path";
 
 type HelpFormat = "text" | "json" | "markdown";
 type PromptRigour = "strict" | "balanced" | "light";
+type HelpTopic = "state-transitions" | "artifacts" | "post-execution" | "selection" | "naming";
 
 type CommandEntry = {
   usage: string;
@@ -19,6 +20,7 @@ type AiHelpCatalog = {
   selection_rules: string[];
   workspace_rules: string[];
   allowed_lifecycle_commands: string[];
+  lifecycle_requirements: string[];
   unsupported_command_warnings: string[];
   artifact_policy: {
     config_key: string;
@@ -29,6 +31,7 @@ type AiHelpCatalog = {
   command_groups: CommandGroup[];
   provider_modes: Array<{ mode: string; values: string[]; notes: string }>;
   execution_model: string[];
+  post_execution_rules: string[];
 };
 
 const catalog: AiHelpCatalog = {
@@ -55,6 +58,12 @@ const catalog: AiHelpCatalog = {
     "coop cancel task <id>",
     "coop reopen task <id>",
     "coop transition task <id> <status>",
+  ],
+  lifecycle_requirements: [
+    "`coop start task <id>` moves a ready task into `in_progress`.",
+    "`coop review task <id>` requires the task to already be `in_progress` and moves it to `in_review`.",
+    "`coop complete task <id>` requires the task to already be `in_review` and moves it to `done`.",
+    "Do not call `coop complete task <id>` directly from `in_progress` unless COOP explicitly adds that transition later.",
   ],
   unsupported_command_warnings: [
     "Do not invent COOP commands such as `coop complete` when they are not present in `help-ai` output.",
@@ -147,7 +156,13 @@ const catalog: AiHelpCatalog = {
       name: "Execute And Integrate",
       description: "Hand execution to an AI provider or code-agent CLI and expose COOP through MCP/API.",
       commands: [
+        { usage: "coop help-ai --selection --format markdown", purpose: "Show the focused rules for deterministic task selection and workspace resolution." },
+        { usage: "coop help-ai --state-transitions --format json", purpose: "Show exact lifecycle commands, prerequisites, and warnings against invented transitions." },
+        { usage: "coop help-ai --artifacts --format markdown", purpose: "Show where contract-review, audit, and planning artifacts must be written." },
+        { usage: "coop help-ai --post-execution --format markdown", purpose: "Show what an agent must do after finishing the selected task." },
+        { usage: "coop help-ai --naming --format markdown", purpose: "Show naming guidance when IDs and naming templates matter." },
         { usage: "coop help-ai --initial-prompt --strict --repo C:/path/to/repo --delivery MVP --command coop.cmd", purpose: "Generate a strict agent bootstrap prompt for a repository and delivery." },
+        { usage: "coop help-ai --initial-prompt --rigour balanced --repo C:/path/to/repo --delivery MVP --command coop.cmd", purpose: "Generate the recommended balanced agent bootstrap prompt for day-to-day implementation work." },
         { usage: "coop config ai.provider codex_cli", purpose: "Use the installed Codex CLI as the execution/refinement backend." },
         { usage: "coop config ai.provider claude_cli", purpose: "Use the installed Claude CLI as the execution/refinement backend." },
         { usage: "coop config ai.provider gemini_cli", purpose: "Use the installed Gemini CLI as the execution/refinement backend." },
@@ -176,6 +191,11 @@ const catalog: AiHelpCatalog = {
     "Use `coop log --last --verbose` when command execution fails and the concise error points to a stack trace.",
     "If a workflow depends on stable human-readable IDs, inspect `coop naming` or `coop config id.naming` before creating items.",
   ],
+  post_execution_rules: [
+    "After completing the currently selected task, stop and wait instead of automatically selecting the next task.",
+    "Do not auto-start a second task in the same run unless the user explicitly asks you to continue.",
+    "If you changed task state in COOP, report the exact command used and the resulting new state before doing anything else.",
+  ],
 };
 
 export function getAiHelpCatalog(): AiHelpCatalog {
@@ -190,6 +210,117 @@ type InitialPromptOptions = {
   rigour?: PromptRigour;
   artifactsDir?: string;
 };
+
+function renderTopicPayload(topic: HelpTopic): Record<string, unknown> {
+  if (topic === "state-transitions") {
+    return {
+      topic,
+      allowed_lifecycle_commands: catalog.allowed_lifecycle_commands,
+      lifecycle_requirements: catalog.lifecycle_requirements,
+      warnings: catalog.unsupported_command_warnings,
+    };
+  }
+  if (topic === "artifacts") {
+    return {
+      topic,
+      artifact_policy: catalog.artifact_policy,
+    };
+  }
+  if (topic === "post-execution") {
+    return {
+      topic,
+      post_execution_rules: catalog.post_execution_rules,
+    };
+  }
+  if (topic === "selection") {
+    return {
+      topic,
+      selection_rules: catalog.selection_rules,
+      workspace_rules: catalog.workspace_rules,
+    };
+  }
+  return {
+    topic,
+    naming_guidance: [
+      "Use `coop naming` to inspect the current naming template and token behavior.",
+      "Use `coop naming preview \"<title>\"` before creating a new idea, task, or delivery if predictable IDs matter.",
+      "Use `coop config id.naming ...` to override the default semantic naming template.",
+    ],
+  };
+}
+
+export function renderAiHelpTopic(format: HelpFormat, topic: HelpTopic): string {
+  const payload = renderTopicPayload(topic);
+  if (format === "json") {
+    return `${JSON.stringify(payload, null, 2)}\n`;
+  }
+
+  const lines: string[] = [];
+  const bullet = (value: string): string => `- ${value}`;
+  const title = topic
+    .split("-")
+    .map((part) => part.slice(0, 1).toUpperCase() + part.slice(1))
+    .join(" ");
+  lines.push(format === "markdown" ? `# COOP AI Help: ${title}` : `COOP AI Help: ${title}`, "");
+
+  if (topic === "state-transitions") {
+    lines.push(format === "markdown" ? "## Allowed Lifecycle Commands" : "Allowed Lifecycle Commands");
+    for (const item of catalog.allowed_lifecycle_commands) {
+      lines.push(bullet(`\`${item}\``));
+    }
+    lines.push("");
+    lines.push(format === "markdown" ? "## Lifecycle Requirements" : "Lifecycle Requirements");
+    for (const item of catalog.lifecycle_requirements) {
+      lines.push(bullet(item));
+    }
+    lines.push("");
+    lines.push(format === "markdown" ? "## Warnings" : "Warnings");
+    for (const item of catalog.unsupported_command_warnings) {
+      lines.push(bullet(item));
+    }
+    lines.push("");
+    return `${lines.join("\n")}\n`;
+  }
+
+  if (topic === "artifacts") {
+    lines.push(bullet(`Config key: \`${catalog.artifact_policy.config_key}\``));
+    lines.push(bullet(`Default dir: \`${catalog.artifact_policy.default_dir}\``));
+    lines.push(bullet(`Required for: ${catalog.artifact_policy.required_for.join(", ")}`));
+    for (const item of catalog.artifact_policy.guidance) {
+      lines.push(bullet(item));
+    }
+    lines.push("");
+    return `${lines.join("\n")}\n`;
+  }
+
+  if (topic === "post-execution") {
+    for (const item of catalog.post_execution_rules) {
+      lines.push(bullet(item));
+    }
+    lines.push("");
+    return `${lines.join("\n")}\n`;
+  }
+
+  if (topic === "selection") {
+    lines.push(format === "markdown" ? "## Selection Rules" : "Selection Rules");
+    for (const item of catalog.selection_rules) {
+      lines.push(bullet(item));
+    }
+    lines.push("");
+    lines.push(format === "markdown" ? "## Workspace Rules" : "Workspace Rules");
+    for (const item of catalog.workspace_rules) {
+      lines.push(bullet(item));
+    }
+    lines.push("");
+    return `${lines.join("\n")}\n`;
+  }
+
+  for (const item of renderTopicPayload("naming").naming_guidance as string[]) {
+    lines.push(bullet(item));
+  }
+  lines.push("");
+  return `${lines.join("\n")}\n`;
+}
 
 function normalizeRepoPath(repoPath?: string): string {
   return repoPath ? path.resolve(repoPath) : process.cwd();
@@ -238,10 +369,16 @@ function renderInitialPrompt(options: InitialPromptOptions = {}): string {
     "",
     "Rules:",
     "- Learn COOP capabilities from `coop help-ai` before proposing commands.",
+    `- If you are unsure how to pick work, run \`${commandName} help-ai --selection --format markdown\`.`,
+    `- If you are unsure about lifecycle changes, run \`${commandName} help-ai --state-transitions --format markdown\`.`,
+    `- If you are unsure where artifacts should go, run \`${commandName} help-ai --artifacts --format markdown\`.`,
+    `- If you are unsure whether to continue after a task, run \`${commandName} help-ai --post-execution --format markdown\`.`,
     "- Use only commands that actually exist in COOP. Do not invent command names.",
     "- Do not reprioritize work outside COOP unless the user explicitly overrides it.",
     "- Select only the first ready task from the COOP readiness output.",
     "- Inspect the selected task with `coop show task <id>` before implementation.",
+    "- Do not create, edit, move, or normalize files directly inside `.coop/`; use COOP commands, MCP, or API surfaces so COOP remains the canonical writer.",
+    "- Respect lifecycle prerequisites: use `coop review task <id>` before `coop complete task <id>`; do not complete directly from `in_progress`.",
     `- Write any contract-review, audit, or planning artifact under \`${artifactsDir}\` unless the user explicitly chooses another location.`,
   ];
 
@@ -250,11 +387,13 @@ function renderInitialPrompt(options: InitialPromptOptions = {}): string {
       "- Before mentioning a COOP command, verify the exact command name from `coop help-ai --format json`.",
       "- If a needed workflow is not supported by an exact COOP command, say that explicitly instead of inventing one.",
       "- Do not switch to another task unless COOP state changes or the user explicitly redirects you.",
+      "- After executing or completing the selected task, stop and wait for user confirmation before picking another task.",
     );
   } else if (rigour === "balanced") {
     lines.push(
       "- Prefer exact COOP commands from `coop help-ai --format json` when describing next actions.",
       "- If COOP lacks a named command for a desired action, state the limitation plainly.",
+      "- After finishing the selected task, report the resulting COOP state before proposing follow-up work.",
     );
   } else {
     lines.push("- Keep COOP as the authority for task selection and lifecycle state.");
@@ -305,6 +444,12 @@ export function renderAiHelp(format: HelpFormat): string {
   }
   lines.push("");
 
+  lines.push(format === "markdown" ? "## Lifecycle Requirements" : "Lifecycle Requirements");
+  for (const item of catalog.lifecycle_requirements) {
+    lines.push(bullet(item));
+  }
+  lines.push("");
+
   lines.push(format === "markdown" ? "## Unsupported / Invented Command Warnings" : "Unsupported / Invented Command Warnings");
   for (const item of catalog.unsupported_command_warnings) {
     lines.push(bullet(item));
@@ -338,6 +483,12 @@ export function renderAiHelp(format: HelpFormat): string {
 
   lines.push(format === "markdown" ? "## Execution Model" : "Execution Model");
   for (const item of catalog.execution_model) {
+    lines.push(bullet(item));
+  }
+  lines.push("");
+
+  lines.push(format === "markdown" ? "## Post-Execution Rules" : "Post-Execution Rules");
+  for (const item of catalog.post_execution_rules) {
     lines.push(bullet(item));
   }
   lines.push("");

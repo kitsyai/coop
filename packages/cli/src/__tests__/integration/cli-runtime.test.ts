@@ -693,11 +693,39 @@ describe.sequential("CLI runtime", () => {
     const parsed = JSON.parse(json.stdout) as {
       command_groups: Array<{ name: string }>;
       allowed_lifecycle_commands: string[];
+      lifecycle_requirements: string[];
       artifact_policy: { config_key: string; default_dir: string };
+      post_execution_rules: string[];
     };
     expect(parsed.command_groups.some((group) => group.name === "Execute And Integrate")).toBe(true);
     expect(parsed.allowed_lifecycle_commands).toContain("coop complete task <id>");
+    expect(parsed.lifecycle_requirements.some((entry) => entry.includes("requires the task to already be `in_review`"))).toBe(true);
     expect(parsed.artifact_policy.config_key).toBe("artifacts.dir");
+    expect(parsed.post_execution_rules.some((entry) => entry.includes("stop and wait"))).toBe(true);
+
+    const transitions = await runInRepo(repoRoot, ["help-ai", "--state-transitions", "--format", "json"]);
+    assertSuccess(transitions);
+    const parsedTransitions = JSON.parse(transitions.stdout) as {
+      topic: string;
+      allowed_lifecycle_commands: string[];
+      lifecycle_requirements: string[];
+      warnings: string[];
+    };
+    expect(parsedTransitions.topic).toBe("state-transitions");
+    expect(parsedTransitions.allowed_lifecycle_commands).toContain("coop complete task <id>");
+    expect(parsedTransitions.lifecycle_requirements.some((entry) => entry.includes("in_review"))).toBe(true);
+    expect(parsedTransitions.warnings.some((entry) => entry.includes("Quote exact COOP command names"))).toBe(true);
+
+    const artifacts = await runInRepo(repoRoot, ["help-ai", "--artifacts", "--format", "markdown"]);
+    assertSuccess(artifacts);
+    expect(artifacts.output).toContain("COOP AI Help: Artifacts");
+    expect(artifacts.output).toContain("Config key: `artifacts.dir`");
+    expect(artifacts.output).toContain("Do not invent ad hoc artifact paths");
+
+    const postExecution = await runInRepo(repoRoot, ["help-ai", "--post-execution"]);
+    assertSuccess(postExecution);
+    expect(postExecution.output).toContain("COOP AI Help: Post Execution");
+    expect(postExecution.output).toContain("Do not auto-start a second task");
 
     const prompt = await runInRepo(repoRoot, [
       "help-ai",
@@ -716,7 +744,14 @@ describe.sequential("CLI runtime", () => {
     expect(prompt.output).toContain("coop.cmd graph next --delivery MVP");
     expect(prompt.output).toContain("Artifact directory: docs/agent-artifacts");
     expect(prompt.output).toContain("Write any contract-review, audit, or planning artifact under `docs/agent-artifacts`");
+    expect(prompt.output).toContain("coop.cmd help-ai --selection --format markdown");
+    expect(prompt.output).toContain("coop.cmd help-ai --state-transitions --format markdown");
+    expect(prompt.output).toContain("coop.cmd help-ai --artifacts --format markdown");
+    expect(prompt.output).toContain("coop.cmd help-ai --post-execution --format markdown");
+    expect(prompt.output).toContain("Do not create, edit, move, or normalize files directly inside `.coop/`");
     expect(prompt.output).toContain("Do not switch to another task unless COOP state changes");
+    expect(prompt.output).toContain("use `coop review task <id>` before `coop complete task <id>`");
+    expect(prompt.output).toContain("stop and wait for user confirmation before picking another task");
   });
 
   it("supports lifecycle shortcut commands for task transitions", async () => {

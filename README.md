@@ -42,9 +42,20 @@ For AI-oriented capability discovery:
 coop help-ai
 coop help-ai --format json
 coop help-ai --format markdown
+coop help-ai --selection --format markdown
+coop help-ai --state-transitions --format json
+coop help-ai --artifacts --format markdown
+coop help-ai --post-execution --format markdown
 coop help-ai --initial-prompt --strict --repo C:/path/to/repo --delivery MVP --command coop.cmd
+coop help-ai --initial-prompt --rigour balanced --repo C:/path/to/repo --delivery MVP --command coop.cmd
 coop config artifacts.dir docs/agent-artifacts
 ```
+
+Agent workflow notes:
+- `coop complete task <id>` is not a shortcut from `in_progress`; agents should move a task through `coop review task <id>` first.
+- balanced initial prompts are the recommended default for normal implementation sessions.
+- when an agent is unsure about selection, lifecycle, artifact placement, or what to do after finishing a task, it should call the focused `help-ai` topic command instead of guessing.
+- strict initial prompts now instruct agents to stop after finishing the selected task and wait instead of auto-picking follow-up work.
 
 Windows note:
 - PowerShell may resolve global npm CLIs to the generated `.ps1` shim first.
@@ -159,6 +170,11 @@ coop view capacity
 coop ui
 coop run task PM-100 --dry-run
 coop run task PM-100
+coop help-ai --selection --format markdown
+coop help-ai --state-transitions --format json
+coop help-ai --artifacts --format markdown
+coop help-ai --post-execution --format markdown
+coop help-ai --initial-prompt --rigour balanced --repo C:/path/to/repo --delivery MVP --command coop.cmd
 cat refinement.yml | coop apply draft --stdin
 coop serve --port 3847
 

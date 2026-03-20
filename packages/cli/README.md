@@ -23,9 +23,20 @@ For AI-oriented command discovery:
 coop help-ai
 coop help-ai --format json
 coop help-ai --format markdown
+coop help-ai --selection --format markdown
+coop help-ai --state-transitions --format json
+coop help-ai --artifacts --format markdown
+coop help-ai --post-execution --format markdown
 coop help-ai --initial-prompt --strict --repo C:/path/to/repo --delivery MVP --command coop.cmd
+coop help-ai --initial-prompt --rigour balanced --repo C:/path/to/repo --delivery MVP --command coop.cmd
 coop config artifacts.dir docs/agent-artifacts
 ```
+
+Agent contract notes:
+- `coop complete task <id>` requires the task to already be in `in_review`.
+- balanced initial prompts are the recommended default for normal implementation sessions.
+- if an agent is unsure about selection, transitions, artifacts, or whether it should continue, it should call the matching focused `help-ai` topic command instead of guessing.
+- strict initial prompts tell agents to stop after completing the selected task instead of auto-picking another one.
 
 On Windows PowerShell, the global npm install may resolve `coop` to `coop.ps1` first. If an agent or CI shell hits execution-policy issues, use `coop.cmd` explicitly.
 

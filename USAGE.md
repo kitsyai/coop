@@ -16,7 +16,12 @@ Install patterns:
 npm i -g @kitsy/coop
 coop --help
 coop help-ai --format json
+coop help-ai --selection --format markdown
+coop help-ai --state-transitions --format json
+coop help-ai --artifacts --format markdown
+coop help-ai --post-execution --format markdown
 coop help-ai --initial-prompt --strict --repo C:/path/to/repo --delivery MVP --command coop.cmd
+coop help-ai --initial-prompt --rigour balanced --repo C:/path/to/repo --delivery MVP --command coop.cmd
 
 # local in a repo
 pnpm add -D @kitsy/coop
@@ -151,8 +156,13 @@ Dependencies:
 - `coop pick task` selects the top ready task, optionally claims it, and transitions it to `in_progress`
 - `coop start task [id]` starts the provided task or the top ready task when no id is given
 - `coop review|complete|block|unblock|cancel|reopen task <id>` are DX-friendly lifecycle aliases over the same task state machine used by `coop transition task`
+- `coop complete task <id>` still requires the task to already be in `in_review`; it does not bypass the normal review gate from `in_progress`
 - advisory authorization uses `.coop/projects/<project.id>/config.yml -> authorization`
 - plugin side effects use `.coop/projects/<project.id>/plugins/*.yml`
+
+Agent execution note:
+- after completing the selected task, agents should stop and report resulting COOP state instead of auto-picking the next task unless the user explicitly asks them to continue
+- if an agent is unsure about state transitions, artifact placement, task selection, or whether it should continue, it should call the focused `coop help-ai` topic command instead of guessing
 
 ## Graph And Planning
 
@@ -241,6 +251,23 @@ Dependencies:
 - provider-backed AI requires env vars such as `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `GEMINI_API_KEY`
 - CLI-backed AI uses installed/authenticated `codex`, `claude`, or `gemini` binaries on the local machine
 - `artifacts.dir` controls where agent-produced contract reviews, audit notes, and similar artifacts should be written; default is `docs`
+
+Human + agent help surface:
+```bash
+coop help-ai --selection --format markdown
+coop help-ai --state-transitions --format json
+coop help-ai --artifacts --format markdown
+coop help-ai --post-execution --format markdown
+coop help-ai --naming --format markdown
+coop help-ai --initial-prompt --rigour balanced --repo C:/path/to/repo --delivery MVP --command coop.cmd
+```
+
+Use these focused commands when:
+- you need deterministic task-picking rules
+- you need exact lifecycle prerequisites and commands
+- you need the configured artifact directory and artifact policy
+- you need to know whether the agent should stop or continue after a task
+- you need naming guidance before creating new entities
 
 ## Index And Migration
 
