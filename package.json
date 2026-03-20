@@ -8,6 +8,8 @@
     "typecheck": "pnpm -r --filter ./packages/* run typecheck",
     "lint": "eslint . --ext .ts --max-warnings 0",
     "test": "vitest run",
+    "publish:all": "node scripts/publish-ordered.mjs",
+    "publish:dry-run": "node scripts/publish-ordered.mjs --dry-run",
     "bench:phase2": "pnpm --filter @kitsy/coop-core run build && node packages/core/src/__benchmarks__/run-phase2.mjs",
     "bench:phase5": "pnpm --filter @kitsy/coop-core run build && node packages/core/src/__benchmarks__/run-phase5.mjs"
   },
