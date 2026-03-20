@@ -17,6 +17,7 @@ import { registerLifecycleCommands } from "./commands/lifecycle";
 import { registerListCommand } from "./commands/list";
 import { registerLogCommand } from "./commands/log";
 import { registerMigrateCommand } from "./commands/migrate";
+import { registerNamingCommand } from "./commands/naming";
 import { registerPlanCommand } from "./commands/plan";
 import { registerProjectCommand } from "./commands/project";
 import { registerRefineCommand } from "./commands/refine";
@@ -82,6 +83,7 @@ export function createProgram(): Command {
   registerLogCommand(program);
   registerLifecycleCommands(program);
   registerMigrateCommand(program);
+  registerNamingCommand(program);
   registerPlanCommand(program);
   registerProjectCommand(program);
   registerRefineCommand(program);

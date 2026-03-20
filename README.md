@@ -97,11 +97,13 @@ pnpm test
 # Workspace bootstrap
 coop init
 coop init --yes
-coop init --name "Web App" --id webapp --aliases heypkv,frontend
+coop init --name "Web App" --id webapp --aliases heypkv,frontend --naming "<TYPE>-<TITLE16>-<SEQ>"
 coop project list
 coop project show
 coop project create docs --name "Docs"
 coop project use docs
+coop naming
+coop naming preview "Natural-language COOP command recommender"
 
 # Create entities
 coop create task "Implement webhook pipeline"
@@ -195,8 +197,11 @@ coop transition task PAY_UPI in_progress
 coop config index.data yaml
 coop config index.data json
 
-# Customize ID naming template
-coop config id.naming "<TYPE>-<USER>-<YYMMDD>-<RAND>"
+# Inspect and customize ID naming
+coop naming
+coop naming preview "Natural-language COOP command recommender"
+coop config id.naming "<TYPE>-<TITLE16>-<SEQ>"
+coop config id.naming "<TYPE>-<TITLE24>"
 coop config id.naming "<TRACK>-<SEQ>"
 coop config project.name "Payments Platform"
 coop config project.id payments-platform

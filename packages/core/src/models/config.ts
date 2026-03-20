@@ -13,6 +13,10 @@ export interface CoopConfig {
     delivery?: string;
     run?: string;
   };
+  id?: {
+    naming?: string;
+    seq_padding?: number;
+  };
   defaults?: {
     task?: {
       type?: TaskType;

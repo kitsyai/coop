@@ -307,7 +307,7 @@ describe("Phase 1 E2E", () => {
       const ideaFilePath = path.join(ideaDir, ideaFiles[0] ?? "");
       const ideaContent = fs.readFileSync(ideaFilePath, "utf8");
       expect(ideaContent).toMatch(/title:\s*["']?subscribe page["']?/);
-      expect(ideaFiles[0]).toMatch(/^IDEA-[A-Z0-9]+-\d{6}-[A-Z0-9]+\.md$/);
+      expect(ideaFiles[0]).toBe("IDEA-SUBS-PAGE-1.md");
     } finally {
       fs.rmSync(tempRoot, { recursive: true, force: true });
     }
@@ -439,6 +439,7 @@ describe("Phase 1 E2E", () => {
       ]);
       assertSuccess(init);
       expect(init.output).toContain("Project: webapp");
+      expect(init.output).toContain("ID naming: <TYPE>-<TITLE16>-<SEQ>");
 
       const projectRoot = coopProjectDir(tempRoot);
       const config = fs.readFileSync(path.join(projectRoot, "config.yml"), "utf8");
@@ -451,7 +452,7 @@ describe("Phase 1 E2E", () => {
     }
   });
 
-  it("uses distributed non-sequential task IDs by default", () => {
+  it("uses semantic title-based task IDs by default", () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-id-strategy-"));
     try {
       const init = runCoop(tempRoot, ["init"]);
@@ -466,10 +467,32 @@ describe("Phase 1 E2E", () => {
 
       const ids = taskFiles.map((entry) => entry.replace(/\.md$/i, ""));
       expect(new Set(ids).size).toBe(2);
-      for (const id of ids) {
-        expect(id).toMatch(/^TASK-[A-Z0-9]+-\d{6}-[A-Z0-9]+$/);
-        expect(id).not.toMatch(/^TASK-\d+$/);
-      }
+      expect(ids).toContain("TASK-FIRS-TASK-1");
+      expect(ids).toContain("TASK-SECO-TASK-1");
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("explains naming templates and previews semantic IDs", () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-naming-"));
+    try {
+      assertSuccess(runCoop(tempRoot, ["init", "--yes"]));
+
+      const naming = runCoop(tempRoot, ["naming"]);
+      assertSuccess(naming);
+      expect(naming.output).toContain("Current template: <TYPE>-<TITLE16>-<SEQ>");
+      expect(naming.output).toContain("Preview (<TYPE>-<TITLE16>-<SEQ>): IDEA-NATU-LANG-COOP-1");
+
+      const preview = runCoop(tempRoot, [
+        "naming",
+        "preview",
+        "Natural-language COOP command recommender",
+        "--entity",
+        "idea",
+      ]);
+      assertSuccess(preview);
+      expect(preview.output.trim()).toBe("IDEA-NATU-LANG-COOP-1");
     } finally {
       fs.rmSync(tempRoot, { recursive: true, force: true });
     }

@@ -73,7 +73,7 @@ Default:
 
 ```yaml
 id:
-  naming: "<TYPE>-<USER>-<YYMMDD>-<RAND>"
+  naming: "<TYPE>-<TITLE16>-<SEQ>"
   seq_padding: 0
 ```
 

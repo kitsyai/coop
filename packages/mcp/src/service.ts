@@ -162,7 +162,7 @@ function renderIdTemplate(root: string, existingIds: string[], input: CreateTask
   const track = sanitizeIdPart(input.track ?? "UNASSIGNED", "UNASSIGNED", 16);
   const status = sanitizeIdPart(input.status ?? "TODO", "TODO", 16);
   const type = sanitizeIdPart(input.type ?? "TASK", "TASK", 16);
-  const template = config.id?.naming?.trim() || "<TYPE>-<USER>-<YYMMDD>-<RAND>";
+  const template = config.id?.naming?.trim() || "<TYPE>-<TITLE16>";
   const seqPadding = Number.isInteger(config.id?.seq_padding) ? Number(config.id?.seq_padding) : 0;
 
   const base = template.replace(/<([^>]+)>/g, (_, rawToken: string) => {

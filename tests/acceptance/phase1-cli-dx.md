@@ -66,5 +66,5 @@ Automated by:
 
 - `packages/cli/src/__tests__/e2e/phase1.test.ts`
   - `supports short create commands with positional title and defaults`
-  - `uses distributed non-sequential task IDs by default`
+  - `uses semantic title-based task IDs by default`
   - `prints concise errors and stores stack traces in log`

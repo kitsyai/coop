@@ -77,9 +77,12 @@ const catalog: AiHelpCatalog = {
       description: "Initialize and select the active COOP project.",
       commands: [
         { usage: "coop init --yes", purpose: "Initialize a COOP workspace with repo-name defaults." },
+        { usage: "coop init --naming <TYPE>-<TITLE16>-<SEQ>", purpose: "Initialize a workspace with an explicit ID naming template." },
         { usage: "coop project list", purpose: "List projects in the current workspace." },
         { usage: "coop project show", purpose: "Show the active project id, name, path, and layout." },
         { usage: "coop project use <id>", purpose: "Switch the active project in a multi-project workspace." },
+        { usage: "coop naming", purpose: "Explain the current naming template, tokens, and examples." },
+        { usage: "coop naming preview \"Natural-language COOP command recommender\"", purpose: "Preview a semantic ID before creating an item." },
       ],
     },
     {
@@ -171,6 +174,7 @@ const catalog: AiHelpCatalog = {
     "Agents or services may send drafts through files or stdin, but COOP owns canonical writes.",
     "Use `coop create ... --from-file|--stdin` and `coop apply draft` instead of editing `.coop` task or idea files directly.",
     "Use `coop log --last --verbose` when command execution fails and the concise error points to a stack trace.",
+    "If a workflow depends on stable human-readable IDs, inspect `coop naming` or `coop config id.naming` before creating items.",
   ],
 };
 

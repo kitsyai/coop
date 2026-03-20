@@ -5,6 +5,7 @@ import { CURRENT_SCHEMA_VERSION, write_schema_version } from "@kitsy/coop-core";
 import type { Command } from "commander";
 
 import {
+  DEFAULT_ID_NAMING_TEMPLATE,
   coopWorkspaceDir,
   listProjects,
   readWorkspaceConfig,
@@ -46,7 +47,7 @@ linked_tasks: []
 What problem are you solving?
 `;
 
-const PROJECT_CONFIG_TEMPLATE = (projectId: string, projectName: string) => `version: 2
+const PROJECT_CONFIG_TEMPLATE = (projectId: string, projectName: string, namingTemplate: string) => `version: 2
 project:
   name: "${projectName}"
   id: "${projectId}"
@@ -59,7 +60,7 @@ id_prefixes:
   run: "RUN"
 
 id:
-  naming: "<TYPE>-<USER>-<YYMMDD>-<RAND>"
+  naming: ${JSON.stringify(namingTemplate)}
   seq_padding: 0
 
 defaults:
@@ -142,14 +143,14 @@ function normalizeProjectId(value: string): string {
     .replace(/-+/g, "-");
 }
 
-function createProject(root: string, projectId: string, projectName: string): string {
+function createProject(root: string, projectId: string, projectName: string, namingTemplate = DEFAULT_ID_NAMING_TEMPLATE): string {
   const workspaceDir = coopWorkspaceDir(root);
   const projectRoot = path.join(workspaceDir, "projects", projectId);
   ensureDir(path.join(workspaceDir, "projects"));
   for (const dir of PROJECT_DIRS) {
     ensureDir(path.join(projectRoot, dir));
   }
-  writeIfMissing(path.join(projectRoot, "config.yml"), PROJECT_CONFIG_TEMPLATE(projectId, projectName));
+  writeIfMissing(path.join(projectRoot, "config.yml"), PROJECT_CONFIG_TEMPLATE(projectId, projectName, namingTemplate));
   if (!fs.existsSync(path.join(projectRoot, "schema-version"))) {
     write_schema_version(projectRoot, CURRENT_SCHEMA_VERSION);
   }
@@ -220,7 +221,8 @@ export function registerProjectCommand(program: Command): void {
     .description("Create a new COOP project in the current workspace")
     .argument("<id>", "Project id")
     .option("--name <name>", "Project display name")
-    .action((id: string, options: { name?: string }) => {
+    .option("--naming <template>", "ID naming template (default: <TYPE>-<TITLE16>-<SEQ>)")
+    .action((id: string, options: { name?: string; naming?: string }) => {
       const root = resolveRepoRoot();
       const projectId = normalizeProjectId(id);
       if (!projectId) {
@@ -231,7 +233,7 @@ export function registerProjectCommand(program: Command): void {
         throw new Error(`Project '${projectId}' already exists.`);
       }
       const projectName = options.name?.trim() || repoDisplayName(root);
-      const projectRoot = createProject(root, projectId, projectName);
+      const projectRoot = createProject(root, projectId, projectName, options.naming?.trim() || DEFAULT_ID_NAMING_TEMPLATE);
       const workspace = readWorkspaceConfig(root);
       writeWorkspaceConfig(root, {
         ...workspace,

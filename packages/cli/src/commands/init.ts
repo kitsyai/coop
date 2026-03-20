@@ -10,6 +10,7 @@ import type { Command } from "commander";
 import { installPreCommitHook } from "../hooks/pre-commit";
 import { installPostMergeHook } from "../hooks/post-merge-validate";
 import {
+  DEFAULT_ID_NAMING_TEMPLATE,
   coopWorkspaceDir,
   repoDisplayName,
   repoIdentityId,
@@ -22,6 +23,7 @@ type InitOptions = {
   name?: string;
   id?: string;
   aliases?: string;
+  naming?: string;
   yes?: boolean;
   interactive?: boolean;
 };
@@ -30,6 +32,7 @@ type InitProjectIdentity = {
   projectName: string;
   projectId: string;
   projectAliases: string[];
+  namingTemplate: string;
 };
 
 function normalizeProjectId(value: string): string {
@@ -68,7 +71,12 @@ function aliasesYaml(aliases: string[]): string {
   return `\n${aliases.map((alias) => `    - "${alias}"`).join("\n")}`;
 }
 
-function buildProjectConfig(projectId: string, projectName: string, projectAliases: string[]): string {
+function buildProjectConfig(
+  projectId: string,
+  projectName: string,
+  projectAliases: string[],
+  namingTemplate: string,
+): string {
   return `version: 2
 project:
   name: ${JSON.stringify(projectName)}
@@ -82,7 +90,7 @@ id_prefixes:
   run: "RUN"
 
 id:
-  naming: "<TYPE>-<USER>-<YYMMDD>-<RAND>"
+  naming: ${JSON.stringify(namingTemplate)}
   seq_padding: 0
 
 defaults:
@@ -299,10 +307,13 @@ async function promptInitIdentity(root: string, options: InitOptions): Promise<I
     }
 
     const aliasesInput = options.aliases !== undefined ? options.aliases : await ask("Aliases (csv, optional)", "");
+    const namingTemplate =
+      options.naming?.trim() || (await ask("ID naming template", DEFAULT_ID_NAMING_TEMPLATE));
     return {
       projectName,
       projectId,
       projectAliases: parseAliases(aliasesInput),
+      namingTemplate,
     };
   } finally {
     rl.close();
@@ -314,6 +325,7 @@ async function resolveInitIdentity(root: string, options: InitOptions): Promise<
   const fallbackName = options.name?.trim() || defaultName;
   const fallbackId = normalizeProjectId(options.id?.trim() || fallbackName) || repoIdentityId(root);
   const fallbackAliases = parseAliases(options.aliases);
+  const fallbackNaming = options.naming?.trim() || DEFAULT_ID_NAMING_TEMPLATE;
   const interactive = Boolean(options.interactive || (!options.yes && input.isTTY && output.isTTY));
 
   if (interactive) {
@@ -324,6 +336,7 @@ async function resolveInitIdentity(root: string, options: InitOptions): Promise<
     projectName: fallbackName,
     projectId: fallbackId,
     projectAliases: fallbackAliases,
+    namingTemplate: fallbackNaming,
   };
 }
 
@@ -334,6 +347,7 @@ export function registerInitCommand(program: Command): void {
     .option("--name <name>", "Project display name")
     .option("--id <id>", "Project id")
     .option("--aliases <csv>", "Comma-separated project aliases")
+    .option("--naming <template>", "ID naming template (default: <TYPE>-<TITLE16>-<SEQ>)")
     .option("-y, --yes", "Use defaults without prompting")
     .option("--interactive", "Prompt for missing project identity values")
     .action(async (options: InitOptions) => {
@@ -366,7 +380,7 @@ export function registerInitCommand(program: Command): void {
 
       writeIfMissing(
         path.join(projectRoot, "config.yml"),
-        buildProjectConfig(projectId, identity.projectName, identity.projectAliases),
+        buildProjectConfig(projectId, identity.projectName, identity.projectAliases, identity.namingTemplate),
       );
       if (!fs.existsSync(path.join(projectRoot, "schema-version"))) {
         write_schema_version(projectRoot, CURRENT_SCHEMA_VERSION);
@@ -391,6 +405,7 @@ export function registerInitCommand(program: Command): void {
       console.log(`- Project: ${project.id} (${path.relative(root, project.root)})`);
       console.log(`- Name: ${identity.projectName}`);
       console.log(`- Aliases: ${identity.projectAliases.length > 0 ? identity.projectAliases.join(", ") : "(none)"}`);
+      console.log(`- ID naming: ${identity.namingTemplate}`);
       console.log(`- ${preCommitHook.message}`);
       if (preCommitHook.installed) {
         console.log(`- Hook: ${path.relative(root, preCommitHook.hookPath)}`);

@@ -35,8 +35,10 @@ COOP v2 stores project data under `.coop/projects/<project.id>/...` and keeps wo
 
 Current implemented command families:
 - `coop`
-- `coop init [--name <name>] [--id <id>] [--aliases <csv>] [--yes]`
+- `coop init [--name <name>] [--id <id>] [--aliases <csv>] [--naming <template>] [--yes]`
 - `coop project list|create|use|show`
+- `coop naming`
+- `coop naming preview <title> [--template <template>]`
 - `coop create task ...`
 - `coop create task --acceptance <csv> --tests-required <csv> --authority-ref <ref> --derived-ref <ref>`
 - `coop create task --from-file <path> | --stdin`
@@ -75,7 +77,8 @@ Current implemented command families:
 - `coop alias ...`
 - `coop list alias [pattern]`
 - `coop config index.data yaml|json`
-- `coop config id.naming "<TYPE>-<USER>-<YYMMDD>-<RAND>"`
+- `coop config id.naming "<TYPE>-<TITLE16>-<SEQ>"`
+- `coop config id.naming "<TYPE>-<TITLE24>"`
 - `coop config project.name <name>`
 - `coop config project.id <id>`
 - `coop config project.aliases <csv>`
@@ -92,6 +95,7 @@ Known limitations:
 - Plugin runtime supports manifest triggers under `.coop/projects/<project.id>/plugins/*.yml` (webhook + console + `github_pr` actions).
 - `coop ui` is read-only and depends on the active project's `.index` data. The command rebuilds stale indexes before launch.
 - `coop init` creates `.coop/.ignore` and `.coop/.gitignore` so logs, tmp files, and index artifacts are not committed by default.
+- Semantic title-based IDs are the default. Use `coop naming` to inspect token behavior and preview IDs before changing `id.naming`.
 
 GitHub integration quick example:
 ```yaml

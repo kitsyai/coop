@@ -56,6 +56,28 @@ export type CoopIdentity = {
 };
 
 export type CoopProjectView = CoopProjectRef;
+export const DEFAULT_ID_NAMING_TEMPLATE = "<TYPE>-<TITLE16>-<SEQ>";
+export const DEFAULT_ARTIFACTS_DIR = "docs";
+export const DEFAULT_TITLE_TOKEN_LENGTH = 16;
+const SEMANTIC_WORD_MAX = 4;
+const SEMANTIC_STOP_WORDS = new Set([
+  "A",
+  "AN",
+  "AND",
+  "AS",
+  "AT",
+  "BY",
+  "FOR",
+  "FROM",
+  "IN",
+  "INTO",
+  "OF",
+  "ON",
+  "OR",
+  "THE",
+  "TO",
+  "WITH",
+]);
 
 export function resolveCoopHome(): string {
   const configured = process.env.COOP_HOME?.trim();
@@ -146,9 +168,9 @@ export function readCoopConfig(root: string, projectId = resolveRequestedProject
       ideaPrefix: "IDEA",
       taskPrefix: "PM",
       indexDataFormat: "yaml",
-      idNamingTemplate: "<TYPE>-<USER>-<YYMMDD>-<RAND>",
+      idNamingTemplate: DEFAULT_ID_NAMING_TEMPLATE,
       idSeqPadding: 0,
-      artifactsDir: "docs",
+      artifactsDir: DEFAULT_ARTIFACTS_DIR,
       projectName: repoName || "COOP Workspace",
       projectId: repoName || "workspace",
       projectAliases: [],
@@ -185,7 +207,7 @@ export function readCoopConfig(root: string, projectId = resolveRequestedProject
   const idNamingTemplate =
     typeof idNamingTemplateRaw === "string" && idNamingTemplateRaw.trim().length > 0
       ? idNamingTemplateRaw.trim()
-      : "<TYPE>-<USER>-<YYMMDD>-<RAND>";
+      : DEFAULT_ID_NAMING_TEMPLATE;
   const idSeqPaddingRaw = idRaw.seq_padding;
   const idSeqPadding = Number.isInteger(idSeqPaddingRaw) && Number(idSeqPaddingRaw) >= 0 ? Number(idSeqPaddingRaw) : 0;
   const artifactsRaw =
@@ -193,7 +215,9 @@ export function readCoopConfig(root: string, projectId = resolveRequestedProject
       ? (config.artifacts as Record<string, unknown>)
       : {};
   const artifactsDir =
-    typeof artifactsRaw.dir === "string" && artifactsRaw.dir.trim().length > 0 ? artifactsRaw.dir.trim() : "docs";
+    typeof artifactsRaw.dir === "string" && artifactsRaw.dir.trim().length > 0
+      ? artifactsRaw.dir.trim()
+      : DEFAULT_ARTIFACTS_DIR;
   return {
     ideaPrefix,
     taskPrefix,
@@ -366,6 +390,73 @@ function sanitizeTemplateValue(input: string, fallback = "X"): string {
   return normalized || fallback;
 }
 
+function sanitizeSemanticWord(input: string): string {
+  return input
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "")
+    .trim();
+}
+
+function semanticWords(input: string): string[] {
+  const rawWords = input
+    .split(/[^a-zA-Z0-9]+/g)
+    .map(sanitizeSemanticWord)
+    .filter(Boolean);
+  if (rawWords.length <= 1) {
+    return rawWords;
+  }
+  const filtered = rawWords.filter((word) => !SEMANTIC_STOP_WORDS.has(word));
+  return filtered.length > 0 ? filtered : rawWords;
+}
+
+export function semanticTitleToken(input: string, maxLength = DEFAULT_TITLE_TOKEN_LENGTH): string {
+  const safeMaxLength = Number.isFinite(maxLength) ? Math.max(4, Math.floor(maxLength)) : DEFAULT_TITLE_TOKEN_LENGTH;
+  const words = semanticWords(input);
+  if (words.length === 0) {
+    return "UNTITLED";
+  }
+
+  if (words.length === 1) {
+    return words[0]!.slice(0, safeMaxLength) || "UNTITLED";
+  }
+
+  const segments: string[] = [];
+  let used = 0;
+  for (const word of words) {
+    const remaining = safeMaxLength - used - (segments.length > 0 ? 1 : 0);
+    if (remaining < 2) {
+      break;
+    }
+    const segment = word.slice(0, Math.min(SEMANTIC_WORD_MAX, remaining));
+    if (!segment) {
+      continue;
+    }
+    segments.push(segment);
+    used += segment.length + (segments.length > 1 ? 1 : 0);
+  }
+
+  if (segments.length > 0) {
+    return segments.join("-");
+  }
+
+  return words[0]!.slice(0, safeMaxLength) || "UNTITLED";
+}
+
+export function namingTokenExamples(title = "Natural-language COOP command recommender"): Record<string, string> {
+  return {
+    "<TYPE>": "IDEA",
+    "<TITLE>": semanticTitleToken(title, DEFAULT_TITLE_TOKEN_LENGTH),
+    "<TITLE16>": semanticTitleToken(title, 16),
+    "<TITLE24>": semanticTitleToken(title, 24),
+    "<TRACK>": "MVP",
+    "<SEQ>": "1",
+    "<USER>": "PKVSI",
+    "<YYMMDD>": "260320",
+    "<RAND>": "AB12CD34",
+    "<PREFIX>": "PM",
+  };
+}
+
 function sequenceForPattern(existingIds: string[], prefix: string, suffix: string): number {
   const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const escapedSuffix = suffix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -408,7 +499,9 @@ function buildIdContext(
     ENTITY: sanitizeTemplateValue(entityType, entityType),
     USER: normalizeIdPart(actor, "USER", 16),
     YYMMDD: shortDateToken(now),
-    TITLE: sanitizeTemplateValue(title, "UNTITLED"),
+    TITLE: semanticTitleToken(title, DEFAULT_TITLE_TOKEN_LENGTH),
+    TITLE16: semanticTitleToken(title, 16),
+    TITLE24: semanticTitleToken(title, 24),
     TRACK: sanitizeTemplateValue(track || "UNASSIGNED", "UNASSIGNED"),
     STATUS: sanitizeTemplateValue(status || "TODO", "TODO"),
     TASK_TYPE: sanitizeTemplateValue(taskType || "FEATURE", "FEATURE"),
@@ -434,6 +527,9 @@ function replaceTemplateToken(token: string, contextMap: Record<string, string>)
   if (upper === "USER") return contextMap.USER;
   if (upper === "TYPE" || upper === "ENTITY") return contextMap.TYPE;
   if (upper === "TITLE") return contextMap.TITLE;
+  if (/^TITLE\d+$/.test(upper)) {
+    return contextMap[upper] || contextMap.TITLE;
+  }
   if (upper === "TRACK") return contextMap.TRACK;
   if (upper === "TASK_TYPE") return contextMap.TASK_TYPE;
   if (upper === "STATUS") return contextMap.STATUS;
@@ -445,7 +541,7 @@ function replaceTemplateToken(token: string, contextMap: Record<string, string>)
 }
 
 function renderNamingTemplate(template: string, contextMap: Record<string, string>): string {
-  const normalizedTemplate = template.trim().length > 0 ? template : "<TYPE>-<USER>-<YYMMDD>-<RAND>";
+  const normalizedTemplate = template.trim().length > 0 ? template : DEFAULT_ID_NAMING_TEMPLATE;
   const replaced = normalizedTemplate.replace(/<([^>]+)>/g, (_, token: string) => replaceTemplateToken(token, contextMap));
   return sanitizeTemplateValue(replaced, "COOP-ID");
 }
@@ -471,13 +567,25 @@ export function nextDistributedId(prefix: string, existingIds: string[], root = 
   throw new Error("Unable to generate a unique id. Retry or pass --id.");
 }
 
+export function previewNamingTemplate(template: string, context: IdGenerationContext, root = process.cwd()): string {
+  const config = readCoopConfig(root);
+  const contextMap = buildIdContext(root, config, context);
+  const rendered = renderNamingTemplate(template, {
+    ...contextMap,
+    RAND: "AB12CD34",
+    YYMMDD: "260320",
+    USER: "PKVSI",
+  });
+  return rendered.replace(SEQ_MARKER, "1");
+}
+
 export function generateConfiguredId(root: string, existingIds: string[], context: IdGenerationContext): string {
   const config = readCoopConfig(root);
   const contextMap = buildIdContext(root, config, context);
   const existing = existingIds.map((id) => id.toUpperCase());
 
   for (let attempt = 0; attempt < 32; attempt += 1) {
-    const rendered = renderNamingTemplate(config.idNamingTemplate, {
+  const rendered = renderNamingTemplate(config.idNamingTemplate, {
       ...contextMap,
       RAND: randomToken(),
     });

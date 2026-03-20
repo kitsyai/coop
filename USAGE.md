@@ -32,11 +32,13 @@ Usage:
 ```bash
 coop init
 coop init --yes
-coop init --name "Web App" --id webapp --aliases heypkv,frontend
+coop init --name "Web App" --id webapp --aliases heypkv,frontend --naming "<TYPE>-<TITLE16>-<SEQ>"
 coop project list
 coop project show
 coop project create docs --name "Docs"
 coop project use docs
+coop naming
+coop naming preview "Natural-language COOP command recommender"
 ```
 
 What it creates:
@@ -55,6 +57,7 @@ Project selection:
 - multi-project workspaces require `--project <id>` or `coop project use <id>`
 - interactive shells can prompt for project identity during `coop init`
 - `coop init --yes` uses the repo folder name and its slug as defaults
+- `coop init` also prompts for the ID naming template and shows the default value explicitly
 
 Windows note:
 - PowerShell may prefer the global npm-generated `coop.ps1` shim.
@@ -212,7 +215,10 @@ coop transition task PAY_UPI in_progress
 
 coop config index.data yaml
 coop config index.data json
-coop config id.naming "<TYPE>-<USER>-<YYMMDD>-<RAND>"
+coop naming
+coop naming preview "Natural-language COOP command recommender"
+coop config id.naming "<TYPE>-<TITLE16>-<SEQ>"
+coop config id.naming "<TYPE>-<TITLE24>"
 coop config id.naming "<TRACK>-<SEQ>"
 coop config project.name "Payments Platform"
 coop config project.id payments-platform
@@ -224,6 +230,12 @@ coop config ai.provider claude_cli
 coop config ai.provider gemini_cli
 coop config ai.model gpt-5-mini
 ```
+
+Naming defaults:
+- COOP now defaults to semantic IDs with `id.naming: "<TYPE>-<TITLE16>-<SEQ>"`
+- `<TITLE>` behaves like `<TITLE16>` by default
+- semantic title tokens keep short 4-character word segments until the configured title token length is full
+- example: `Natural-language COOP command recommender` becomes `IDEA-NATU-LANG-COOP-1`
 
 Dependencies:
 - provider-backed AI requires env vars such as `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `GEMINI_API_KEY`
