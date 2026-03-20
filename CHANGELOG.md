@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.2
+
+- added focused `help-ai` topic surfaces for `selection`, `state-transitions`, `artifacts`, `post-execution`, and `naming`
+- strengthened `help-ai --initial-prompt` so agents are directed to the focused help surfaces when confused mid-session
+- made the balanced initial prompt the recommended default for routine implementation sessions
+- added explicit bootstrap guidance that agents must not edit files directly inside `.coop/`
+- updated human-facing usage docs to mirror the same focused `help-ai` surfaces and agent workflow rules
+
 ## 2.1.1
 
 - added DX-oriented lifecycle task verbs: `coop review task`, `coop complete task`, `coop block task`, `coop unblock task`, `coop cancel task`, and `coop reopen task`

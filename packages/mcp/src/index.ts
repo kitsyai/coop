@@ -36,7 +36,7 @@ export function createCoopMcpServer(options: CoopMcpServerOptions = {}) {
   const server = new McpServer(
     {
       name: "@kitsy/coop-mcp",
-      version: "2.1.1",
+      version: "2.1.2",
     },
     {
       capabilities: {
