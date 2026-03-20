@@ -1,8 +1,9 @@
 ---
-id: IDEA-PKVSI-260320-EBEE3536
+id: IDEA-NATU-LANG-COOP-1
 title: Natural-language COOP command recommender
 created: 2026-03-20
-aliases: []
+aliases:
+  - IDEA-PKVSI-260320-EBEE3536
 author: pkvsi
 status: captured
 tags:
