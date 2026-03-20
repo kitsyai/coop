@@ -18,6 +18,14 @@ type AiHelpCatalog = {
   purpose: string;
   selection_rules: string[];
   workspace_rules: string[];
+  allowed_lifecycle_commands: string[];
+  unsupported_command_warnings: string[];
+  artifact_policy: {
+    config_key: string;
+    default_dir: string;
+    required_for: string[];
+    guidance: string[];
+  };
   command_groups: CommandGroup[];
   provider_modes: Array<{ mode: string; values: string[]; notes: string }>;
   execution_model: string[];
@@ -38,6 +46,31 @@ const catalog: AiHelpCatalog = {
     "Multi-project workspaces require `--project <id>` or `coop project use <id>`.",
     "Canonical storage is under `.coop/projects/<project.id>/...`.",
   ],
+  allowed_lifecycle_commands: [
+    "coop start task <id>",
+    "coop review task <id>",
+    "coop complete task <id>",
+    "coop block task <id>",
+    "coop unblock task <id>",
+    "coop cancel task <id>",
+    "coop reopen task <id>",
+    "coop transition task <id> <status>",
+  ],
+  unsupported_command_warnings: [
+    "Do not invent COOP commands such as `coop complete` when they are not present in `help-ai` output.",
+    "If a desired lifecycle action is not represented by an allowed command, state that explicitly instead of paraphrasing.",
+    "Quote exact COOP command names from `coop help-ai --format json` before proposing them.",
+  ],
+  artifact_policy: {
+    config_key: "artifacts.dir",
+    default_dir: "docs",
+    required_for: ["contract reviews", "spike findings", "audit notes", "planning artifacts"],
+    guidance: [
+      "Write agent-produced artifacts under the configured artifact directory.",
+      "If `artifacts.dir` is unset, use `docs`.",
+      "Do not invent ad hoc artifact paths outside the configured directory unless the user explicitly asks for a different location.",
+    ],
+  },
   command_groups: [
     {
       name: "Workspace",
@@ -151,6 +184,7 @@ type InitialPromptOptions = {
   track?: string;
   commandName?: string;
   rigour?: PromptRigour;
+  artifactsDir?: string;
 };
 
 function normalizeRepoPath(repoPath?: string): string {
@@ -171,6 +205,7 @@ function renderInitialPrompt(options: InitialPromptOptions = {}): string {
   const rigour = options.rigour ?? "balanced";
   const repoPath = normalizeRepoPath(options.repoPath);
   const commandName = options.commandName?.trim() || "coop";
+  const artifactsDir = options.artifactsDir?.trim() || "docs";
   const selectionCommand = formatSelectionCommand(commandName, options.delivery, options.track);
   const planningCommand = options.delivery
     ? `${commandName} plan delivery ${options.delivery}`
@@ -195,6 +230,7 @@ function renderInitialPrompt(options: InitialPromptOptions = {}): string {
     "",
     "Context:",
     scopeLine,
+    `- Artifact directory: ${artifactsDir}`,
     "",
     "Rules:",
     "- Learn COOP capabilities from `coop help-ai` before proposing commands.",
@@ -202,6 +238,7 @@ function renderInitialPrompt(options: InitialPromptOptions = {}): string {
     "- Do not reprioritize work outside COOP unless the user explicitly overrides it.",
     "- Select only the first ready task from the COOP readiness output.",
     "- Inspect the selected task with `coop show task <id>` before implementation.",
+    `- Write any contract-review, audit, or planning artifact under \`${artifactsDir}\` unless the user explicitly chooses another location.`,
   ];
 
   if (rigour === "strict") {
@@ -255,6 +292,27 @@ export function renderAiHelp(format: HelpFormat): string {
   lines.push(format === "markdown" ? "## Workspace Rules" : "Workspace Rules");
   for (const rule of catalog.workspace_rules) {
     lines.push(bullet(rule));
+  }
+  lines.push("");
+
+  lines.push(format === "markdown" ? "## Allowed Lifecycle Commands" : "Allowed Lifecycle Commands");
+  for (const item of catalog.allowed_lifecycle_commands) {
+    lines.push(bullet(`\`${item}\``));
+  }
+  lines.push("");
+
+  lines.push(format === "markdown" ? "## Unsupported / Invented Command Warnings" : "Unsupported / Invented Command Warnings");
+  for (const item of catalog.unsupported_command_warnings) {
+    lines.push(bullet(item));
+  }
+  lines.push("");
+
+  lines.push(format === "markdown" ? "## Artifact Policy" : "Artifact Policy");
+  lines.push(`${format === "markdown" ? "- " : "- "}Config key: \`${catalog.artifact_policy.config_key}\``);
+  lines.push(`${format === "markdown" ? "- " : "- "}Default dir: \`${catalog.artifact_policy.default_dir}\``);
+  lines.push(`${format === "markdown" ? "- " : "- "}Required for: ${catalog.artifact_policy.required_for.join(", ")}`);
+  for (const item of catalog.artifact_policy.guidance) {
+    lines.push(bullet(item));
   }
   lines.push("");
 

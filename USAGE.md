@@ -92,6 +92,7 @@ Dependencies:
 - `coop create task --acceptance/--tests-required/--authority-ref/--derived-ref` writes planning-grade task metadata directly into frontmatter
 - `coop create task --from-file/--stdin` accepts either a simple task draft or a create-only refinement draft, then canonicalizes it through COOP before writing task files
 - `coop refine ...` uses the active AI provider config and writes a reviewable draft before canonical task files are changed
+- agent-produced contract, audit, or planning artifacts should go under `artifacts.dir` (default: `docs`)
 
 ## Inspect Work
 
@@ -216,6 +217,7 @@ coop config id.naming "<TRACK>-<SEQ>"
 coop config project.name "Payments Platform"
 coop config project.id payments-platform
 coop config project.aliases pay,ledger.master
+coop config artifacts.dir docs/agent-artifacts
 coop config ai.provider openai
 coop config ai.provider codex_cli
 coop config ai.provider claude_cli
@@ -226,6 +228,7 @@ coop config ai.model gpt-5-mini
 Dependencies:
 - provider-backed AI requires env vars such as `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `GEMINI_API_KEY`
 - CLI-backed AI uses installed/authenticated `codex`, `claude`, or `gemini` binaries on the local machine
+- `artifacts.dir` controls where agent-produced contract reviews, audit notes, and similar artifacts should be written; default is `docs`
 
 ## Index And Migration
 

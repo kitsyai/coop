@@ -24,6 +24,7 @@ coop help-ai
 coop help-ai --format json
 coop help-ai --format markdown
 coop help-ai --initial-prompt --strict --repo C:/path/to/repo --delivery MVP --command coop.cmd
+coop config artifacts.dir docs/agent-artifacts
 ```
 
 On Windows PowerShell, the global npm install may resolve `coop` to `coop.ps1` first. If an agent or CI shell hits execution-policy issues, use `coop.cmd` explicitly.
@@ -78,6 +79,7 @@ Current implemented command families:
 - `coop config project.name <name>`
 - `coop config project.id <id>`
 - `coop config project.aliases <csv>`
+- `coop config artifacts.dir <path>`
 - `coop config ai.provider mock|openai|anthropic|gemini|ollama|codex_cli|claude_cli|gemini_cli`
 - `coop config ai.model <model-name>`
 - `coop run task <id> [--step <step>] [--dry-run]`

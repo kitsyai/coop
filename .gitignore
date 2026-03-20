@@ -8,3 +8,5 @@ coverage
 **/coverage
 *.tsbuildinfo
 .DS_Store
+.coop/logs/
+.coop/tmp/

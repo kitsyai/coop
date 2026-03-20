@@ -7,6 +7,7 @@ const INDEX_DATA_KEY = "index.data";
 const ID_NAMING_KEY = "id.naming";
 const AI_PROVIDER_KEY = "ai.provider";
 const AI_MODEL_KEY = "ai.model";
+const ARTIFACTS_DIR_KEY = "artifacts.dir";
 const PROJECT_NAME_KEY = "project.name";
 const PROJECT_ID_KEY = "project.id";
 const PROJECT_ALIASES_KEY = "project.aliases";
@@ -15,6 +16,7 @@ const SUPPORTED_KEYS = [
   ID_NAMING_KEY,
   AI_PROVIDER_KEY,
   AI_MODEL_KEY,
+  ARTIFACTS_DIR_KEY,
   PROJECT_NAME_KEY,
   PROJECT_ID_KEY,
   PROJECT_ALIASES_KEY,
@@ -48,6 +50,10 @@ function readAiModelValue(root: string): string {
 
 function readProjectNameValue(root: string): string {
   return readCoopConfig(root).projectName;
+}
+
+function readArtifactsDirValue(root: string): string {
+  return readCoopConfig(root).artifactsDir;
 }
 
 function readProjectIdValue(root: string): string {
@@ -142,6 +148,22 @@ function writeProjectNameValue(root: string, value: string): void {
   writeCoopConfig(root, next);
 }
 
+function writeArtifactsDirValue(root: string, value: string): void {
+  const nextValue = value.trim().replace(/\\/g, "/").replace(/\/+/g, "/").replace(/^\/+|\/+$/g, "");
+  if (!nextValue) {
+    throw new Error("Invalid value for artifacts.dir. Provide a non-empty relative path.");
+  }
+  const config = readCoopConfig(root).raw;
+  const next = { ...config };
+  const artifactsRaw =
+    typeof next.artifacts === "object" && next.artifacts !== null
+      ? ({ ...(next.artifacts as Record<string, unknown>) } as Record<string, unknown>)
+      : {};
+  artifactsRaw.dir = nextValue;
+  next.artifacts = artifactsRaw;
+  writeCoopConfig(root, next);
+}
+
 function writeProjectIdValue(root: string, value: string): void {
   const nextValue = value
     .trim()
@@ -217,6 +239,10 @@ export function registerConfigCommand(program: Command): void {
           console.log(`${AI_PROVIDER_KEY}=${readAiProviderValue(root)}`);
           return;
         }
+        if (keyPath === ARTIFACTS_DIR_KEY) {
+          console.log(`${ARTIFACTS_DIR_KEY}=${readArtifactsDirValue(root)}`);
+          return;
+        }
         if (keyPath === PROJECT_NAME_KEY) {
           console.log(`${PROJECT_NAME_KEY}=${readProjectNameValue(root)}`);
           return;
@@ -246,6 +272,11 @@ export function registerConfigCommand(program: Command): void {
       if (keyPath === AI_PROVIDER_KEY) {
         writeAiProviderValue(root, value);
         console.log(`${AI_PROVIDER_KEY}=${readAiProviderValue(root)}`);
+        return;
+      }
+      if (keyPath === ARTIFACTS_DIR_KEY) {
+        writeArtifactsDirValue(root, value);
+        console.log(`${ARTIFACTS_DIR_KEY}=${readArtifactsDirValue(root)}`);
         return;
       }
       if (keyPath === PROJECT_NAME_KEY) {

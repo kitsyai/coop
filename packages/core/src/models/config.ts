@@ -37,6 +37,9 @@ export interface CoopConfig {
   plugins?: {
     enabled?: string[];
   };
+  artifacts?: {
+    dir?: string;
+  };
   hooks?: {
     on_task_transition?: string;
     on_delivery_complete?: string;

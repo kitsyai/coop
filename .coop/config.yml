@@ -1,3 +1,2 @@
-spec_version: 1
-id_prefix: COOP
-id_strategy: text
+version: 2
+current_project: coop

@@ -39,6 +39,7 @@ export type CoopConfigView = {
   indexDataFormat: IndexDataFormat;
   idNamingTemplate: string;
   idSeqPadding: number;
+  artifactsDir: string;
   projectName: string;
   projectId: string;
   projectAliases: string[];
@@ -147,6 +148,7 @@ export function readCoopConfig(root: string, projectId = resolveRequestedProject
       indexDataFormat: "yaml",
       idNamingTemplate: "<TYPE>-<USER>-<YYMMDD>-<RAND>",
       idSeqPadding: 0,
+      artifactsDir: "docs",
       projectName: repoName || "COOP Workspace",
       projectId: repoName || "workspace",
       projectAliases: [],
@@ -186,12 +188,19 @@ export function readCoopConfig(root: string, projectId = resolveRequestedProject
       : "<TYPE>-<USER>-<YYMMDD>-<RAND>";
   const idSeqPaddingRaw = idRaw.seq_padding;
   const idSeqPadding = Number.isInteger(idSeqPaddingRaw) && Number(idSeqPaddingRaw) >= 0 ? Number(idSeqPaddingRaw) : 0;
+  const artifactsRaw =
+    typeof config.artifacts === "object" && config.artifacts !== null
+      ? (config.artifacts as Record<string, unknown>)
+      : {};
+  const artifactsDir =
+    typeof artifactsRaw.dir === "string" && artifactsRaw.dir.trim().length > 0 ? artifactsRaw.dir.trim() : "docs";
   return {
     ideaPrefix,
     taskPrefix,
     indexDataFormat,
     idNamingTemplate,
     idSeqPadding,
+    artifactsDir,
     projectName: projectName || "COOP Workspace",
     projectId: resolvedProjectId || "workspace",
     projectAliases,

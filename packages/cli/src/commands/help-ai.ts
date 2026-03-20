@@ -1,6 +1,7 @@
 import type { Command } from "commander";
 
 import { renderAiHelp, renderAiInitialPrompt } from "../utils/ai-help";
+import { ensureCoopInitialized, readCoopConfig, resolveRepoRoot } from "../utils/repo";
 
 type HelpAiOptions = {
   format?: "text" | "json" | "markdown";
@@ -39,6 +40,14 @@ export function registerHelpAiCommand(program: Command): void {
       if (rigour !== "strict" && rigour !== "balanced" && rigour !== "light") {
         throw new Error(`Unsupported help-ai rigour '${rigour}'. Expected strict|balanced|light.`);
       }
+      let artifactsDir = "docs";
+      const repoRoot = options.repo ? resolveRepoRoot(options.repo) : resolveRepoRoot();
+      try {
+        ensureCoopInitialized(repoRoot);
+        artifactsDir = readCoopConfig(repoRoot).artifactsDir;
+      } catch {
+        artifactsDir = "docs";
+      }
       const output = options.initialPrompt
         ? renderAiInitialPrompt({
             repoPath: options.repo,
@@ -46,6 +55,7 @@ export function registerHelpAiCommand(program: Command): void {
             track: options.track,
             commandName: options.command,
             rigour,
+            artifactsDir,
           })
         : renderAiHelp(format);
       console.log(output.trimEnd());

@@ -43,6 +43,7 @@ coop help-ai
 coop help-ai --format json
 coop help-ai --format markdown
 coop help-ai --initial-prompt --strict --repo C:/path/to/repo --delivery MVP --command coop.cmd
+coop config artifacts.dir docs/agent-artifacts
 ```
 
 Windows note:
@@ -200,6 +201,7 @@ coop config id.naming "<TRACK>-<SEQ>"
 coop config project.name "Payments Platform"
 coop config project.id payments-platform
 coop config project.aliases pay,ledger.master
+coop config artifacts.dir docs/agent-artifacts
 coop config ai.provider openai
 coop config ai.model gpt-5-mini
 

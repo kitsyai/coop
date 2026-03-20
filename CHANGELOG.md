@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## 2.1.1
 
 - added DX-oriented lifecycle task verbs: `coop review task`, `coop complete task`, `coop block task`, `coop unblock task`, `coop cancel task`, and `coop reopen task`
 - expanded `coop help-ai` with agent bootstrap prompt generation via `--initial-prompt`, repo/delivery/track embedding, explicit command-name selection, and rigour levels (`strict`, `balanced`, `light`)
+- made `coop help-ai --format json` more schema-like for weaker agents by exposing explicit allowed lifecycle commands, unsupported/invented-command warnings, and artifact policy
+- added `coop config artifacts.dir <path>` so agent-produced contract reviews, audit notes, and planning artifacts land in a configured directory instead of guessed paths
 - documented the Windows PowerShell global npm shim behavior and the recommendation to use `coop.cmd` in agent/automation sessions when `coop.ps1` is blocked by execution policy
 
 ## 2.1.0

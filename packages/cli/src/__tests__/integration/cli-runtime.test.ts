@@ -677,16 +677,27 @@ describe.sequential("CLI runtime", () => {
     const repoRoot = makeRepo("coop-cli-help-ai-");
     tempRoots.push(repoRoot);
 
+    assertSuccess(await runInRepo(repoRoot, ["init"]));
+    assertSuccess(await runInRepo(repoRoot, ["config", "artifacts.dir", "docs/agent-artifacts"]));
+
     const text = await runInRepo(repoRoot, ["help-ai"]);
     assertSuccess(text);
     expect(text.output).toContain("COOP AI Help");
     expect(text.output).toContain("coop refine task PM-101");
     expect(text.output).toContain("coop-mcp --repo C:/path/to/repo");
+    expect(text.output).toContain("Allowed Lifecycle Commands");
+    expect(text.output).toContain("Artifact Policy");
 
     const json = await runInRepo(repoRoot, ["help-ai", "--format", "json"]);
     assertSuccess(json);
-    const parsed = JSON.parse(json.stdout) as { command_groups: Array<{ name: string }> };
+    const parsed = JSON.parse(json.stdout) as {
+      command_groups: Array<{ name: string }>;
+      allowed_lifecycle_commands: string[];
+      artifact_policy: { config_key: string; default_dir: string };
+    };
     expect(parsed.command_groups.some((group) => group.name === "Execute And Integrate")).toBe(true);
+    expect(parsed.allowed_lifecycle_commands).toContain("coop complete task <id>");
+    expect(parsed.artifact_policy.config_key).toBe("artifacts.dir");
 
     const prompt = await runInRepo(repoRoot, [
       "help-ai",
@@ -703,6 +714,8 @@ describe.sequential("CLI runtime", () => {
     expect(prompt.output).toContain("C:\\");
     expect(prompt.output).toContain("coop.cmd help-ai --format markdown");
     expect(prompt.output).toContain("coop.cmd graph next --delivery MVP");
+    expect(prompt.output).toContain("Artifact directory: docs/agent-artifacts");
+    expect(prompt.output).toContain("Write any contract-review, audit, or planning artifact under `docs/agent-artifacts`");
     expect(prompt.output).toContain("Do not switch to another task unless COOP state changes");
   });
 
