@@ -1,4 +1,7 @@
+import path from "node:path";
+
 type HelpFormat = "text" | "json" | "markdown";
+type PromptRigour = "strict" | "balanced" | "light";
 
 type CommandEntry = {
   usage: string;
@@ -83,6 +86,12 @@ const catalog: AiHelpCatalog = {
         { usage: "coop graph next --delivery MVP", purpose: "Show the ready queue for a delivery with scores and blockers." },
         { usage: "coop pick task --delivery MVP --claim --actor dev1 --user lead-user", purpose: "Select the top ready task, optionally assign it, and move it to in_progress." },
         { usage: "coop start task PM-101 --claim --actor dev1 --user lead-user", purpose: "Start a specific task or the top ready task if no id is provided." },
+        { usage: "coop review task PM-101", purpose: "Move an in-progress task into in_review using a DX-friendly verb." },
+        { usage: "coop complete task PM-101", purpose: "Move a task in review into done using a DX-friendly verb." },
+        { usage: "coop block task PM-101", purpose: "Mark a task as blocked." },
+        { usage: "coop unblock task PM-101", purpose: "Move a blocked task back to todo." },
+        { usage: "coop cancel task PM-101", purpose: "Cancel a task." },
+        { usage: "coop reopen task PM-101", purpose: "Move a canceled task back to todo." },
       ],
     },
     {
@@ -102,6 +111,7 @@ const catalog: AiHelpCatalog = {
       name: "Execute And Integrate",
       description: "Hand execution to an AI provider or code-agent CLI and expose COOP through MCP/API.",
       commands: [
+        { usage: "coop help-ai --initial-prompt --strict --repo C:/path/to/repo --delivery MVP --command coop.cmd", purpose: "Generate a strict agent bootstrap prompt for a repository and delivery." },
         { usage: "coop config ai.provider codex_cli", purpose: "Use the installed Codex CLI as the execution/refinement backend." },
         { usage: "coop config ai.provider claude_cli", purpose: "Use the installed Claude CLI as the execution/refinement backend." },
         { usage: "coop config ai.provider gemini_cli", purpose: "Use the installed Gemini CLI as the execution/refinement backend." },
@@ -133,6 +143,95 @@ const catalog: AiHelpCatalog = {
 
 export function getAiHelpCatalog(): AiHelpCatalog {
   return catalog;
+}
+
+type InitialPromptOptions = {
+  repoPath?: string;
+  delivery?: string;
+  track?: string;
+  commandName?: string;
+  rigour?: PromptRigour;
+};
+
+function normalizeRepoPath(repoPath?: string): string {
+  return repoPath ? path.resolve(repoPath) : process.cwd();
+}
+
+function formatSelectionCommand(commandName: string, delivery?: string, track?: string): string {
+  if (delivery) {
+    return `${commandName} graph next --delivery ${delivery}`;
+  }
+  if (track) {
+    return `${commandName} next task --track ${track}`;
+  }
+  return `${commandName} next task`;
+}
+
+function renderInitialPrompt(options: InitialPromptOptions = {}): string {
+  const rigour = options.rigour ?? "balanced";
+  const repoPath = normalizeRepoPath(options.repoPath);
+  const commandName = options.commandName?.trim() || "coop";
+  const selectionCommand = formatSelectionCommand(commandName, options.delivery, options.track);
+  const planningCommand = options.delivery
+    ? `${commandName} plan delivery ${options.delivery}`
+    : `${commandName} status`;
+  const scopeLine = options.delivery
+    ? `- Active delivery: ${options.delivery}`
+    : options.track
+      ? `- Active track: ${options.track}`
+      : "- Work scope: use the workspace default track or delivery context from COOP";
+
+  const lines: string[] = [
+    `You are working in:`,
+    repoPath,
+    "",
+    "COOP is the source of truth for backlog, planning, and execution in this repository.",
+    "",
+    "Before doing anything else:",
+    `1. Run \`${commandName} help-ai --format markdown\``,
+    `2. Run \`${commandName} project show\``,
+    `3. Run \`${selectionCommand}\``,
+    `4. Run \`${planningCommand}\``,
+    "",
+    "Context:",
+    scopeLine,
+    "",
+    "Rules:",
+    "- Learn COOP capabilities from `coop help-ai` before proposing commands.",
+    "- Use only commands that actually exist in COOP. Do not invent command names.",
+    "- Do not reprioritize work outside COOP unless the user explicitly overrides it.",
+    "- Select only the first ready task from the COOP readiness output.",
+    "- Inspect the selected task with `coop show task <id>` before implementation.",
+  ];
+
+  if (rigour === "strict") {
+    lines.push(
+      "- Before mentioning a COOP command, verify the exact command name from `coop help-ai --format json`.",
+      "- If a needed workflow is not supported by an exact COOP command, say that explicitly instead of inventing one.",
+      "- Do not switch to another task unless COOP state changes or the user explicitly redirects you.",
+    );
+  } else if (rigour === "balanced") {
+    lines.push(
+      "- Prefer exact COOP commands from `coop help-ai --format json` when describing next actions.",
+      "- If COOP lacks a named command for a desired action, state the limitation plainly.",
+    );
+  } else {
+    lines.push("- Keep COOP as the authority for task selection and lifecycle state.");
+  }
+
+  lines.push(
+    "",
+    "Output format:",
+    "- Active project",
+    "- Selected task",
+    "- Why selected",
+    "- Task acceptance/tests/refs summary",
+    "- Immediate implementation steps",
+    "",
+    "Do not start code changes until you have reported the selected task and plan."
+  );
+
+  return `${lines.join("\n")}\n`;
 }
 
 export function renderAiHelp(format: HelpFormat): string {
@@ -182,4 +281,8 @@ export function renderAiHelp(format: HelpFormat): string {
   lines.push("");
 
   return `${lines.join("\n")}\n`;
+}
+
+export function renderAiInitialPrompt(options: InitialPromptOptions = {}): string {
+  return renderInitialPrompt(options);
 }

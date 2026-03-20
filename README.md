@@ -42,7 +42,12 @@ For AI-oriented capability discovery:
 coop help-ai
 coop help-ai --format json
 coop help-ai --format markdown
+coop help-ai --initial-prompt --strict --repo C:/path/to/repo --delivery MVP --command coop.cmd
 ```
+
+Windows note:
+- PowerShell may resolve global npm CLIs to the generated `.ps1` shim first.
+- If automation or agent sessions hit execution-policy issues, use `coop.cmd` explicitly.
 
 ## Workspace Layout
 
@@ -123,6 +128,12 @@ coop show idea IDEA-100
 coop next task
 coop pick task --track backend --claim --actor dev1
 coop start task PM-100 --claim --actor dev1
+coop review task PM-100
+coop complete task PM-100
+coop block task PM-100
+coop unblock task PM-100
+coop cancel task PM-100
+coop reopen task PM-100
 coop transition task PM-100 in_progress
 coop transition task PM-100 done --user contrib-user --force
 # Plugin trigger example (from .coop/projects/<project.id>/plugins/console-log.yml)

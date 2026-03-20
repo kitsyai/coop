@@ -34,6 +34,23 @@ coop list tasks
 coop list alias
 ```
 
+## `coop` resolves to `coop.ps1` and PowerShell blocks it
+
+Meaning:
+- global npm installed the normal Windows shims
+- PowerShell is preferring `coop.ps1`
+- the current shell or agent session has stricter script execution policy than your interactive shell
+
+Fix:
+```powershell
+coop.cmd --help
+coop.cmd help-ai --format json
+```
+
+For automation on Windows:
+- prefer `coop.cmd` in PowerShell-based agents
+- or wrap `coop` in your PowerShell profile to call `coop.cmd`
+
 ## `Invalid target status '...'`
 
 Meaning:
@@ -58,9 +75,9 @@ Example:
 Fix:
 - move through the expected path, for example:
 ```bash
-coop transition task PM-101 in_progress
-coop transition task PM-101 in_review
-coop transition task PM-101 done
+coop start task PM-101
+coop review task PM-101
+coop complete task PM-101
 ```
 
 ## `blocked -> todo requires all dependencies resolved.`

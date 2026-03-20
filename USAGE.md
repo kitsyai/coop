@@ -16,6 +16,7 @@ Install patterns:
 npm i -g @kitsy/coop
 coop --help
 coop help-ai --format json
+coop help-ai --initial-prompt --strict --repo C:/path/to/repo --delivery MVP --command coop.cmd
 
 # local in a repo
 pnpm add -D @kitsy/coop
@@ -54,6 +55,10 @@ Project selection:
 - multi-project workspaces require `--project <id>` or `coop project use <id>`
 - interactive shells can prompt for project identity during `coop init`
 - `coop init --yes` uses the repo folder name and its slug as defaults
+
+Windows note:
+- PowerShell may prefer the global npm-generated `coop.ps1` shim.
+- If an agent session is blocked by script execution policy, run `coop.cmd` explicitly.
 
 ## Create Work Items
 
@@ -125,6 +130,12 @@ coop next task
 coop next task --delivery MVP
 coop pick task --claim --actor dev1 --user lead-user
 coop start task PM-101 --claim --actor dev1 --user lead-user
+coop review task PM-101
+coop complete task PM-101
+coop block task PM-101
+coop unblock task PM-101
+coop cancel task PM-101
+coop reopen task PM-101
 coop transition task PM-101 in_progress
 coop transition task PM-101 in_review
 coop transition task PM-101 done
@@ -135,6 +146,7 @@ Dependencies:
 - `coop next task` is read-only and uses `config.defaults.track` when set
 - `coop pick task` selects the top ready task, optionally claims it, and transitions it to `in_progress`
 - `coop start task [id]` starts the provided task or the top ready task when no id is given
+- `coop review|complete|block|unblock|cancel|reopen task <id>` are DX-friendly lifecycle aliases over the same task state machine used by `coop transition task`
 - advisory authorization uses `.coop/projects/<project.id>/config.yml -> authorization`
 - plugin side effects use `.coop/projects/<project.id>/plugins/*.yml`
 

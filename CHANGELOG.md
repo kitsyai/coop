@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- added DX-oriented lifecycle task verbs: `coop review task`, `coop complete task`, `coop block task`, `coop unblock task`, `coop cancel task`, and `coop reopen task`
+- expanded `coop help-ai` with agent bootstrap prompt generation via `--initial-prompt`, repo/delivery/track embedding, explicit command-name selection, and rigour levels (`strict`, `balanced`, `light`)
+- documented the Windows PowerShell global npm shim behavior and the recommendation to use `coop.cmd` in agent/automation sessions when `coop.ps1` is blocked by execution policy
+
 ## 2.1.0
 
 - added first-class planning discipline fields on tasks: `acceptance`, `tests_required`, and `origin`

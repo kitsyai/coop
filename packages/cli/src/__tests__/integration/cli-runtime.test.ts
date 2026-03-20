@@ -687,6 +687,91 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(json);
     const parsed = JSON.parse(json.stdout) as { command_groups: Array<{ name: string }> };
     expect(parsed.command_groups.some((group) => group.name === "Execute And Integrate")).toBe(true);
+
+    const prompt = await runInRepo(repoRoot, [
+      "help-ai",
+      "--initial-prompt",
+      "--strict",
+      "--repo",
+      repoRoot,
+      "--delivery",
+      "MVP",
+      "--command",
+      "coop.cmd",
+    ]);
+    assertSuccess(prompt);
+    expect(prompt.output).toContain("C:\\");
+    expect(prompt.output).toContain("coop.cmd help-ai --format markdown");
+    expect(prompt.output).toContain("coop.cmd graph next --delivery MVP");
+    expect(prompt.output).toContain("Do not switch to another task unless COOP state changes");
+  });
+
+  it("supports lifecycle shortcut commands for task transitions", async () => {
+    const repoRoot = makeRepo("coop-cli-lifecycle-");
+    tempRoots.push(repoRoot);
+
+    assertSuccess(await runInRepo(repoRoot, ["init"]));
+    assertSuccess(
+      await runInRepo(repoRoot, [
+        "create",
+        "task",
+        "--id",
+        "LIFE-101",
+        "--title",
+        "Lifecycle shortcut task",
+        "--type",
+        "feature",
+        "--status",
+        "todo",
+        "--track",
+        "backend",
+      ]),
+    );
+
+    const start = await runInRepo(repoRoot, ["start", "task", "LIFE-101"]);
+    assertSuccess(start);
+    expect(start.output).toContain("Updated LIFE-101: todo -> in_progress");
+
+    const review = await runInRepo(repoRoot, ["review", "task", "LIFE-101"]);
+    assertSuccess(review);
+    expect(review.output).toContain("Updated LIFE-101: in_progress -> in_review");
+
+    const complete = await runInRepo(repoRoot, ["complete", "task", "LIFE-101"]);
+    assertSuccess(complete);
+    expect(complete.output).toContain("Updated LIFE-101: in_review -> done");
+
+    assertSuccess(
+      await runInRepo(repoRoot, [
+        "create",
+        "task",
+        "--id",
+        "LIFE-102",
+        "--title",
+        "Blocked task",
+        "--type",
+        "feature",
+        "--status",
+        "todo",
+        "--track",
+        "backend",
+      ]),
+    );
+
+    const block = await runInRepo(repoRoot, ["block", "task", "LIFE-102"]);
+    assertSuccess(block);
+    expect(block.output).toContain("Updated LIFE-102: todo -> blocked");
+
+    const unblock = await runInRepo(repoRoot, ["unblock", "task", "LIFE-102"]);
+    assertSuccess(unblock);
+    expect(unblock.output).toContain("Updated LIFE-102: blocked -> todo");
+
+    const cancel = await runInRepo(repoRoot, ["cancel", "task", "LIFE-102"]);
+    assertSuccess(cancel);
+    expect(cancel.output).toContain("Updated LIFE-102: todo -> canceled");
+
+    const reopen = await runInRepo(repoRoot, ["reopen", "task", "LIFE-102"]);
+    assertSuccess(reopen);
+    expect(reopen.output).toContain("Updated LIFE-102: canceled -> todo");
   });
 
   it("enforces advisory authorization on transitions and delivery commit", async () => {

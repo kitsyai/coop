@@ -23,7 +23,10 @@ For AI-oriented command discovery:
 coop help-ai
 coop help-ai --format json
 coop help-ai --format markdown
+coop help-ai --initial-prompt --strict --repo C:/path/to/repo --delivery MVP --command coop.cmd
 ```
+
+On Windows PowerShell, the global npm install may resolve `coop` to `coop.ps1` first. If an agent or CI shell hits execution-policy issues, use `coop.cmd` explicitly.
 
 Both entrypoints operate on the nearest parent `.coop/` workspace. If no workspace log target exists, CLI errors fall back to `~/.coop/logs/cli.log` or `COOP_HOME/logs/cli.log`.
 
@@ -47,6 +50,7 @@ Current implemented command families:
 - `coop next task [--track <track>] [--delivery <delivery>]`
 - `coop pick task [--track <track>] [--delivery <delivery>] [--claim] [--to <assignee>]`
 - `coop start task [id] [--claim] [--to <assignee>]`
+- `coop review|complete|block|unblock|cancel|reopen task <id>`
 - `coop assign task <id> --to <assignee> [--actor <actor>]`
 - `coop list tasks|ideas|alias ...`
 - `coop show task|idea ...`

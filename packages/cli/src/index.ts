@@ -13,6 +13,7 @@ import { registerGraphCommand } from "./commands/graph";
 import { registerHelpAiCommand } from "./commands/help-ai";
 import { registerIndexCommand } from "./commands/index";
 import { registerInitCommand } from "./commands/init";
+import { registerLifecycleCommands } from "./commands/lifecycle";
 import { registerListCommand } from "./commands/list";
 import { registerLogCommand } from "./commands/log";
 import { registerMigrateCommand } from "./commands/migrate";
@@ -79,6 +80,7 @@ export function createProgram(): Command {
   registerHelpAiCommand(program);
   registerIndexCommand(program);
   registerLogCommand(program);
+  registerLifecycleCommands(program);
   registerMigrateCommand(program);
   registerPlanCommand(program);
   registerProjectCommand(program);
