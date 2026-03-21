@@ -1,0 +1,12 @@
+id: V3
+name: V3
+capacity_profiles:
+  - backend_team
+constraints:
+  max_concurrent_tasks: 4
+  allowed_types:
+    - feature
+    - bug
+    - chore
+    - spike
+    - epic

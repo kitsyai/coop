@@ -2,7 +2,7 @@
 
 **Version:** 3.0  
 **Status:** Proposed implementation handoff  
-**Date:** 2026-03-21  
+**Date:** 2026-03-22  
 **Aligned with:** `docs/coop_architecture_v3.md`  
 **Supersedes for future work:** `docs/coop_task_schema_v2.md`
 
@@ -99,22 +99,11 @@ These remain unchanged in purpose from the v2 planning direction.
 
 `execution` remains the planning-time block that describes how the task should be executed.
 
-The `execution` contract itself is unchanged from the v2 Layer D model.
-That means the full structure for:
-- executor
-- agent
-- context
-- runbook
-- permissions
-- constraints
-
-remains authoritative from `docs/coop_task_schema_v2.md`, Section 8, until a dedicated execution-config v3 spec replaces it.
-
 Example:
 
 ```yaml
 execution:
-  executor: ai
+  executor: agent
   agent: codex_impl
   context:
     paths:
@@ -144,6 +133,17 @@ execution:
 
 `execution` is not mutated to reflect completed work.
 It remains the intent and guardrail block.
+
+### 6.1 Executor enum
+
+| Value | Meaning |
+|---|---|
+| `human` | Executed by a person |
+| `agent` | Executed by an AI agent |
+| `ci` | Executed by CI/CD pipeline |
+| `hybrid` | Multi-step with mixed executors |
+
+v3 migration note: v2 used `ai` instead of `agent`. Migration scripts should accept both and normalize to `agent`.
 
 ---
 
@@ -188,6 +188,7 @@ Defaults:
 
 It is updated by COOP surfaces such as:
 - `coop record ...`
+- `coop run action ...` when that action creates a record (see identity and actions plan, Section 9.2)
 - `coop resolve record ...`
 - `coop supersede record ...`
 - `coop index rebuild`
@@ -272,6 +273,55 @@ Warn, but do not fail in the first v3 release, when:
 ## 11. Type Reference
 
 ```typescript
+// Layer D — Execution Configuration
+
+interface RunbookStep {
+  step: string;
+  action: 'generate' | 'run' | 'review' | 'test' | 'deploy';
+  command?: string;
+  description?: string;
+  output?: string;
+  success_criteria?: string;
+  reviewer?: string;
+}
+
+interface ExecutionPermissions {
+  read_paths?: string[];
+  write_paths?: string[];
+  allowed_commands?: string[];
+  forbidden_commands?: string[];
+}
+
+interface ExecutionConstraints {
+  max_tokens?: number;
+  max_duration_minutes?: number;
+  max_file_changes?: number;
+  require_tests?: boolean;
+}
+
+interface TaskExecutionConfig {
+  executor: 'human' | 'agent' | 'ci' | 'hybrid';
+  agent?: string;
+  context?: {
+    paths?: string[];
+    files?: string[];
+    tasks?: string[];
+  };
+  runbook?: RunbookStep[];
+  permissions?: ExecutionPermissions;
+  constraints?: ExecutionConstraints;
+}
+
+interface TaskArtifacts {
+  produces?: Array<{
+    type: 'pr' | 'migration' | 'deployment' | 'document' | 'config';
+    target?: string;
+    path?: string;
+  }>;
+}
+
+// Layer E — Execution State (new in v3)
+
 interface TaskExecutionState {
   latest_implementation?: string;
   latest_verification?: string;
@@ -281,13 +331,39 @@ interface TaskExecutionState {
   implementation_summary?: string;
 }
 
+// Layer F — Governance
+
+interface TaskGovernance {
+  owner?: string;
+  reviewer?: string;
+  approval_required?: boolean;
+  compliance_tags?: string[];
+}
+
+interface TaskRisk {
+  level?: 'low' | 'medium' | 'high' | 'critical';
+  probability?: number;
+  impact_hours?: number;
+  mitigation?: string;
+  contingency?: string;
+}
+
+interface TaskMetrics {
+  target_cycle_time_days?: number;
+}
+
+// Full Task
+
 interface TaskV3 {
+  // Layer A — Core Identity
   id: string;
   title: string;
   type: 'feature' | 'bug' | 'chore' | 'spike' | 'epic';
   status: 'todo' | 'blocked' | 'in_progress' | 'in_review' | 'done' | 'canceled';
   created: string;
   updated: string;
+
+  // Layer B — Planning and Graph
   priority?: 'p0' | 'p1' | 'p2' | 'p3';
   track?: string;
   assignee?: string | null;
@@ -303,6 +379,8 @@ interface TaskV3 {
     promoted_to?: string[];
     snapshot_sha256?: string;
   };
+
+  // Layer C — Estimation and Resources
   complexity?: 'trivial' | 'small' | 'medium' | 'large' | 'unknown';
   determinism?: 'high' | 'medium' | 'low' | 'experimental';
   estimate?: {
@@ -316,42 +394,31 @@ interface TaskV3 {
     compute_gpu_hours?: number;
     cost_usd?: number;
   };
-  execution?: {
-    executor?: 'human' | 'ai' | 'ci' | 'hybrid';
-    agent?: string;
-    context?: {
-      paths?: string[];
-      files?: string[];
-      tasks?: string[];
-    };
-    runbook?: Array<{
-      step: string;
-      action: 'generate' | 'run' | 'review' | 'test' | 'deploy';
-      command?: string;
-      description?: string;
-      output?: string;
-      success_criteria?: string;
-      reviewer?: string;
-    }>;
-    permissions?: {
-      read_paths?: string[];
-      write_paths?: string[];
-      allowed_commands?: string[];
-      forbidden_commands?: string[];
-    };
-    constraints?: {
-      max_tokens?: number;
-      max_duration_minutes?: number;
-      max_file_changes?: number;
-      require_tests?: boolean;
-    };
-  };
+
+  // Layer D — Execution Configuration
+  execution?: TaskExecutionConfig;
+  artifacts?: TaskArtifacts;
+
+  // Layer E — Execution State
   execution_state?: TaskExecutionState;
-  artifacts?: Record<string, unknown>;
-  governance?: Record<string, unknown>;
-  risk?: Record<string, unknown>;
-  metrics?: Record<string, unknown>;
+
+  // Layer F — Governance
+  governance?: TaskGovernance;
+  risk?: TaskRisk;
+  metrics?: TaskMetrics;
   enterprise?: Record<string, unknown>;
+}
+
+// Computed fields (in index, not in file)
+interface TaskComputed {
+  blocks: string[];
+  pert_hours: number | null;
+  pert_stddev: number | null;
+  readiness: 'ready' | 'blocked' | 'waiting_review' | 'done';
+  scheduling_score: number;
+  critical_path_member: boolean;
+  slack_hours: number;
+  depth: number;
 }
 ```
 
@@ -378,7 +445,7 @@ origin:
   authority_refs:
     - docs/webapp-mvp-plan.md#platform-auth
 execution:
-  executor: ai
+  executor: agent
   agent: codex_impl
 execution_state:
   latest_implementation: REC-104
@@ -398,12 +465,9 @@ execution_state:
 From the v2 schema direction to v3:
 - keep all existing planning fields
 - keep `execution` as-is for planning-time intent
+- rename `executor: ai` to `executor: agent`; accept both during migration, normalize to `agent`
 - add `execution_state` as a sibling block
 - keep task paths project-scoped
 - treat record-linked execution data as first-class validation and rendering inputs
-
-Enum continuity note:
-- `execution.executor` retains the v2 values `human | ai | ci | hybrid`
-- examples may reference agent principals through `agent: codex_impl`, but this does not rename the executor enum from `ai` to `agent`
 
 A future migration command should be able to backfill empty `execution_state` blocks lazily rather than forcing immediate file rewrites.
