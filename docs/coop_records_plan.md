@@ -2,7 +2,7 @@
 
 **Status:** Proposed implementation plan  
 **Date:** 2026-03-21  
-**Depends on:** `docs/coop_architecture_v3.md`
+**Depends on:** `docs/coop_architecture_v3.md`, `docs/coop_task_schema_v3.md`
 
 ---
 
@@ -14,7 +14,7 @@ During implementation, review, testing, and integration, teams need to capture:
 
 - what was implemented
 - what was verified and how
-- what deviations from the reference plan/spec were discovered
+- what deviations from the reference plan or spec were discovered
 - what regressions or pre-existing limitations were found
 - what additional work was discovered
 - what the current implementation now looks like at task, track, and system scope
@@ -26,7 +26,7 @@ This document defines the recordkeeping and summary model that makes execution h
 ## 2. Design Principles
 
 1. **Keep `runs` and `records` separate.**
-   - `runs/` is low-level execution telemetry for `coop run task`.
+   - `runs/` is low-level execution telemetry for `coop run ...`.
    - `records/` is the semantic SDLC ledger for humans, agents, and CI.
 
 2. **Use append-only records.**
@@ -34,19 +34,18 @@ This document defines the recordkeeping and summary model that makes execution h
    - Resolution and supersession are explicit state changes.
 
 3. **Keep task files compact.**
-   - Task files should expose only the latest truth summary.
+   - Task files expose only the latest truth summary.
    - Detailed history belongs in records.
 
 4. **Support both derived and published summaries.**
-   - COOP must summarize current truth on demand.
-   - COOP must also support versioned published summaries for audit and traceability.
+   - COOP summarizes current truth on demand.
+   - COOP also supports versioned published summaries for audit and traceability.
 
 5. **Align with the real COOP workspace layout.**
    - All paths are project-scoped under `.coop/projects/<project.id>/...`.
 
 6. **Do not invent a `module` entity.**
    - Summary scopes in the first release are `task`, `track`, and `system`.
-   - If a real module entity is added later, it can become an additional scope.
 
 ---
 
@@ -69,9 +68,10 @@ Tasks do **not** own the full execution ledger.
 
 ### 3.2 Runs
 
-Runs remain the canonical machine log for `coop run task` execution.
+Runs remain the canonical machine log for `coop run ...` execution.
 
 Runs own:
+- execution target metadata
 - step-by-step execution telemetry
 - step timings
 - token usage
@@ -96,7 +96,7 @@ Records own:
 
 Records may link to runs, but they do not replace them.
 
-### 3.4 Summary Artifacts
+### 3.4 Summary artifacts
 
 Summary artifacts are human-readable published outputs under `artifacts.dir`.
 
@@ -156,7 +156,7 @@ Records are globally unique within a project.
 
 ### 5.2 File format
 
-Records use the same human-friendly structure as tasks:
+Records use the same human-friendly structure as tasks.
 
 ```markdown
 ---
@@ -165,9 +165,10 @@ kind: implementation
 scope: task
 subject: PLATFORM-AUTH-1
 task: PLATFORM-AUTH-1
+related_tasks: []
 created: 2026-03-21
 updated: 2026-03-21
-author: codex
+author: codex_impl
 source: agent
 status: open
 summary: "Implemented hub-backed auth client and removed direct app-to-workd auth calls."
@@ -182,12 +183,10 @@ artifacts:
   - docs/execution/PLATFORM-AUTH-1-implementation.md
 commands_run:
   - pnpm --filter @heypkv/platform typecheck
-  - pnpm --filter @heypkv/main typecheck
 tests_run:
   - packages/platform/src/auth/index.test.ts
 changed_paths:
   - packages/platform/src/auth/index.tsx
-  - packages/platform/src/auth/index.test.ts
 links:
   supersedes: []
   caused_by: []
@@ -198,6 +197,49 @@ links:
 
 Free-form narrative detail, rationale, exceptions, reviewer comments, or structured notes.
 ```
+
+### 5.3 Field definition table
+
+| Field | Type | Required | Validation / Notes |
+|---|---|---|---|
+| `id` | `string` | Yes | Pattern `^REC-` plus project-unique suffix |
+| `kind` | `enum` | Yes | See Section 6 |
+| `scope` | `enum` | Yes | `task`, `track`, `system` |
+| `subject` | `string` | Yes | Task ID, track ID, or reserved system subject |
+| `task` | `string` | No | Required when `scope=task`; primary task anchor |
+| `related_tasks` | `string[]` | No | Optional secondary task links for cross-task impact |
+| `created` | `date` | Yes | `YYYY-MM-DD` |
+| `updated` | `date` | Yes | `YYYY-MM-DD` |
+| `author` | `string` | Yes | Principal ID or actor ID |
+| `source` | `enum` | Yes | `human`, `agent`, `ci` |
+| `status` | `enum` | Yes | `open`, `resolved`, `promoted`, `superseded`, `published` |
+| `summary` | `string` | Yes | Short summary, max 240 chars recommended |
+| `commit_sha` | `string` | No | Git SHA of the code state the record describes |
+| `branch` | `string` | No | Branch or ref name active when record was created |
+| `reference_refs` | `string[]` | No | Authority or derived refs relevant to the record |
+| `record_refs` | `string[]` | No | Related records by ID |
+| `run_refs` | `string[]` | No | Related runs by ID |
+| `artifacts` | `string[]` | No | Paths under `artifacts.dir` by default |
+| `commands_run` | `string[]` | No | Commands materially relevant to the claim |
+| `tests_run` | `string[]` | No | Tests or suites materially relevant to the claim |
+| `changed_paths` | `string[]` | No | Files or directories changed or inspected |
+| `links.supersedes` | `string[]` | No | Records corrected by this record |
+| `links.caused_by` | `string[]` | No | Causal parent records |
+| `links.promoted_to` | `string[]` | No | Created tasks, bugs, or ideas |
+
+Defaults:
+- arrays default to `[]`
+- `status` defaults to `open`
+- `related_tasks` defaults to `[]`
+- `links.*` defaults to `[]`
+
+### 5.4 Commit semantics
+
+`commit_sha` represents the code state described by the record, not the commit that first contains the record file itself.
+
+That distinction matters because a record may be created after the code commit it is describing.
+
+`branch` is optional and may be omitted when COOP cannot resolve a meaningful branch or ref name in the current environment.
 
 ---
 
@@ -222,7 +264,7 @@ Captures what changed and how.
 Captures tests, manual checks, integration checks, and coverage posture.
 
 ### 6.3 Deviation
-Captures implementation drift relative to the current reference plan/spec.
+Captures implementation drift relative to the current reference plan or spec.
 
 ### 6.4 Regression
 Captures bugs, limitations, or broken behavior found during execution or verification, whether newly introduced or pre-existing.
@@ -237,7 +279,11 @@ Captures a concrete execution blocker discovered mid-task.
 Captures human or agent review findings that materially affect execution or approval.
 
 ### 6.8 Reference change
-Captures the case where the authority/reference document changed while work was in progress.
+Captures the case where the authority or reference document changed while work was in progress.
+
+First release rule:
+- `reference_change` records are manual
+- later releases may let `coop doctor` or validation commands suggest them by comparing `origin.snapshot_sha256` to current referenced content
 
 ### 6.9 Summary
 Captures a published summary artifact and the exact source records it was derived from.
@@ -265,10 +311,10 @@ execution_state:
 `execution_state` is a derived cache with eager updates.
 
 Rules:
-- `coop record ...` updates it synchronously.
-- `coop index rebuild` can recompute it from records.
-- `resolve record` and `supersede record` trigger recomputation.
-- `show task` may trust the stored cache unless index staleness requires recompute.
+- `coop record ...` updates it synchronously
+- `coop index rebuild` can recompute it from records
+- `resolve record` and `supersede record` trigger recomputation
+- `show task` may trust the stored cache unless index staleness requires recompute
 
 ### 7.2 Rework and review-rejection rules
 
@@ -303,12 +349,16 @@ Shared inputs:
 - `--file <path>` repeatable
 - `--ref <doc-or-section>` repeatable
 - `--run <run-id>` repeatable
+- `--related-task <id>` repeatable
 - `--body-file <path>`
 - `--stdin`
 - `--actor <id>`
 - `--source human|agent|ci`
 - `--branch <branch>` optional override
 - `--commit <sha>` optional override
+
+`coop record ...` is the manual and script-driven record creation path.
+It is used when a human, agent, CI job, or external service needs to create a semantic record directly without going through `coop run ...`.
 
 ### 8.2 Record management
 
@@ -337,10 +387,21 @@ Add:
 - `coop summarize system`
 
 Filtering support:
-- `--delivery <delivery-id>` for track/system rollups
+- `--delivery <delivery-id>` for track and system rollups
 - `--task-set <id,id,...>` for explicit bounded rollups
 - `--format text|markdown|json`
 - `--publish`
+
+### 8.4 Multi-task execution guidance
+
+The first release keeps `task` as a single primary task anchor.
+
+For execution events that affect multiple tasks:
+- create one primary record per affected task
+- cross-link the related records through `record_refs`
+- use track summaries to roll those related records up into broader views
+
+This keeps task-level cache updates deterministic while still preserving cross-task relationships.
 
 ---
 
@@ -362,6 +423,15 @@ Single task or component.
 ### 9.2 Track summary
 Aggregates records and tasks for a track, optionally scoped by delivery or task set.
 
+Track and system summaries should surface open upstream deviations that affect downstream tasks sharing the same authority or derived refs.
+
+High-level aggregation rules:
+- `reference_intent` is the union of task-level authority and derived refs in the selected scope
+- `implemented_state` is the union of current task implementation summaries plus linked implementation records
+- `gaps`, `deviations`, and `open_findings` are computed per task first, then rolled up into the track view
+- `verification_posture` is summarized from the selected tasks' `execution_state.verification_status`
+- `recommended_actions` should preserve task-level follow-ups while also surfacing shared upstream blockers or deviations
+
 ### 9.3 System summary
 Aggregates records, tasks, and published summaries for the whole project, again optionally scoped by delivery.
 
@@ -373,7 +443,7 @@ Aggregates records, tasks, and published summaries for the whole project, again 
 Published summary records must include:
 - `source_record_ids`
 - `covers_through`
-- `content_hash`
+- `content_hash` using SHA-256
 - output artifact path
 
 This enables stale-summary detection.
@@ -426,9 +496,11 @@ Expose at minimum:
 - promote record
 - resolve record
 
+MCP sessions should carry explicit principal identity so authorization and record authorship remain attributable.
+
 ### 11.3 API
 
-Expose read/write surfaces consistent with CLI:
+Expose read and write surfaces consistent with CLI:
 - `GET /api/records`
 - `GET /api/records/:id`
 - `POST /api/records`
@@ -454,6 +526,12 @@ This links execution claims to the exact code state where they were true.
 
 Record files are append-only and merge by union.
 
+Recommended `.gitattributes` entry:
+
+```gitattributes
+.coop/projects/*/records/*.md merge=coop-record-union
+```
+
 Task `execution_state` merges by recomputation preference:
 - if conflicting values exist after merge, recompute from records
 - if recomputation is unavailable, last-writer-wins by `updated`
@@ -465,6 +543,13 @@ Use:
 - `coop supersede record <bad-id> --by <correcting-id>`
 
 Superseding a record must recompute all affected `execution_state` caches and summary staleness markers.
+
+### 12.4 Summary hash verification
+
+Published summary `content_hash` values should be verified by:
+- `coop doctor`
+- summary republish flows before replacing an existing published artifact
+- future integrity-aware `show record` or `show summary` surfaces where useful
 
 ---
 
@@ -483,7 +568,7 @@ Active indexes should default to live records, with archive-aware queries availa
 
 ---
 
-## 14. Agent Workflow Expectations
+## 14. Agent and CI Workflow Expectations
 
 Agents should follow this execution pattern:
 
@@ -503,13 +588,33 @@ Warnings in the first release:
 
 Do not fail these transitions in the first release.
 
+CI support in the first release:
+- free-form `--stdin` is sufficient
+- structured CI adapters such as JUnit ingest can be added later without changing the core record model
+- CI integrations should pre-format verification details into Markdown when using `--stdin` or `--body-file`
+
+### 14.1 Automatic record creation from runs
+
+There are two record creation paths:
+- manual or scripted creation via `coop record ...`
+- automatic creation during `coop run ...` when the task flow or action config declares semantic output
+
+For named actions:
+- `outputs.record_kind` controls automatic record creation
+
+For `coop run task ...`:
+- a successful implementation-oriented run should auto-create an `implementation` record by default
+- future flags such as `--no-record` may disable that behavior explicitly when needed
+- verification-oriented runbook steps or explicit outputs may also produce verification records later, but implementation record creation is the safe default for the happy path
+
 ---
 
 ## 15. Test Plan
 
 - creating each record kind writes a canonical record file and updates task cache correctly
 - `runs` and `records` remain distinct and linkable
-- `show task` renders latest execution summary, verification posture, artifacts, and open findings
+- `show task` renders latest execution summary, verification posture, artifacts, and open findings in a dedicated execution section
+- `coop run task ...` creates a run and auto-creates an implementation record on successful implementation-oriented execution
 - rework after review rejection resets verification status correctly
 - superseding a record recomputes task cache and summary staleness correctly
 - `list records` filters work across task, kind, status, scope, author, and date
@@ -517,13 +622,29 @@ Do not fail these transitions in the first release.
 - `--publish` creates both summary record and artifact with integrity fields
 - record commands and summary commands are available through CLI, MCP, and API
 - merge scenarios keep all record files and recompute `execution_state` correctly
+- `coop doctor` detects execution-state drift, dangling record or run references, and stale published summaries
 
 ---
 
-## 16. Out of Scope For First Release
+## 16. Implementation Phasing
+
+Recommended task split:
+
+1. record schema and model
+2. record CLI and write paths
+3. task `execution_state` cache and recomputation
+4. summary commands and output formats
+5. published summary integrity and staleness
+6. MCP and API exposure
+7. help-ai and UI integration
+
+---
+
+## 17. Out of Scope For First Release
 
 - automatic promotion of follow-up findings into backlog tasks
 - a first-class `module` entity
 - mandatory lifecycle enforcement tied to record presence
+- automatic `reference_change` detection
 - summary signing beyond content hashes
 - archive automation beyond the design hooks defined here

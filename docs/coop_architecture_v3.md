@@ -17,8 +17,9 @@ The current product already introduced:
 
 The next architectural baseline also needs to absorb:
 - execution-phase records
-- task/track/system summaries
+- task, track, and system summaries
 - a first-class identity and role surface for humans, agents, and services
+- named actions and diff-aware execution
 - a merge-work model for multi-user mutation control and safer collaboration
 
 This document is the canonical architectural baseline for that next phase.
@@ -40,9 +41,10 @@ This document is the canonical architectural baseline for that next phase.
    - runs store runtime telemetry
    - records store semantic execution history
 
-4. **Identity is first-class.**
+4. **Identity is first-class but pluggable.**
    - humans, agents, and services should be addressable principals
    - authorization and workflow rules should target those principals explicitly
+   - repos that do not need rich identity controls can keep the layer minimal
 
 5. **Canonical writes remain controlled.**
    - agents and tools use COOP surfaces, not direct `.coop` mutation
@@ -105,6 +107,7 @@ This document is the canonical architectural baseline for that next phase.
 - AI config
 - artifact config
 - identity and authorization config
+- named action config
 
 ---
 
@@ -123,13 +126,13 @@ Tracks remain execution lanes and capacity boundaries.
 Deliveries remain scope, target, and planning containers.
 
 ### 4.5 Runs
-Runs remain append-only runtime telemetry created by `coop run task`.
+Runs remain append-only runtime telemetry created by `coop run ...`.
 
 ### 4.6 Records
 Records become the semantic SDLC ledger for execution-time truth.
 
 ### 4.7 Decisions
-Decisions remain durable architecture/governance artifacts.
+Decisions remain durable architecture and governance artifacts.
 
 ### 4.8 Work overlays
 User-scoped work overlays hold proposed or in-progress mutations before they are merged into canonical state in guarded collaboration flows.
@@ -150,6 +153,7 @@ Tasks own:
 
 ### 5.2 Runs
 Runs own:
+- execution target metadata
 - step telemetry
 - timings
 - exit codes
@@ -171,29 +175,25 @@ This separation is required. COOP should not collapse task state, run telemetry,
 
 ---
 
-## 6. Identity, Users, Roles, and Principals
+## 6. Identity, Roles, Principals, and Actions
 
 ### 6.1 Principals
-COOP should support three principal kinds:
+COOP supports three principal kinds:
 - `human`
 - `agent`
 - `service`
 
 Examples:
 - `pkvsi` as a human principal
-- `codex` or `claude` as an agent principal
-- `ci-github` as a service principal
+- `codex_impl` as an agent principal
+- `codex_review` as another agent principal using the same underlying CLI
+- `ci_github` as a service principal
 
-The same underlying CLI family may appear more than once as different
-principals with different roles and policies. For example:
-
-- `codex_impl` as an implementer
-- `codex_review` as a reviewer
-- `gemini_test` as a tester
+The same underlying CLI family may appear more than once as different principals with different roles and policies.
 
 ### 6.2 Identity surface
 
-Project config should define principals explicitly, for example:
+Project config defines principals explicitly, for example:
 
 ```yaml
 identities:
@@ -205,12 +205,12 @@ identities:
     codex_impl:
       kind: agent
       provider: codex_cli
-      display_name: Codex
+      display_name: Codex Implementer
       roles: [implementer]
     codex_review:
       kind: agent
       provider: codex_cli
-      display_name: Codex Review
+      display_name: Codex Reviewer
       roles: [reviewer]
     gemini_test:
       kind: agent
@@ -224,7 +224,7 @@ identities:
 
 ### 6.3 Roles
 
-COOP should support project-defined roles such as:
+COOP supports project-defined roles such as:
 - `owner`
 - `admin`
 - `lead`
@@ -240,36 +240,18 @@ These roles become the basis for later workflow automation such as:
 - release sign-off workflows
 - approval requirements for state transitions or delivery commits
 
-### 6.4 Actions
+### 6.4 Named actions
 
-COOP should support named actions as first-class configured behaviors.
+COOP supports named actions as first-class configured behaviors.
 
-An action is not limited to task implementation. It may represent:
+An action is not a standalone file-backed entity. It is project configuration that defines a reusable execution surface.
+
+An action may represent:
 - task execution
 - branch or PR review
 - release testing
 - release sign-off
 - environment checks
-
-Project config should be able to define actions such as:
-
-```yaml
-actions:
-  release-testing:
-    actor: gemini_test
-    scope: delivery
-    inputs:
-      delivery: required
-      diff: optional
-    execution:
-      mode: runbook
-      commands:
-        - pnpm test
-        - pnpm exec playwright test
-    outputs:
-      record_kind: verification
-      artifact: docs/execution/releases/{delivery}/release-test-report.md
-```
 
 Target CLI shape:
 - `coop run task <id>`
@@ -278,7 +260,7 @@ Target CLI shape:
 
 ### 6.5 Diff-aware execution context
 
-Actions and task execution should support git-aware context inputs such as:
+Actions and task execution support git-aware context inputs such as:
 - `--base <ref>`
 - `--head <ref>`
 - `--diff <range>`
@@ -286,16 +268,21 @@ Actions and task execution should support git-aware context inputs such as:
 
 This is required for reviewer and tester roles.
 
-Examples of intended use:
-- review changes between `main` and `feature/bill`
-- test only the delta for a release candidate
-- generate summary or regression findings for a branch range
-
 ### 6.6 Authorization
 
 Authorization remains policy-driven and advisory unless backed by Git server controls.
 
-Policies should target principals and roles, not only user names.
+Policies target principals and roles, not only free-form user names.
+
+Action namespace should be explicit and stable. Recommended policy targets:
+- `task.transition`
+- `task.review`
+- `task.complete`
+- `record.create`
+- `record.promote`
+- `summary.publish`
+- `work.merge`
+- `action.run.<name>`
 
 ---
 
@@ -328,9 +315,18 @@ User-scoped proposed mutations live under:
 
 These overlays are replayable deltas, not independent copies of the entire canonical backlog.
 
-### 7.3 Allowed overlay content
+### 7.3 Current phase boundary
 
-Examples:
+In the current phase, the `work/users/...` layout is reserved only.
+
+That means:
+- directories may exist in the architecture and workspace scaffolding
+- no production read or write paths should depend on overlays yet
+- records, identities, and actions remain overlay-unaware until a dedicated merge-work spec lands
+
+### 7.4 Intended overlay content
+
+Examples for the later merge-work spec:
 - task transition proposals
 - assignment proposals
 - record drafts
@@ -339,7 +335,7 @@ Examples:
 - summary publication drafts
 - delivery scope proposals
 
-### 7.4 Merge-work workflow
+### 7.5 Intended merge-work workflow
 
 Typical guarded collaboration flow:
 
@@ -349,25 +345,7 @@ Typical guarded collaboration flow:
 4. COOP replays valid deltas onto canonical state
 5. resulting canonical files are written once by COOP
 
-This gives Git-like rebase/cherry-pick semantics at the COOP mutation layer.
-
-### 7.5 Admin merge model
-
-In stricter collaboration setups:
-- normal contributors and agents work in overlays
-- admins or designated reviewers merge overlay deltas into canonical state
-- final canonical snapshot is created during review or PR merge
-
-### 7.6 Commands
-
-Target command family:
-- `coop work diff [--user <principal>]`
-- `coop work list`
-- `coop work show <id>`
-- `coop merge work <principal-id>`
-- `coop discard work <id>`
-
-This is a collaboration surface, not a replacement for normal single-user direct COOP usage.
+This gives Git-like rebase and cherry-pick semantics at the COOP mutation layer.
 
 ---
 
@@ -391,7 +369,7 @@ Do not use `module` until COOP defines a real module entity.
 
 ### 8.3 Summary outputs
 
-COOP should support:
+COOP supports:
 - derived summaries on demand
 - persisted summary artifacts plus summary records
 
@@ -402,10 +380,10 @@ Output formats:
 
 ### 8.4 Integrity
 
-Published summary records should capture:
+Published summary records capture:
 - source record IDs
 - source coverage boundary
-- content hash
+- `content_hash` using SHA-256
 - artifact path
 
 This allows stale-summary detection.
@@ -438,15 +416,25 @@ Examples:
 - `coop run action release-testing --delivery MVP`
 - `coop run action branch-review --base main --head feature/bill`
 
+`coop doctor` should diagnose at minimum:
+- workspace and project resolution
+- task execution cache drift versus records
+- dangling `record_refs` and `run_refs`
+- tasks completed without implementation or verification records, as warnings
+- summary staleness markers
+- reference hash integrity where configured
+- launcher and environment issues that materially affect COOP usage
+
 ### 9.3 MCP and API
 
 The MCP and API layers must expose the same concepts:
-- create/list/show records
-- summarize task/track/system
-- inspect and merge work overlays
+- create, list, and show records
+- summarize task, track, and system
+- inspect and merge work overlays when that surface is implemented
 - inspect principal and role context where relevant
 - invoke configured actions with explicit inputs
-- pass git-ref and diff context into reviewer/tester flows
+- pass git-ref and diff context into reviewer and tester flows
+- bind MCP sessions to explicit principal identity
 
 ---
 
@@ -459,6 +447,12 @@ Canonical task, idea, delivery, and record files remain Git-mergeable.
 ### 10.2 Record merges
 
 Records merge by union because they are append-only.
+
+Recommended `.gitattributes` entry for future rollout:
+
+```gitattributes
+.coop/projects/*/records/*.md merge=coop-record-union
+```
 
 ### 10.3 Task execution cache merges
 
@@ -484,7 +478,7 @@ They must include:
 - task execution summary cache
 - record lookup indexes
 - summary staleness markers
-- active overlay/work status where applicable
+- active overlay and work status once merge-work exists
 
 ### 11.2 Archive
 
@@ -498,10 +492,11 @@ Active queries should default to current state; archive-aware views should be ex
 
 ## 12. Migration and Compatibility
 
-This architecture implies a new schema/documentation baseline.
+This architecture implies a new schema and documentation baseline.
 
 The next doc and schema updates should include:
 - task schema update for `execution_state`
+- run schema update for non-task action targets
 - new record schema
 - config update for `id_prefixes.record`
 - config update for `identities` and role mapping
@@ -514,25 +509,44 @@ This should be treated as the v3 architecture baseline even if package semver do
 
 ## 13. Immediate Follow-on Specs
 
-This architecture should be followed by three detailed specs:
+This architecture should be followed by these detailed specs:
 
-1. execution records and summaries
+1. task schema v3
+   - `execution_state`
+   - project-scoped paths
+   - execution cache rendering and validation
+
+2. execution records and summaries
    - command behavior
    - schema
    - cache rules
 
-2. identities, roles, and authorization
+3. identities, roles, and authorization
    - principal model
    - policy model
    - role semantics
 
-3. action and diff-aware execution
+4. action and diff-aware execution
    - action config schema
    - git-ref and diff inputs
-   - reviewer/tester/release flows
+   - reviewer, tester, and release flows
+   - run target model for non-task actions
 
-4. merge-work collaboration surface
+5. merge-work collaboration surface
    - overlay schema
    - replay rules
    - merge semantics
-   - admin/canonical application flow
+   - admin and canonical application flow
+
+---
+
+## Appendix A. Glossary
+
+- **Action:** A named, config-defined execution surface such as `release-testing` or `branch-review`.
+- **Execution State:** The compact task-level cache of current execution truth derived from records.
+- **Principal:** A first-class human, agent, or service identity used by COOP.
+- **Record:** An append-only semantic SDLC ledger entry capturing implementation, verification, deviation, regression, review, or summary facts.
+- **Reference Change:** A record describing that the authority or reference document changed while work was in progress.
+- **Run:** A low-level execution telemetry log for `coop run ...` invocations.
+- **Summary Artifact:** A human-readable published output derived from records and linked by a summary record.
+- **Work Overlay:** A user-scoped proposed mutation set replayed later onto canonical state.
