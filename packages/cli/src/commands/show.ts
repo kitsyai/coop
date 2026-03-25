@@ -1,12 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { parseIdeaFile, parseTaskFile } from "@kitsy/coop-core";
+import { parseIdeaFile, type Task } from "@kitsy/coop-core";
 import type { Command } from "commander";
 
 import { resolveReference } from "../utils/aliases";
-import { printNotImplemented } from "../utils/not-implemented";
-import { ensureCoopInitialized, resolveRepoRoot } from "../utils/repo";
+import { ensureCoopInitialized, resolveCoopHome, resolveRepoRoot } from "../utils/repo";
+import { loadTaskEntry, resolveDeliveryEntry, taskEffectivePriority } from "../utils/work-items";
+import { readWorkingContext } from "../utils/working-context";
 
 function stringify(value: unknown): string {
   if (value === null || value === undefined) return "-";
@@ -74,12 +75,17 @@ function loadComputedFromIndex(root: string, taskId: string): Record<string, unk
   return null;
 }
 
+function formatTimeSummary(task: Task): string {
+  const planned = task.time?.planned_hours;
+  const worked = (task.time?.logs ?? []).filter((entry) => entry.kind === "worked").reduce((sum, entry) => sum + entry.hours, 0);
+  const plannedLogged = (task.time?.logs ?? []).filter((entry) => entry.kind === "planned").reduce((sum, entry) => sum + entry.hours, 0);
+  return `planned_hours=${planned ?? "-"} | planned_logged=${plannedLogged || 0} | worked=${worked || 0}`;
+}
+
 function showTask(taskId: string): void {
   const root = resolveRepoRoot();
-  const coop = ensureCoopInitialized(root);
-  const target = resolveReference(root, taskId, "task");
-  const taskFile = path.join(root, ...target.file.split("/"));
-  const parsed = parseTaskFile(taskFile);
+  const context = readWorkingContext(root, resolveCoopHome());
+  const { filePath, parsed } = loadTaskEntry(root, taskId);
   const task = parsed.task;
   const body = parsed.body.trim();
   const computed = loadComputedFromIndex(root, task.id);
@@ -90,15 +96,22 @@ function showTask(taskId: string): void {
     `Status: ${task.status}`,
     `Type: ${task.type}`,
     `Priority: ${task.priority ?? "-"}`,
+    `Effective Priority: ${taskEffectivePriority(task, context.track)}`,
     `Track: ${task.track ?? "-"}`,
+    `Delivery Tracks: ${stringify(task.delivery_tracks)}`,
+    `Priority Context: ${stringify(task.priority_context)}`,
     `Assignee: ${task.assignee ?? "-"}`,
     `Delivery: ${task.delivery ?? "-"}`,
+    `Fix Versions: ${stringify(task.fix_versions)}`,
+    `Released In: ${stringify(task.released_in)}`,
+    `Story Points: ${task.story_points ?? "-"}`,
+    `Time: ${formatTimeSummary(task)}`,
     `Aliases: ${stringify(task.aliases)}`,
     `Depends On: ${stringify(task.depends_on)}`,
     `Tags: ${stringify(task.tags)}`,
     `Created: ${task.created}`,
     `Updated: ${task.updated}`,
-    `File: ${path.relative(root, taskFile)}`,
+    `File: ${path.relative(root, filePath)}`,
     "",
   ];
 
@@ -116,16 +129,26 @@ function showTask(taskId: string): void {
     lines.push(`- Promoted To: ${stringify(task.origin.promoted_to)}`);
     lines.push(`- Snapshot SHA256: ${task.origin.snapshot_sha256 ?? "-"}`);
   }
-  lines.push(
-    "",
-    "Body:",
-    body || "-",
-    "",
-    "Computed:",
-  );
+  lines.push("", "Comments:");
+  if (!task.comments || task.comments.length === 0) {
+    lines.push("- none");
+  } else {
+    for (const comment of task.comments) {
+      lines.push(`- ${comment.at} ${comment.author}: ${comment.body}`);
+    }
+  }
+  lines.push("", "Time Logs:");
+  if (!task.time?.logs || task.time.logs.length === 0) {
+    lines.push("- none");
+  } else {
+    for (const entry of task.time.logs) {
+      lines.push(`- ${entry.at} ${entry.actor} ${entry.kind} ${entry.hours}h${entry.note ? ` (${entry.note})` : ""}`);
+    }
+  }
+  lines.push("", "Body:", body || "-", "", "Computed:");
 
   if (!computed) {
-    lines.push(`index not built (${path.relative(root, path.join(coop, ".index", "tasks.json"))} missing)`);
+    lines.push(`index not built (${path.relative(root, path.join(ensureCoopInitialized(root), ".index", "tasks.json"))} missing)`);
   } else {
     for (const [key, value] of Object.entries(computed)) {
       lines.push(`- ${key}: ${stringify(value)}`);
@@ -137,7 +160,6 @@ function showTask(taskId: string): void {
 
 function showIdea(ideaId: string): void {
   const root = resolveRepoRoot();
-  ensureCoopInitialized(root);
   const target = resolveReference(root, ideaId, "idea");
   const ideaFile = path.join(root, ...target.file.split("/"));
   const parsed = parseIdeaFile(ideaFile);
@@ -163,8 +185,53 @@ function showIdea(ideaId: string): void {
   console.log(lines.join("\n"));
 }
 
+function showDelivery(ref: string): void {
+  const root = resolveRepoRoot();
+  const { filePath, delivery, body } = resolveDeliveryEntry(root, ref);
+  const lines = [
+    `Delivery: ${delivery.id}`,
+    `Name: ${delivery.name}`,
+    `Status: ${delivery.status}`,
+    `Target Date: ${delivery.target_date ?? "-"}`,
+    `Started Date: ${delivery.started_date ?? "-"}`,
+    `Delivered Date: ${delivery.delivered_date ?? "-"}`,
+    `Capacity Profiles: ${delivery.capacity_profiles.length > 0 ? delivery.capacity_profiles.join(", ") : "-"}`,
+    `Scope Include: ${delivery.scope.include.length > 0 ? delivery.scope.include.join(", ") : "-"}`,
+    `Scope Exclude: ${delivery.scope.exclude.length > 0 ? delivery.scope.exclude.join(", ") : "-"}`,
+    `File: ${path.relative(root, filePath)}`,
+    "",
+    "Body:",
+    body.trim() || "-",
+  ];
+  console.log(lines.join("\n"));
+}
+
+function showByReference(ref: string): void {
+  const root = resolveRepoRoot();
+  try {
+    const resolved = resolveReference(root, ref);
+    if (resolved.type === "task") {
+      showTask(ref);
+      return;
+    }
+    showIdea(ref);
+    return;
+  } catch {
+    showDelivery(ref);
+  }
+}
+
 export function registerShowCommand(program: Command): void {
-  const show = program.command("show").description("Show detailed COOP entities");
+  const show = program
+    .command("show")
+    .description("Show detailed COOP entities")
+    .argument("[ref]", "Task, idea, or delivery reference")
+    .action((ref?: string) => {
+      if (!ref?.trim()) {
+        throw new Error("Provide a task, idea, or delivery reference.");
+      }
+      showByReference(ref);
+    });
 
   show
     .command("task")
@@ -184,9 +251,9 @@ export function registerShowCommand(program: Command): void {
 
   show
     .command("delivery")
-    .description("Show delivery details (Phase 2)")
-    .argument("<name>", "Delivery name")
-    .action(() => {
-      printNotImplemented("coop show delivery", 2);
+    .description("Show delivery details")
+    .argument("<id>", "Delivery id or name")
+    .action((id: string) => {
+      showDelivery(id);
     });
 }

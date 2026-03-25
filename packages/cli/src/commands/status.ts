@@ -1,6 +1,6 @@
 import chalk from "chalk";
 import type { Command } from "commander";
-import { TaskStatus, analyze_feasibility, load_graph } from "@kitsy/coop-core";
+import { TaskStatus, analyze_feasibility, load_graph, type Task } from "@kitsy/coop-core";
 
 import { coopDir, resolveRepoRoot } from "../utils/repo";
 import { formatTable } from "../utils/table";
@@ -31,6 +31,17 @@ function onTrackLabel(status: "FEASIBLE" | "NOT_FEASIBLE"): string {
 function completionSummary(done: number, totalTasks: number): string {
   const percent = totalTasks > 0 ? Math.round((done / totalTasks) * 100) : 0;
   return `${done}/${totalTasks} (${percent}%)`;
+}
+
+function workedHours(tasks: Task[]): number {
+  return tasks.reduce(
+    (sum, task) =>
+      sum +
+      (task.time?.logs ?? [])
+        .filter((entry) => entry.kind === "worked")
+        .reduce((entrySum, entry) => entrySum + entry.hours, 0),
+    0,
+  );
 }
 
 /**
@@ -68,6 +79,15 @@ export function registerStatusCommand(program: Command): void {
         .sort((a, b) => a[0].localeCompare(b[0]))
         .map(([track, count]) => [track, String(count)]);
       lines.push(formatTable(["Track", "Count"], trackRows));
+      lines.push("");
+
+      const totalStoryPoints = tasks.reduce((sum, task) => sum + (task.story_points ?? 0), 0);
+      const totalPlannedHours = tasks.reduce((sum, task) => sum + (task.time?.planned_hours ?? 0), 0);
+      const totalWorkedHours = workedHours(tasks);
+      lines.push(chalk.bold("Effort Snapshot"));
+      lines.push(`Story points: ${totalStoryPoints}`);
+      lines.push(`Planned hours: ${totalPlannedHours.toFixed(2)}`);
+      lines.push(`Worked hours: ${totalWorkedHours.toFixed(2)}`);
       lines.push("");
 
       lines.push(chalk.bold("Delivery Health"));

@@ -9,8 +9,10 @@ import {
 } from "@kitsy/coop-core";
 
 import { resolveDelivery } from "../utils/delivery";
-import { coopDir, readCoopConfig, resolveRepoRoot } from "../utils/repo";
+import { coopDir, readCoopConfig, resolveCoopHome, resolveRepoRoot } from "../utils/repo";
 import { formatTable } from "../utils/table";
+import { readWorkingContext, resolveContextValue } from "../utils/working-context";
+import { sharedDefault } from "../utils/work-items";
 
 const STATUS_COLUMNS: Array<Task["status"]> = [
   "todo",
@@ -103,6 +105,10 @@ function formatAccuracy(value: number | null): string {
   return `${Math.round(value * 100)}%`;
 }
 
+function workedHours(task: Task): number {
+  return (task.time?.logs ?? []).filter((entry) => entry.kind === "worked").reduce((sum, entry) => sum + entry.hours, 0);
+}
+
 function runKanban(): void {
   const root = resolveRepoRoot();
   const graph = load_graph(coopDir(root));
@@ -143,12 +149,14 @@ function runKanban(): void {
 
 function runTimeline(options: TimelineOptions): void {
   const root = resolveRepoRoot();
+  const context = readWorkingContext(root, resolveCoopHome());
   const graph = load_graph(coopDir(root));
-  if (!options.delivery) {
-    throw new Error("view timeline requires --delivery <name>.");
+  const deliveryRef = resolveContextValue(options.delivery, context.delivery, sharedDefault(root, "delivery"));
+  if (!deliveryRef) {
+    throw new Error("delivery is not set; pass --delivery <name> or set a default working delivery with `coop use delivery <id>`.");
   }
 
-  const delivery = resolveDelivery(graph, options.delivery);
+  const delivery = resolveDelivery(graph, deliveryRef);
   const include = new Set(delivery.scope.include);
   for (const id of delivery.scope.exclude) include.delete(id);
   const tasks = Array.from(include)
@@ -219,13 +227,22 @@ function runVelocity(options: VelocityOptions): void {
     today: options.today ?? new Date(),
     graph,
   });
+  const completedTaskIds = new Set(runs.map((run) => run.task));
+  const completedTasks = Array.from(completedTaskIds)
+    .map((taskId) => graph.nodes.get(taskId))
+    .filter((task): task is Task => Boolean(task));
+  const storyPointsTotal = completedTasks.reduce((sum, task) => sum + (task.story_points ?? 0), 0);
+  const plannedHoursTotal = completedTasks.reduce((sum, task) => sum + (task.time?.planned_hours ?? 0), 0);
+  const workedHoursTotal = completedTasks.reduce((sum, task) => sum + workedHours(task), 0);
 
   console.log(`Velocity: last ${metrics.window_weeks} weeks`);
   console.log(`Trend: ${metrics.trend}`);
   console.log(`Completed runs: ${metrics.completed_runs}`);
   console.log(`Tasks/week: ${metrics.tasks_completed_per_week}`);
   console.log(`Hours/week: ${metrics.hours_delivered_per_week}`);
+  console.log(`Story points/week: ${Number((storyPointsTotal / metrics.window_weeks).toFixed(2))}`);
   console.log(`Accuracy: ${formatAccuracy(metrics.accuracy_ratio)}`);
+  console.log(`Planned vs Worked: ${plannedHoursTotal.toFixed(2)}h planned | ${workedHoursTotal.toFixed(2)}h worked`);
   console.log(`Sparkline: ${sparkline(metrics.points.map((point) => point.completed_tasks))}`);
   console.log("");
   console.log(
@@ -242,13 +259,15 @@ function runVelocity(options: VelocityOptions): void {
 
 function runBurndown(options: BurndownOptions): void {
   const root = resolveRepoRoot();
+  const context = readWorkingContext(root, resolveCoopHome());
   const coopPath = coopDir(root);
   const graph = load_graph(coopPath);
-  if (!options.delivery) {
-    throw new Error("view burndown requires --delivery <name>.");
+  const deliveryRef = resolveContextValue(options.delivery, context.delivery, sharedDefault(root, "delivery"));
+  if (!deliveryRef) {
+    throw new Error("delivery is not set; pass --delivery <name> or set a default working delivery with `coop use delivery <id>`.");
   }
 
-  const delivery = resolveDelivery(graph, options.delivery);
+  const delivery = resolveDelivery(graph, deliveryRef);
   const include = new Set(delivery.scope.include);
   for (const id of delivery.scope.exclude) include.delete(id);
   const scopedTasks = Array.from(include)

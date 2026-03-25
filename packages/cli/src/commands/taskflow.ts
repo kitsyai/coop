@@ -5,7 +5,9 @@ import { parseTaskFile } from "@kitsy/coop-core";
 import type { Command } from "commander";
 
 import { resolveReference } from "../utils/aliases";
-import { defaultCoopAuthor, resolveRepoRoot } from "../utils/repo";
+import { defaultCoopAuthor, resolveCoopHome, resolveRepoRoot } from "../utils/repo";
+import { loadTaskEntry, promoteTaskForContext, writeTaskEntry } from "../utils/work-items";
+import { readWorkingContext } from "../utils/working-context";
 import {
   assignTaskByReference,
   formatSelectedTask,
@@ -20,6 +22,7 @@ type TaskFlowOptions = SelectionOptions & {
   actor?: string;
   user?: string;
   force?: boolean;
+  promote?: boolean;
 };
 
 function normalizeExecutor(value?: string): ExecutorType | undefined {
@@ -76,6 +79,20 @@ async function claimAndStart(root: string, taskId: string, options: TaskFlowOpti
   console.log(`Updated ${transitioned.task.id}: ${transitioned.from} -> ${transitioned.to}`);
 }
 
+function maybePromote(root: string, taskId: string, options: TaskFlowOptions): void {
+  if (!options.promote) {
+    return;
+  }
+  const context = readWorkingContext(root, resolveCoopHome());
+  const { filePath, parsed } = loadTaskEntry(root, taskId);
+  const promoted = promoteTaskForContext(parsed.task, {
+    track: options.track ?? context.track,
+    version: options.version ?? context.version,
+  });
+  writeTaskEntry(filePath, parsed, promoted);
+  console.log(`Promoted ${promoted.id}`);
+}
+
 export function registerTaskFlowCommands(program: Command): void {
   const next = program.command("next").description("Select the next COOP work item");
   next
@@ -100,24 +117,45 @@ export function registerTaskFlowCommands(program: Command): void {
   pick
     .command("task")
     .description("Select the top ready task and move it into active work")
+    .argument("[id]", "Task ID or alias")
     .option("--track <track>", "Filter by track, else config.defaults.track if set")
     .option("--delivery <delivery>", "Filter by delivery")
     .option("--executor <executor>", "Filter by executor (human|ai|ci|hybrid)")
     .option("--today <date>", "Evaluation date (YYYY-MM-DD)")
+    .option("--promote", "Promote the task in the current track/version context before starting it")
     .option("--to <assignee>", "Assign the selected task before starting it")
     .option("--claim", "Assign the selected task to the actor/user/default author before starting it")
     .option("--actor <actor>", "Actor performing assignment/transition")
     .option("--user <user>", "Current user for advisory authorization checks")
     .option("--force", "Override advisory authorization checks")
-    .action(async (options: TaskFlowOptions & { executor?: string }) => {
+    .action(async (id: string | undefined, options: TaskFlowOptions & { executor?: string }) => {
       const root = resolveRepoRoot();
-      const selected = selectTopReadyTask(root, {
-        track: options.track,
-        delivery: options.delivery,
-        executor: normalizeExecutor(options.executor),
-        today: options.today,
-      });
+      const selected = id?.trim()
+        ? {
+            entry: {
+              task: loadTaskEntry(root, id).parsed.task,
+              score: 0,
+              readiness: statusToReadiness(loadTaskEntry(root, id).parsed.task.status),
+              fits_capacity: true,
+              fits_wip: true,
+            },
+            selection: {
+              track: options.track,
+              delivery: options.delivery,
+              version: options.version,
+              executor: normalizeExecutor(options.executor),
+              today: options.today,
+            },
+          }
+        : selectTopReadyTask(root, {
+            track: options.track,
+            delivery: options.delivery,
+            version: options.version,
+            executor: normalizeExecutor(options.executor),
+            today: options.today,
+          });
       console.log(formatSelectedTask(selected.entry, selected.selection));
+      maybePromote(root, selected.entry.task.id, options);
       await claimAndStart(root, selected.entry.task.id, options);
     });
 
@@ -130,6 +168,7 @@ export function registerTaskFlowCommands(program: Command): void {
     .option("--delivery <delivery>", "Filter by delivery when no id is provided")
     .option("--executor <executor>", "Filter by executor (human|ai|ci|hybrid) when no id is provided")
     .option("--today <date>", "Evaluation date (YYYY-MM-DD) when no id is provided")
+    .option("--promote", "Promote the task in the current track/version context before starting it")
     .option("--to <assignee>", "Assign the task before starting it")
     .option("--claim", "Assign the task to the actor/user/default author before starting it")
     .option("--actor <actor>", "Actor performing assignment/transition")
@@ -142,6 +181,7 @@ export function registerTaskFlowCommands(program: Command): void {
         selectTopReadyTask(root, {
           track: options.track,
           delivery: options.delivery,
+          version: options.version,
           executor: normalizeExecutor(options.executor),
           today: options.today,
         }).entry.task.id;
@@ -161,11 +201,13 @@ export function registerTaskFlowCommands(program: Command): void {
           {
             track: options.track,
             delivery: options.delivery,
+            version: options.version,
             executor: normalizeExecutor(options.executor),
             today: options.today,
           },
         ),
       );
+      maybePromote(root, reference.id, options);
       await claimAndStart(root, reference.id, options);
     });
 }

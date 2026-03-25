@@ -822,6 +822,174 @@ describe.sequential("CLI runtime", () => {
     expect(reopen.output).toContain("Updated LIFE-102: canceled -> todo");
   });
 
+  it("supports user-local context, bare show, task updates, promote, search, and prompt generation", async () => {
+    const repoRoot = makeRepo("coop-cli-v2-dx-");
+    const homeRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-home-v2-dx-"));
+    tempRoots.push(repoRoot, homeRoot);
+    const previousHome = process.env.COOP_HOME;
+    process.env.COOP_HOME = homeRoot;
+
+    try {
+      assertSuccess(await runInRepo(repoRoot, ["init"]));
+      writeBackendResourceProfile(repoRoot);
+
+      assertSuccess(
+        await runInRepo(repoRoot, [
+          "create",
+          "track",
+          "--id",
+          "planned-infra",
+          "--name",
+          "Planned Infra",
+          "--profiles",
+          "backend_team",
+          "--max-wip",
+          "6",
+        ]),
+      );
+      assertSuccess(
+        await runInRepo(repoRoot, [
+          "create",
+          "task",
+          "--id",
+          "UX-101",
+          "--title",
+          "Auth forms",
+          "--type",
+          "feature",
+          "--status",
+          "todo",
+          "--track",
+          "planned-infra",
+          "--priority",
+          "p2",
+          "--acceptance",
+          "Login works",
+        ]),
+      );
+      assertSuccess(
+        await runInRepo(repoRoot, [
+          "create",
+          "task",
+          "--id",
+          "UX-102",
+          "--title",
+          "Session renewal",
+          "--type",
+          "feature",
+          "--status",
+          "todo",
+          "--track",
+          "planned-infra",
+          "--priority",
+          "p3",
+        ]),
+      );
+      assertSuccess(
+        await runInRepo(repoRoot, [
+          "create",
+          "delivery",
+          "--id",
+          "MVP",
+          "--name",
+          "MVP",
+          "--target-date",
+          "2026-12-31",
+          "--profiles",
+          "backend_team",
+          "--scope",
+          "UX-101,UX-102",
+        ]),
+      );
+
+      assertSuccess(await runInRepo(repoRoot, ["use", "track", "mvp"]));
+      assertSuccess(await runInRepo(repoRoot, ["use", "delivery", "MVP"]));
+      assertSuccess(await runInRepo(repoRoot, ["use", "version", "v2"]));
+
+      const contextShown = await runInRepo(repoRoot, ["use", "show"]);
+      assertSuccess(contextShown);
+      expect(contextShown.output).toContain("Track: mvp");
+      expect(contextShown.output).toContain("Delivery: MVP");
+      expect(contextShown.output).toContain("Version: v2");
+
+      assertSuccess(
+        await runInRepo(repoRoot, [
+          "update",
+          "task",
+          "UX-101",
+          "--add-delivery-track",
+          "mvp",
+          "--priority-in",
+          "mvp:p0",
+          "--add-fix-version",
+          "v2",
+          "--story-points",
+          "3",
+          "--planned-hours",
+          "5",
+          "--add-tag",
+          "auth",
+          "--tests-add",
+          "Auth smoke test",
+        ]),
+      );
+      assertSuccess(await runInRepo(repoRoot, ["comment", "task", "UX-101", "--message", "Needs security pass"]));
+      assertSuccess(await runInRepo(repoRoot, ["log-time", "task", "UX-101", "--hours", "2", "--kind", "worked", "--note", "pairing"]));
+
+      const shownTask = await runInRepo(repoRoot, ["show", "UX-101"]);
+      assertSuccess(shownTask);
+      expect(shownTask.output).toContain("Effective Priority: p0");
+      expect(shownTask.output).toContain("Delivery Tracks: mvp");
+      expect(shownTask.output).toContain("Fix Versions: v2");
+      expect(shownTask.output).toContain("Story Points: 3");
+      expect(shownTask.output).toContain("Needs security pass");
+      expect(shownTask.output).toContain("pairing");
+
+      const shownDelivery = await runInRepo(repoRoot, ["show", "MVP"]);
+      assertSuccess(shownDelivery);
+      expect(shownDelivery.output).toContain("Delivery: MVP");
+
+      const nextTask = await runInRepo(repoRoot, ["next", "task"]);
+      assertSuccess(nextTask);
+      expect(nextTask.output).toContain("Selected task: UX-101");
+
+      const prompt = await runInRepo(repoRoot, ["prompt", "task", "UX-101", "--format", "json"]);
+      assertSuccess(prompt);
+      const promptPayload = JSON.parse(prompt.stdout) as {
+        task: { effective_priority: string; fix_versions: string[] };
+        working_context: { version?: string };
+      };
+      expect(promptPayload.task.effective_priority).toBe("p0");
+      expect(promptPayload.task.fix_versions).toContain("v2");
+      expect(promptPayload.working_context.version).toBe("v2");
+
+      const search = await runInRepo(repoRoot, ["search", "auth"]);
+      assertSuccess(search);
+      expect(search.output).toContain("UX-101");
+
+      assertSuccess(await runInRepo(repoRoot, ["promote", "task", "UX-102"]));
+      const promoted = await runInRepo(repoRoot, ["show", "task", "UX-102"]);
+      assertSuccess(promoted);
+      expect(promoted.output).toContain("Delivery Tracks: mvp");
+      expect(promoted.output).toContain("\"mvp\": \"p0\"");
+      expect(promoted.output).toContain("Fix Versions: v2");
+
+      const planDefaultDelivery = await runInRepo(repoRoot, ["plan", "delivery"]);
+      assertSuccess(planDefaultDelivery);
+      expect(planDefaultDelivery.output).toContain("Delivery Feasibility: MVP (MVP)");
+
+      const timelineDefaultDelivery = await runInRepo(repoRoot, ["view", "timeline"]);
+      assertSuccess(timelineDefaultDelivery);
+      expect(timelineDefaultDelivery.output).toContain("Timeline: MVP (MVP)");
+    } finally {
+      if (previousHome === undefined) {
+        delete process.env.COOP_HOME;
+      } else {
+        process.env.COOP_HOME = previousHome;
+      }
+    }
+  });
+
   it("enforces advisory authorization on transitions and delivery commit", async () => {
     const repoRoot = makeRepo("coop-cli-auth-");
     tempRoots.push(repoRoot);

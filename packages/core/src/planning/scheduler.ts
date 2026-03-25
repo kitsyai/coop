@@ -68,6 +68,14 @@ function normalize_track(track: string | undefined): string {
   return (track ?? "unassigned").trim().toLowerCase();
 }
 
+function task_matches_track(task: Task, track: string): boolean {
+  const normalized = normalize_track(track);
+  if (normalize_track(task.track) === normalized) {
+    return true;
+  }
+  return (task.delivery_tracks ?? []).some((candidate) => normalize_track(candidate) === normalized);
+}
+
 function find_track_slots(ledger: CapacityLedger, track: string | undefined): Map<number, number> | null {
   const normalized = normalize_track(track);
   return ledger.slots.get(normalized) ?? ledger.slots.get("unassigned") ?? null;
@@ -146,7 +154,7 @@ export function schedule_next(graph: TaskGraph, options: ScheduleOptions = {}): 
 
   let filtered = ready_tasks;
   if (options.track) {
-    filtered = filtered.filter((task) => (task.track ?? "unassigned") === options.track);
+    filtered = filtered.filter((task) => task_matches_track(task, options.track!));
   }
   const deliveryFilter = options.delivery;
   if (deliveryFilter) {
@@ -172,6 +180,7 @@ export function schedule_next(graph: TaskGraph, options: ScheduleOptions = {}): 
       cpm,
       today: options.today ?? new Date(),
       target_executor: options.executor,
+      track: options.track,
       config: options.config,
     }),
     readiness: compute_readiness(task, graph),

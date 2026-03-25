@@ -36,7 +36,16 @@ export interface ScoreContext {
   cpm?: CriticalPathResult;
   today?: string | Date;
   target_executor?: ExecutorType;
+  track?: string;
   config?: CoopConfig;
+}
+
+export function effective_priority(task: Task, track?: string): TaskPriority {
+  const candidate = track?.trim();
+  if (candidate && task.priority_context?.[candidate]) {
+    return task.priority_context[candidate]!;
+  }
+  return task.priority ?? "p2";
 }
 
 /**
@@ -210,9 +219,9 @@ function unresolved_dependencies(task: Task, graph: TaskGraph): string[] {
 }
 
 /** [SPEC: Scheduler v2.0 §4.6] */
-export function priority_weight(task: Task, config?: CoopConfig): number {
+export function priority_weight(task: Task, config?: CoopConfig, track?: string): number {
   const weights = configured_weights(config);
-  const priority = task.priority ?? "p2";
+  const priority = effective_priority(task, track);
   return weights.priority[priority];
 }
 
@@ -351,7 +360,7 @@ export function compute_score(task: Task, graph: TaskGraph, context: ScoreContex
   const config = context.config;
 
   return (
-    priority_weight(task, config) +
+    priority_weight(task, config, context.track) +
     urgency_weight(task, deliveries, today, config) +
     dependency_unlock_weight(task.id, graph, config) +
     critical_path_weight(task.id, context.cpm, config) +

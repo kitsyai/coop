@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { TaskStatus, TaskType } from "../models/enums";
+import { TaskPriority, TaskStatus, TaskType } from "../models/enums";
 import type { Task } from "../models/task";
 import type { ValidationError } from "./types";
 
@@ -49,6 +49,47 @@ function validateStringArrayField(
         error(field, `struct.${field}_string`, `Field '${field}' entries must be non-empty strings.`),
       );
       return;
+    }
+  }
+}
+
+function isPriority(value: unknown): boolean {
+  return typeof value === "string" && Object.values(TaskPriority).includes(value as TaskPriority);
+}
+
+function validatePriorityContext(errors: ValidationError[], value: unknown): void {
+  if (value === undefined) {
+    return;
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    errors.push(
+      error(
+        "priority_context",
+        "struct.priority_context_object",
+        "Field 'priority_context' must be an object keyed by track id.",
+      ),
+    );
+    return;
+  }
+  for (const [track, priority] of Object.entries(value as Record<string, unknown>)) {
+    if (!track.trim()) {
+      errors.push(
+        error(
+          "priority_context",
+          "struct.priority_context_key",
+          "Field 'priority_context' keys must be non-empty track ids.",
+        ),
+      );
+      continue;
+    }
+    if (!isPriority(priority)) {
+      errors.push(
+        error(
+          "priority_context",
+          "struct.priority_context_priority",
+          `Priority override for track '${track}' must be one of ${Object.values(TaskPriority).join(", ")}.`,
+        ),
+      );
     }
   }
 }
@@ -134,6 +175,112 @@ export function validateStructural(task: Task, context: StructuralValidationCont
 
   validateStringArrayField(errors, "acceptance", task.acceptance);
   validateStringArrayField(errors, "tests_required", task.tests_required);
+  validateStringArrayField(errors, "delivery_tracks", task.delivery_tracks);
+  validateStringArrayField(errors, "fix_versions", task.fix_versions);
+  validateStringArrayField(errors, "released_in", task.released_in);
+  validatePriorityContext(errors, task.priority_context);
+
+  if (task.story_points !== undefined && (!Number.isFinite(task.story_points) || task.story_points < 0)) {
+    errors.push(
+      error(
+        "story_points",
+        "struct.story_points_non_negative",
+        "Field 'story_points' must be a non-negative number.",
+      ),
+    );
+  }
+
+  if (task.time !== undefined) {
+    if (!task.time || typeof task.time !== "object" || Array.isArray(task.time)) {
+      errors.push(error("time", "struct.time_object", "Field 'time' must be an object."));
+    } else {
+      if (
+        task.time.planned_hours !== undefined &&
+        (!Number.isFinite(task.time.planned_hours) || task.time.planned_hours < 0)
+      ) {
+        errors.push(
+          error(
+            "time.planned_hours",
+            "struct.time_planned_hours_non_negative",
+            "Field 'time.planned_hours' must be a non-negative number.",
+          ),
+        );
+      }
+      if (task.time.logs !== undefined) {
+        if (!Array.isArray(task.time.logs)) {
+          errors.push(error("time.logs", "struct.time_logs_array", "Field 'time.logs' must be an array."));
+        } else {
+          for (const [index, entry] of task.time.logs.entries()) {
+            if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+              errors.push(
+                error("time.logs", "struct.time_logs_object", `Entry ${index} in 'time.logs' must be an object.`),
+              );
+              continue;
+            }
+            const record = entry as unknown as Record<string, unknown>;
+            if (typeof record.at !== "string" || record.at.trim().length === 0) {
+              errors.push(error("time.logs", "struct.time_logs_at", `Entry ${index} in 'time.logs' requires 'at'.`));
+            }
+            if (typeof record.actor !== "string" || record.actor.trim().length === 0) {
+              errors.push(
+                error("time.logs", "struct.time_logs_actor", `Entry ${index} in 'time.logs' requires 'actor'.`),
+              );
+            }
+            if (record.kind !== "planned" && record.kind !== "worked") {
+              errors.push(
+                error(
+                  "time.logs",
+                  "struct.time_logs_kind",
+                  `Entry ${index} in 'time.logs' must use kind planned|worked.`,
+                ),
+              );
+            }
+            if (typeof record.hours !== "number" || !Number.isFinite(record.hours) || record.hours < 0) {
+              errors.push(
+                error(
+                  "time.logs",
+                  "struct.time_logs_hours",
+                  `Entry ${index} in 'time.logs' requires non-negative numeric 'hours'.`,
+                ),
+              );
+            }
+            if (record.note !== undefined && typeof record.note !== "string") {
+              errors.push(
+                error(
+                  "time.logs",
+                  "struct.time_logs_note",
+                  `Entry ${index} in 'time.logs' must use a string note when present.`,
+                ),
+              );
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (task.comments !== undefined) {
+    if (!Array.isArray(task.comments)) {
+      errors.push(error("comments", "struct.comments_array", "Field 'comments' must be an array."));
+    } else {
+      for (const [index, entry] of task.comments.entries()) {
+        if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+          errors.push(error("comments", "struct.comments_object", `Entry ${index} in 'comments' must be an object.`));
+          continue;
+        }
+        const record = entry as unknown as Record<string, unknown>;
+        if (typeof record.at !== "string" || record.at.trim().length === 0) {
+          errors.push(error("comments", "struct.comments_at", `Entry ${index} in 'comments' requires 'at'.`));
+        }
+        if (typeof record.author !== "string" || record.author.trim().length === 0) {
+          errors.push(error("comments", "struct.comments_author", `Entry ${index} in 'comments' requires 'author'.`));
+        }
+        if (typeof record.body !== "string" || record.body.trim().length === 0) {
+          errors.push(error("comments", "struct.comments_body", `Entry ${index} in 'comments' requires 'body'.`));
+        }
+      }
+    }
+  }
 
   if (task.origin !== undefined) {
     if (!task.origin || typeof task.origin !== "object" || Array.isArray(task.origin)) {

@@ -19,11 +19,14 @@ import {
 
 import { executeGitHubPluginAction } from "../integrations/github";
 import { resolveReference } from "./aliases";
-import { coopDir, defaultCoopAuthor, readCoopConfig, resolveRepoRoot, todayIsoDate } from "./repo";
+import { coopDir, defaultCoopAuthor, readCoopConfig, resolveRepoRoot, todayIsoDate, resolveCoopHome } from "./repo";
+import { sharedDefault } from "./work-items";
+import { readWorkingContext } from "./working-context";
 
 export type SelectionOptions = {
   track?: string;
   delivery?: string;
+  version?: string;
   executor?: ExecutorType;
   today?: string;
 };
@@ -42,16 +45,24 @@ export type TransitionTaskOptions = {
 };
 
 function configDefaultTrack(root: string): string | undefined {
-  const config = readCoopConfig(root).raw;
-  const defaults =
-    typeof config.defaults === "object" && config.defaults !== null ? (config.defaults as Record<string, unknown>) : {};
-  return typeof defaults.track === "string" && defaults.track.trim() ? defaults.track.trim() : undefined;
+  return sharedDefault(root, "track");
+}
+
+function configDefaultDelivery(root: string): string | undefined {
+  return sharedDefault(root, "delivery");
+}
+
+function configDefaultVersion(root: string): string | undefined {
+  return sharedDefault(root, "version");
 }
 
 export function resolveSelectionOptions(root: string, options: SelectionOptions): SelectionOptions {
+  const context = readWorkingContext(root, resolveCoopHome());
   return {
     ...options,
-    track: options.track?.trim() || configDefaultTrack(root),
+    track: options.track?.trim() || context.track?.trim() || configDefaultTrack(root),
+    delivery: options.delivery?.trim() || context.delivery?.trim() || configDefaultDelivery(root),
+    version: options.version?.trim() || context.version?.trim() || configDefaultVersion(root),
   };
 }
 
@@ -82,8 +93,9 @@ export function formatSelectedTask(entry: ScoredTask, selection: SelectionOption
   const lines = [
     `Selected task: ${entry.task.id}`,
     `Title: ${entry.task.title}`,
-    `Priority: ${entry.task.priority ?? "-"}`,
+    `Priority: ${selection.track && entry.task.priority_context?.[selection.track] ? `${entry.task.priority ?? "-"} -> ${entry.task.priority_context[selection.track]}` : entry.task.priority ?? "-"}`,
     `Track: ${entry.task.track ?? "-"}`,
+    `Delivery Tracks: ${entry.task.delivery_tracks && entry.task.delivery_tracks.length > 0 ? entry.task.delivery_tracks.join(", ") : "-"}`,
     `Score: ${entry.score.toFixed(1)}`,
     `Capacity fit: ${entry.fits_capacity ? "yes" : "no"}`,
     `WIP fit: ${entry.fits_wip ? "yes" : "no"}`,

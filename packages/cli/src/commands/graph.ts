@@ -4,6 +4,7 @@ import type { Command } from "commander";
 import {
   compute_critical_path,
   compute_readiness_with_corrections,
+  effective_priority,
   load_graph,
   schedule_next,
   type Task,
@@ -11,8 +12,10 @@ import {
   validate_graph,
 } from "@kitsy/coop-core";
 import { resolveDelivery } from "../utils/delivery";
-import { coopDir, resolveRepoRoot } from "../utils/repo";
+import { coopDir, resolveCoopHome, resolveRepoRoot } from "../utils/repo";
 import { formatTable } from "../utils/table";
+import { readWorkingContext, resolveContextValue } from "../utils/working-context";
+import { sharedDefault } from "../utils/work-items";
 
 type GraphNextOptions = {
   track?: string;
@@ -69,13 +72,14 @@ function runValidate(): void {
 
 function runNext(options: GraphNextOptions): void {
   const root = resolveRepoRoot();
+  const context = readWorkingContext(root, resolveCoopHome());
   const graph = load_graph(coopDir(root));
   const readiness = compute_readiness_with_corrections(graph);
   const limit =
     options.limit && options.limit.trim().length > 0 ? Number(options.limit) : undefined;
   const ready = schedule_next(graph, {
-    track: options.track,
-    delivery: options.delivery,
+    track: resolveContextValue(options.track, context.track, sharedDefault(root, "track")),
+    delivery: resolveContextValue(options.delivery, context.delivery, sharedDefault(root, "delivery")),
     executor: options.executor,
     today: options.today,
     limit: Number.isInteger(limit) && Number(limit) > 0 ? Number(limit) : undefined,
@@ -90,7 +94,7 @@ function runNext(options: GraphNextOptions): void {
         ready.map((entry) => [
           entry.task.id,
           entry.task.title,
-          entry.task.priority ?? "-",
+          effective_priority(entry.task, resolveContextValue(options.track, context.track, sharedDefault(root, "track"))),
           entry.task.track ?? "-",
           entry.score.toFixed(1),
           entry.fits_capacity ? chalk.green("yes") : chalk.yellow("no"),

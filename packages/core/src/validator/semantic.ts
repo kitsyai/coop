@@ -84,6 +84,21 @@ export function validateSemantic(task: Task, context: SemanticValidationContext 
     }
   }
 
+  if (task.time?.planned_hours !== undefined && task.time.logs) {
+    const plannedTotal = task.time.logs
+      .filter((entry) => entry.kind === "planned")
+      .reduce((sum, entry) => sum + entry.hours, 0);
+    if (plannedTotal > 0 && plannedTotal !== task.time.planned_hours) {
+      issues.push(
+        warning(
+          "time.planned_hours",
+          "sem.time_planned_mismatch",
+          `Task planned_hours (${task.time.planned_hours}) does not match total planned logs (${plannedTotal}).`,
+        ),
+      );
+    }
+  }
+
   const taskStatuses = asMap(context.taskStatuses);
   if (task.status === "done" && (task.depends_on?.length ?? 0) > 0) {
     const unresolved = (task.depends_on ?? []).filter((depId) => taskStatuses.get(depId) !== "done");

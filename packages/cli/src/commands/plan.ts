@@ -13,6 +13,9 @@ import {
 import { coopDir, resolveRepoRoot } from "../utils/repo";
 import { formatTable } from "../utils/table";
 import { resolveDelivery } from "../utils/delivery";
+import { resolveCoopHome } from "../utils/repo";
+import { readWorkingContext, resolveContextValue } from "../utils/working-context";
+import { sharedDefault } from "../utils/work-items";
 
 type PlanDeliveryOptions = {
   today?: string;
@@ -98,8 +101,13 @@ function collectWhatIfModifications(options: PlanDeliveryOptions): WhatIfModific
 
 async function runPlanDelivery(deliveryName: string, options: PlanDeliveryOptions): Promise<void> {
   const root = resolveRepoRoot();
+  const context = readWorkingContext(root, resolveCoopHome());
   const graph = load_graph(coopDir(root));
-  const delivery = resolveDelivery(graph, deliveryName);
+  const deliveryRef = deliveryName || resolveContextValue(undefined, context.delivery, sharedDefault(root, "delivery"));
+  if (!deliveryRef) {
+    throw new Error("delivery is not set; pass a delivery id or set a default working delivery with `coop use delivery <id>`.");
+  }
+  const delivery = resolveDelivery(graph, deliveryRef);
   const modifications = collectWhatIfModifications(options);
 
   if (modifications.length > 0) {
@@ -287,7 +295,7 @@ export function registerPlanCommand(program: Command): void {
   plan
     .command("delivery")
     .description("Analyze delivery feasibility")
-    .argument("<name>", "Delivery id or name")
+    .argument("[name]", "Delivery id or name")
     .option("--today <date>", "Evaluation date (YYYY-MM-DD)")
     .option("--monte-carlo", "Run Monte Carlo schedule forecast")
     .option("--iterations <n>", "Monte Carlo iterations (default 10000)")
@@ -296,8 +304,8 @@ export function registerPlanCommand(program: Command): void {
     .option("--add-member <trackOrProfile>", "Add one default-capacity member to a human profile")
     .option("--target <date>", "Run scenario with a different target date (YYYY-MM-DD)")
     .option("--set <override>", "Override one field, for example TASK-1:priority=p0")
-    .action(async (name: string, options: PlanDeliveryOptions) => {
-      await runPlanDelivery(name, options);
+    .action(async (name: string | undefined, options: PlanDeliveryOptions) => {
+      await runPlanDelivery(name ?? "", options);
     });
 
   plan

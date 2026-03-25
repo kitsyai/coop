@@ -19,14 +19,32 @@ export interface TaskCore {
   updated: string;
 }
 
+export interface TaskTimeLog {
+  at: string;
+  actor: string;
+  kind: "planned" | "worked";
+  hours: number;
+  note?: string;
+}
+
+export interface TaskComment {
+  at: string;
+  author: string;
+  body: string;
+}
+
 export interface TaskPlanning {
   aliases?: string[];
   priority?: TaskPriority;
   track?: string;
+  delivery_tracks?: string[];
+  priority_context?: Record<string, TaskPriority>;
   assignee?: string | null;
   depends_on?: string[];
   tags?: string[];
   delivery?: string | null;
+  fix_versions?: string[];
+  released_in?: string[];
   acceptance?: string[];
   tests_required?: string[];
   origin?: {
@@ -54,8 +72,13 @@ export interface TaskResources {
 export interface TaskEstimation {
   complexity?: TaskComplexity;
   determinism?: TaskDeterminism;
+  story_points?: number;
   estimate?: TaskEstimate;
   resources?: TaskResources;
+  time?: {
+    planned_hours?: number;
+    logs?: TaskTimeLog[];
+  };
 }
 
 export interface RunbookStep {
@@ -122,6 +145,7 @@ export interface TaskGovernance {
     target_cycle_time_days?: number;
   };
   enterprise?: Record<string, unknown>;
+  comments?: TaskComment[];
 }
 
 export type Task = TaskCore &
