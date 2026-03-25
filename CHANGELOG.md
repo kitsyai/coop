@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.2.0
+
+- added user-local working context via `coop use show|track|delivery|version|clear`, so day-to-day commands can resolve track and delivery scope without repeating flags
+- added noun-optional task DX surfaces: `coop update <id>`, `coop comment <id>`, `coop log-time <id>`, `coop promote <id>`, and `coop prompt <id>` while still supporting explicit entity forms
+- added `coop current`, `coop deps <id>`, filtered `coop list tasks`, `coop list tasks --ready`, `coop search --open`, and `coop prompt --save`
+- added task metadata for `delivery_tracks`, `priority_context`, `fix_versions`, `released_in`, `story_points`, `time`, and `comments`
+- updated task selection and ranking to respect contributing tracks and track-scoped priority overrides
+- extended status and velocity reporting with story-point throughput and planned-vs-worked effort visibility
+- updated `help-ai` so agents learn the new working-context, update, search, prompt, list, and promote surfaces
+- added verbose context-origin reporting when commands consume values from `coop use` or shared defaults
+
 ## 2.1.2
 
 - added focused `help-ai` topic surfaces for `selection`, `state-transitions`, `artifacts`, `post-execution`, and `naming`
