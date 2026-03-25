@@ -1,8 +1,8 @@
 import type { Command } from "commander";
 
-import { parseDeliveryFile, parseIdeaFile, parseTaskFile, type Delivery, type Idea, type Task } from "@kitsy/coop-core";
+import { load_graph, parseDeliveryFile, parseIdeaFile, parseTaskFile, type Delivery, type Idea, type Task } from "@kitsy/coop-core";
 
-import { listDeliveryFiles, listIdeaFiles, listTaskFiles, resolveRepoRoot } from "../utils/repo";
+import { coopDir, listDeliveryFiles, listIdeaFiles, listTaskFiles, resolveRepoRoot } from "../utils/repo";
 
 type SearchKind = "task" | "idea" | "delivery" | "all";
 
@@ -13,6 +13,7 @@ type SearchOptions = {
   version?: string;
   status?: string;
   limit?: string;
+  open?: boolean;
 };
 
 type SearchRow = {
@@ -75,8 +76,13 @@ export function registerSearchCommand(program: Command): void {
     .option("--version <id>", "Filter tasks by fix/released version")
     .option("--status <status>", "Filter by item status")
     .option("--limit <n>", "Maximum result count", "20")
+    .option("--open", "Require exactly one match and print only that resolved summary row")
     .action((query: string, options: SearchOptions) => {
       const root = resolveRepoRoot();
+      const graph = load_graph(coopDir(root));
+      const deliveryScope = options.delivery
+        ? new Set(graph.deliveries.get(options.delivery)?.scope.include ?? [])
+        : null;
       const limit = Number(options.limit ?? "20");
       const rows: SearchRow[] = [];
 
@@ -92,7 +98,7 @@ export function registerSearchCommand(program: Command): void {
           ) {
             continue;
           }
-          if (options.delivery && task.delivery !== options.delivery) continue;
+          if (options.delivery && task.delivery !== options.delivery && !deliveryScope?.has(task.id)) continue;
           if (
             options.version &&
             !(task.fix_versions ?? []).includes(options.version) &&
@@ -141,9 +147,21 @@ export function registerSearchCommand(program: Command): void {
       }
 
       rows.sort((a, b) => `${a.kind}:${a.id}`.localeCompare(`${b.kind}:${b.id}`));
+      if (options.open) {
+        if (rows.length === 0) {
+          console.log("No matches found.");
+          return;
+        }
+        if (rows.length !== 1) {
+          throw new Error(`--open requires exactly one match, found ${rows.length}. Narrow the query or add filters.`);
+        }
+      }
       for (const row of rows.slice(0, Number.isFinite(limit) && limit > 0 ? limit : 20)) {
         const suffix = row.extra ? ` | ${row.extra}` : "";
         console.log(`${row.kind}\t${row.id}\t${row.status}\t${row.title}${suffix}`);
+        if (options.open) {
+          break;
+        }
       }
       if (rows.length === 0) {
         console.log("No matches found.");

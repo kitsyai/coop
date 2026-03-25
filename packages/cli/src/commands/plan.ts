@@ -14,7 +14,13 @@ import { coopDir, resolveRepoRoot } from "../utils/repo";
 import { formatTable } from "../utils/table";
 import { resolveDelivery } from "../utils/delivery";
 import { resolveCoopHome } from "../utils/repo";
-import { readWorkingContext, resolveContextValue } from "../utils/working-context";
+import {
+  formatResolvedContextMessage,
+  isVerboseRequested,
+  readWorkingContext,
+  resolveContextValue,
+  resolveContextValueWithSource,
+} from "../utils/working-context";
 import { sharedDefault } from "../utils/work-items";
 
 type PlanDeliveryOptions = {
@@ -103,7 +109,15 @@ async function runPlanDelivery(deliveryName: string, options: PlanDeliveryOption
   const root = resolveRepoRoot();
   const context = readWorkingContext(root, resolveCoopHome());
   const graph = load_graph(coopDir(root));
-  const deliveryRef = deliveryName || resolveContextValue(undefined, context.delivery, sharedDefault(root, "delivery"));
+  const resolvedDelivery = deliveryName?.trim()
+    ? { value: deliveryName.trim(), source: "arg" as const }
+    : resolveContextValueWithSource(undefined, context.delivery, sharedDefault(root, "delivery"));
+  if (isVerboseRequested()) {
+    for (const line of formatResolvedContextMessage({ delivery: resolvedDelivery })) {
+      console.log(line);
+    }
+  }
+  const deliveryRef = resolvedDelivery.value;
   if (!deliveryRef) {
     throw new Error("delivery is not set; pass a delivery id or set a default working delivery with `coop use delivery <id>`.");
   }

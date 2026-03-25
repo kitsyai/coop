@@ -933,8 +933,8 @@ describe.sequential("CLI runtime", () => {
           "Auth smoke test",
         ]),
       );
-      assertSuccess(await runInRepo(repoRoot, ["comment", "task", "UX-101", "--message", "Needs security pass"]));
-      assertSuccess(await runInRepo(repoRoot, ["log-time", "task", "UX-101", "--hours", "2", "--kind", "worked", "--note", "pairing"]));
+      assertSuccess(await runInRepo(repoRoot, ["comment", "UX-101", "--message", "Needs security pass"]));
+      assertSuccess(await runInRepo(repoRoot, ["log-time", "UX-101", "--hours", "2", "--kind", "worked", "--note", "pairing"]));
 
       const shownTask = await runInRepo(repoRoot, ["show", "UX-101"]);
       assertSuccess(shownTask);
@@ -966,6 +966,16 @@ describe.sequential("CLI runtime", () => {
       const search = await runInRepo(repoRoot, ["search", "auth"]);
       assertSuccess(search);
       expect(search.output).toContain("UX-101");
+      const searchOpen = await runInRepo(repoRoot, ["search", "session renewal", "--open"]);
+      assertSuccess(searchOpen);
+      expect(searchOpen.output).toContain("UX-102");
+
+      const dryRun = await runInRepo(repoRoot, ["update", "UX-101", "--priority", "p1", "--dry-run"]);
+      assertSuccess(dryRun);
+      expect(dryRun.output).toContain("priority: p1");
+      const afterDryRun = await runInRepo(repoRoot, ["show", "UX-101"]);
+      assertSuccess(afterDryRun);
+      expect(afterDryRun.output).toContain("Priority: p2");
 
       assertSuccess(await runInRepo(repoRoot, ["promote", "task", "UX-102"]));
       const promoted = await runInRepo(repoRoot, ["show", "task", "UX-102"]);
@@ -973,6 +983,36 @@ describe.sequential("CLI runtime", () => {
       expect(promoted.output).toContain("Delivery Tracks: mvp");
       expect(promoted.output).toContain("\"mvp\": \"p0\"");
       expect(promoted.output).toContain("Fix Versions: v2");
+
+      const listScoped = await runInRepo(repoRoot, ["list", "tasks", "--track", "mvp", "--delivery", "MVP"]);
+      assertSuccess(listScoped);
+      expect(listScoped.output).toContain("UX-101");
+      expect(listScoped.output).toContain("UX-102");
+
+      const listReady = await runInRepo(repoRoot, ["list", "tasks", "--ready"]);
+      assertSuccess(listReady);
+      expect(listReady.output).toContain("UX-101");
+
+      const deps = await runInRepo(repoRoot, ["deps", "UX-101"]);
+      assertSuccess(deps);
+      expect(deps.output).toContain("Depends On: -");
+
+      const current = await runInRepo(repoRoot, ["current"]);
+      assertSuccess(current);
+      expect(current.output).toContain("Project:");
+      expect(current.output).toContain("Track: mvp");
+      expect(current.output).toContain("Next Ready:");
+
+      const savedPromptPath = path.join(repoRoot, "ux-101-prompt.md");
+      const savedPrompt = await runInRepo(repoRoot, ["prompt", "UX-101", "--save", savedPromptPath]);
+      assertSuccess(savedPrompt);
+      expect(fs.existsSync(savedPromptPath)).toBe(true);
+      expect(fs.readFileSync(savedPromptPath, "utf8")).toContain("Task Prompt: UX-101");
+
+      const verboseList = await runInRepo(repoRoot, ["--verbose", "list", "tasks", "--ready"]);
+      assertSuccess(verboseList);
+      expect(verboseList.output).toContain("[COOP][context] track=mvp");
+      expect(verboseList.output).toContain("[COOP][context] delivery=MVP");
 
       const planDefaultDelivery = await runInRepo(repoRoot, ["plan", "delivery"]);
       assertSuccess(planDefaultDelivery);

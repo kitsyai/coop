@@ -10,6 +10,8 @@ import { registerAssignCommand } from "./commands/assign";
 import { registerCommentCommand } from "./commands/comment";
 import { registerConfigCommand } from "./commands/config";
 import { registerCreateCommand } from "./commands/create";
+import { registerCurrentCommand } from "./commands/current";
+import { registerDepsCommand } from "./commands/deps";
 import { registerGraphCommand } from "./commands/graph";
 import { registerHelpAiCommand } from "./commands/help-ai";
 import { registerIndexCommand } from "./commands/index";
@@ -77,10 +79,12 @@ export function createProgram(): Command {
 
   registerInitCommand(program);
   registerCreateCommand(program);
+  registerCurrentCommand(program);
   registerAssignCommand(program);
   registerCommentCommand(program);
   registerAliasCommand(program);
   registerConfigCommand(program);
+  registerDepsCommand(program);
   registerListCommand(program);
   registerShowCommand(program);
   registerTransitionCommand(program);

@@ -6,8 +6,13 @@ import type { Command } from "commander";
 
 import { resolveReference } from "../utils/aliases";
 import { defaultCoopAuthor, resolveCoopHome, resolveRepoRoot } from "../utils/repo";
-import { loadTaskEntry, promoteTaskForContext, writeTaskEntry } from "../utils/work-items";
-import { readWorkingContext } from "../utils/working-context";
+import { loadTaskEntry, promoteTaskForContext, sharedDefault, writeTaskEntry } from "../utils/work-items";
+import {
+  formatResolvedContextMessage,
+  isVerboseRequested,
+  readWorkingContext,
+  resolveContextValueWithSource,
+} from "../utils/working-context";
 import {
   assignTaskByReference,
   formatSelectedTask,
@@ -93,6 +98,20 @@ function maybePromote(root: string, taskId: string, options: TaskFlowOptions): v
   console.log(`Promoted ${promoted.id}`);
 }
 
+function printResolvedSelectionContext(root: string, options: TaskFlowOptions): void {
+  if (!isVerboseRequested()) {
+    return;
+  }
+  const context = readWorkingContext(root, resolveCoopHome());
+  for (const line of formatResolvedContextMessage({
+    track: resolveContextValueWithSource(options.track, context.track, sharedDefault(root, "track")),
+    delivery: resolveContextValueWithSource(options.delivery, context.delivery, sharedDefault(root, "delivery")),
+    version: resolveContextValueWithSource(options.version, context.version, sharedDefault(root, "version")),
+  })) {
+    console.log(line);
+  }
+}
+
 export function registerTaskFlowCommands(program: Command): void {
   const next = program.command("next").description("Select the next COOP work item");
   next
@@ -104,6 +123,7 @@ export function registerTaskFlowCommands(program: Command): void {
     .option("--today <date>", "Evaluation date (YYYY-MM-DD)")
     .action((options: SelectionOptions & { executor?: string }) => {
       const root = resolveRepoRoot();
+      printResolvedSelectionContext(root, options);
       const selected = selectTopReadyTask(root, {
         track: options.track,
         delivery: options.delivery,
@@ -130,6 +150,7 @@ export function registerTaskFlowCommands(program: Command): void {
     .option("--force", "Override advisory authorization checks")
     .action(async (id: string | undefined, options: TaskFlowOptions & { executor?: string }) => {
       const root = resolveRepoRoot();
+      printResolvedSelectionContext(root, options);
       const selected = id?.trim()
         ? {
             entry: {
@@ -176,6 +197,7 @@ export function registerTaskFlowCommands(program: Command): void {
     .option("--force", "Override advisory authorization checks")
     .action(async (id: string | undefined, options: TaskFlowOptions & { executor?: string }) => {
       const root = resolveRepoRoot();
+      printResolvedSelectionContext(root, options);
       const taskId =
         id?.trim() ||
         selectTopReadyTask(root, {

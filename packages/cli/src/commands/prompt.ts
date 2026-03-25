@@ -1,8 +1,15 @@
+import fs from "node:fs";
+
 import type { Command } from "commander";
 
+import { resolveOptionalEntityArg } from "../utils/command-args";
 import { resolveCoopHome, resolveRepoRoot } from "../utils/repo";
 import { loadTaskEntry, taskEffectivePriority } from "../utils/work-items";
-import { readWorkingContext } from "../utils/working-context";
+import {
+  formatResolvedContextMessage,
+  isVerboseRequested,
+  readWorkingContext,
+} from "../utils/working-context";
 
 type PromptFormat = "text" | "markdown" | "json";
 
@@ -78,18 +85,36 @@ export function registerPromptCommand(program: Command): void {
   program
     .command("prompt")
     .description("Generate a manual agent prompt from a task")
-    .command("task")
-    .argument("<id>", "Task id or alias")
+    .argument("<id-or-type>", "Task id/alias, or the literal `task` followed by an id")
+    .argument("[id]", "Task id when an explicit entity type is provided")
     .option("--format <format>", "text|markdown|json", "text")
-    .action((id: string, options: { format?: PromptFormat }) => {
+    .option("--save <path>", "Write the prompt to a file as well as stdout")
+    .action((first: string, second: string | undefined, options: { format?: PromptFormat; save?: string }) => {
+      const { entity, id } = resolveOptionalEntityArg(first, second, ["task"], "task");
+      if (entity !== "task") {
+        throw new Error("Only task prompts are supported.");
+      }
       const root = resolveRepoRoot();
       const payload = buildPayload(root, id);
       const format = options.format ?? "text";
+      let output = "";
       if (format === "json") {
-        console.log(JSON.stringify(payload, null, 2));
-        return;
+        output = `${JSON.stringify(payload, null, 2)}\n`;
+      } else {
+        output = renderMarkdown(payload);
       }
-      const markdown = renderMarkdown(payload);
-      console.log(markdown);
+      if (options.save) {
+        fs.writeFileSync(options.save, output, "utf8");
+      }
+      if (isVerboseRequested()) {
+        for (const line of formatResolvedContextMessage({
+          track: payload.working_context.track ? { value: payload.working_context.track, source: "use" } : undefined,
+          delivery: payload.working_context.delivery ? { value: payload.working_context.delivery, source: "use" } : undefined,
+          version: payload.working_context.version ? { value: payload.working_context.version, source: "use" } : undefined,
+        })) {
+          console.log(line);
+        }
+      }
+      console.log(output.trimEnd());
     });
 }

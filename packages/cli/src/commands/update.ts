@@ -1,8 +1,9 @@
 import fs from "node:fs";
 
-import { IdeaStatus, TaskPriority, TaskStatus, type Idea, type Task } from "@kitsy/coop-core";
+import { IdeaStatus, TaskPriority, TaskStatus, stringifyFrontmatter, type Idea, type Task } from "@kitsy/coop-core";
 import type { Command } from "commander";
 
+import { resolveOptionalEntityArg } from "../utils/command-args";
 import { resolveRepoRoot } from "../utils/repo";
 import {
   loadIdeaEntry,
@@ -13,7 +14,7 @@ import {
   writeTaskEntry,
 } from "../utils/work-items";
 
-type TaskUpdateOptions = {
+type UpdateOptions = {
   title?: string;
   priority?: string;
   status?: string;
@@ -40,17 +41,9 @@ type TaskUpdateOptions = {
   acceptanceRemove?: string[];
   testsAdd?: string[];
   testsRemove?: string[];
-};
-
-type IdeaUpdateOptions = {
-  title?: string;
-  status?: string;
-  addTag?: string[];
-  removeTag?: string[];
   addLinkedTask?: string[];
   removeLinkedTask?: string[];
-  bodyFile?: string;
-  bodyStdin?: boolean;
+  dryRun?: boolean;
 };
 
 function collect(value: string, previous: string[] = []): string[] {
@@ -128,7 +121,11 @@ function normalizeTaskPriority(priority: string): TaskPriority {
   return value as TaskPriority;
 }
 
-function updateTask(id: string, options: TaskUpdateOptions): void {
+function renderTaskPreview(task: Task, body: string): string {
+  return stringifyFrontmatter(task as unknown as Record<string, unknown>, body);
+}
+
+function updateTask(id: string, options: UpdateOptions): void {
   const root = resolveRepoRoot();
   const { filePath, parsed } = loadTaskEntry(root, id);
   let next: Task = {
@@ -147,10 +144,7 @@ function updateTask(id: string, options: TaskUpdateOptions): void {
 
   next = {
     ...next,
-    delivery_tracks: addValues(
-      removeValues(next.delivery_tracks, options.removeDeliveryTrack),
-      options.addDeliveryTrack,
-    ),
+    delivery_tracks: addValues(removeValues(next.delivery_tracks, options.removeDeliveryTrack), options.addDeliveryTrack),
     depends_on: addValues(removeValues(next.depends_on, options.removeDep), options.addDep),
     tags: addValues(removeValues(next.tags, options.removeTag), options.addTag),
     fix_versions: addValues(removeValues(next.fix_versions, options.removeFixVersion), options.addFixVersion),
@@ -161,11 +155,16 @@ function updateTask(id: string, options: TaskUpdateOptions): void {
 
   next = clearTrackPriorityOverrides(applyTrackPriorityOverrides(next, options.priorityIn), options.clearPriorityIn);
   validateTaskForWrite(next, filePath);
-  writeTaskEntry(filePath, parsed, next, loadBody(options) ?? parsed.body);
+  const nextBody = loadBody(options) ?? parsed.body;
+  if (options.dryRun) {
+    console.log(renderTaskPreview(next, nextBody).trimEnd());
+    return;
+  }
+  writeTaskEntry(filePath, parsed, next, nextBody);
   console.log(`Updated ${next.id}`);
 }
 
-function updateIdea(id: string, options: IdeaUpdateOptions): void {
+function updateIdea(id: string, options: UpdateOptions): void {
   const root = resolveRepoRoot();
   const { filePath, parsed } = loadIdeaEntry(root, id);
   const nextStatus = options.status?.trim().toLowerCase();
@@ -180,16 +179,21 @@ function updateIdea(id: string, options: IdeaUpdateOptions): void {
     linked_tasks:
       addValues(removeValues(parsed.idea.linked_tasks, options.removeLinkedTask), options.addLinkedTask) ?? [],
   };
-  writeIdeaFile(filePath, parsed, next, loadBody(options) ?? parsed.body);
+  const nextBody = loadBody(options) ?? parsed.body;
+  if (options.dryRun) {
+    console.log(stringifyFrontmatter(next as unknown as Record<string, unknown>, nextBody).trimEnd());
+    return;
+  }
+  writeIdeaFile(filePath, parsed, next, nextBody);
   console.log(`Updated ${next.id}`);
 }
 
 export function registerUpdateCommand(program: Command): void {
-  const update = program.command("update").description("Update an existing COOP task or idea");
-
-  update
-    .command("task")
-    .argument("<id>", "Task id or alias")
+  program
+    .command("update")
+    .description("Update an existing COOP task or idea")
+    .argument("<id-or-type>", "Task or idea id/alias, or an explicit entity type")
+    .argument("[id]", "Entity id when an explicit type is provided")
     .option("--title <title>")
     .option("--priority <priority>")
     .option("--status <status>")
@@ -214,20 +218,29 @@ export function registerUpdateCommand(program: Command): void {
     .option("--acceptance-remove <text>", "", collect, [])
     .option("--tests-add <text>", "", collect, [])
     .option("--tests-remove <text>", "", collect, [])
-    .option("--body-file <path>")
-    .option("--body-stdin")
-    .action((id: string, options: TaskUpdateOptions) => updateTask(id, options));
-
-  update
-    .command("idea")
-    .argument("<id>", "Idea id or alias")
-    .option("--title <title>")
-    .option("--status <status>")
-    .option("--add-tag <tag>", "", collect, [])
-    .option("--remove-tag <tag>", "", collect, [])
     .option("--add-linked-task <id>", "", collect, [])
     .option("--remove-linked-task <id>", "", collect, [])
     .option("--body-file <path>")
     .option("--body-stdin")
-    .action((id: string, options: IdeaUpdateOptions) => updateIdea(id, options));
+    .option("--dry-run")
+    .action((first: string, second: string | undefined, options: UpdateOptions) => {
+      let resolved = resolveOptionalEntityArg(first, second, ["task", "idea"], "task");
+      if (!second && resolved.entity === "task") {
+        try {
+          updateTask(resolved.id, options);
+          return;
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          if (!message.includes("not found")) {
+            throw error;
+          }
+          resolved = { entity: "idea", id: first.trim() };
+        }
+      }
+      if (resolved.entity === "idea") {
+        updateIdea(resolved.id, options);
+        return;
+      }
+      updateTask(resolved.id, options);
+    });
 }

@@ -11,7 +11,13 @@ import {
 import { resolveDelivery } from "../utils/delivery";
 import { coopDir, readCoopConfig, resolveCoopHome, resolveRepoRoot } from "../utils/repo";
 import { formatTable } from "../utils/table";
-import { readWorkingContext, resolveContextValue } from "../utils/working-context";
+import {
+  formatResolvedContextMessage,
+  isVerboseRequested,
+  readWorkingContext,
+  resolveContextValue,
+  resolveContextValueWithSource,
+} from "../utils/working-context";
 import { sharedDefault } from "../utils/work-items";
 
 const STATUS_COLUMNS: Array<Task["status"]> = [
@@ -151,7 +157,13 @@ function runTimeline(options: TimelineOptions): void {
   const root = resolveRepoRoot();
   const context = readWorkingContext(root, resolveCoopHome());
   const graph = load_graph(coopDir(root));
-  const deliveryRef = resolveContextValue(options.delivery, context.delivery, sharedDefault(root, "delivery"));
+  const resolvedDelivery = resolveContextValueWithSource(options.delivery, context.delivery, sharedDefault(root, "delivery"));
+  if (isVerboseRequested()) {
+    for (const line of formatResolvedContextMessage({ delivery: resolvedDelivery })) {
+      console.log(line);
+    }
+  }
+  const deliveryRef = resolvedDelivery.value;
   if (!deliveryRef) {
     throw new Error("delivery is not set; pass --delivery <name> or set a default working delivery with `coop use delivery <id>`.");
   }
@@ -262,7 +274,13 @@ function runBurndown(options: BurndownOptions): void {
   const context = readWorkingContext(root, resolveCoopHome());
   const coopPath = coopDir(root);
   const graph = load_graph(coopPath);
-  const deliveryRef = resolveContextValue(options.delivery, context.delivery, sharedDefault(root, "delivery"));
+  const resolvedDelivery = resolveContextValueWithSource(options.delivery, context.delivery, sharedDefault(root, "delivery"));
+  if (isVerboseRequested()) {
+    for (const line of formatResolvedContextMessage({ delivery: resolvedDelivery })) {
+      console.log(line);
+    }
+  }
+  const deliveryRef = resolvedDelivery.value;
   if (!deliveryRef) {
     throw new Error("delivery is not set; pass --delivery <name> or set a default working delivery with `coop use delivery <id>`.");
   }

@@ -14,7 +14,13 @@ import {
 import { resolveDelivery } from "../utils/delivery";
 import { coopDir, resolveCoopHome, resolveRepoRoot } from "../utils/repo";
 import { formatTable } from "../utils/table";
-import { readWorkingContext, resolveContextValue } from "../utils/working-context";
+import {
+  formatResolvedContextMessage,
+  isVerboseRequested,
+  readWorkingContext,
+  resolveContextValue,
+  resolveContextValueWithSource,
+} from "../utils/working-context";
 import { sharedDefault } from "../utils/work-items";
 
 type GraphNextOptions = {
@@ -73,13 +79,20 @@ function runValidate(): void {
 function runNext(options: GraphNextOptions): void {
   const root = resolveRepoRoot();
   const context = readWorkingContext(root, resolveCoopHome());
+  const resolvedTrack = resolveContextValueWithSource(options.track, context.track, sharedDefault(root, "track"));
+  const resolvedDelivery = resolveContextValueWithSource(options.delivery, context.delivery, sharedDefault(root, "delivery"));
+  if (isVerboseRequested()) {
+    for (const line of formatResolvedContextMessage({ track: resolvedTrack, delivery: resolvedDelivery })) {
+      console.log(line);
+    }
+  }
   const graph = load_graph(coopDir(root));
   const readiness = compute_readiness_with_corrections(graph);
   const limit =
     options.limit && options.limit.trim().length > 0 ? Number(options.limit) : undefined;
   const ready = schedule_next(graph, {
-    track: resolveContextValue(options.track, context.track, sharedDefault(root, "track")),
-    delivery: resolveContextValue(options.delivery, context.delivery, sharedDefault(root, "delivery")),
+    track: resolvedTrack.value,
+    delivery: resolvedDelivery.value,
     executor: options.executor,
     today: options.today,
     limit: Number.isInteger(limit) && Number(limit) > 0 ? Number(limit) : undefined,
@@ -94,7 +107,7 @@ function runNext(options: GraphNextOptions): void {
         ready.map((entry) => [
           entry.task.id,
           entry.task.title,
-          effective_priority(entry.task, resolveContextValue(options.track, context.track, sharedDefault(root, "track"))),
+          effective_priority(entry.task, resolvedTrack.value),
           entry.task.track ?? "-",
           entry.score.toFixed(1),
           entry.fits_capacity ? chalk.green("yes") : chalk.yellow("no"),

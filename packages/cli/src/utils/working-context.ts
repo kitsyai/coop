@@ -10,6 +10,11 @@ export type WorkingContext = {
   version?: string;
 };
 
+export type ResolvedContextValue = {
+  value?: string;
+  source?: "arg" | "use" | "config";
+};
+
 type PersistedWorkingContext = {
   repo_root: string;
   project_id: string;
@@ -92,4 +97,37 @@ export function resolveContextValue(
   sharedDefault?: string,
 ): string | undefined {
   return explicit?.trim() || contextValue?.trim() || sharedDefault?.trim() || undefined;
+}
+
+export function resolveContextValueWithSource(
+  explicit: string | undefined,
+  contextValue: string | undefined,
+  sharedDefault?: string,
+): ResolvedContextValue {
+  if (explicit?.trim()) {
+    return { value: explicit.trim(), source: "arg" };
+  }
+  if (contextValue?.trim()) {
+    return { value: contextValue.trim(), source: "use" };
+  }
+  if (sharedDefault?.trim()) {
+    return { value: sharedDefault.trim(), source: "config" };
+  }
+  return {};
+}
+
+export function isVerboseRequested(): boolean {
+  return process.argv.includes("--verbose");
+}
+
+export function formatResolvedContextMessage(values: Partial<Record<keyof WorkingContext, ResolvedContextValue>>): string[] {
+  const lines: string[] = [];
+  for (const key of ["track", "delivery", "version"] as const) {
+    const entry = values[key];
+    if (!entry?.value || !entry.source || entry.source === "arg") {
+      continue;
+    }
+    lines.push(`[COOP][context] ${key}=${entry.value} (from ${entry.source === "use" ? "`coop use`" : "config defaults"})`);
+  }
+  return lines;
 }

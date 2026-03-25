@@ -1,19 +1,24 @@
 import type { Command } from "commander";
 
+import { resolveOptionalEntityArg } from "../utils/command-args";
 import { defaultCoopAuthor, resolveRepoRoot } from "../utils/repo";
 import { appendTaskTimeLog, loadTaskEntry, writeTaskEntry } from "../utils/work-items";
 
 export function registerLogTimeCommand(program: Command): void {
-  const logTime = program.command("log-time").description("Append planned or worked time to a task");
-
-  logTime
-    .command("task")
-    .argument("<id>", "Task id or alias")
+  program
+    .command("log-time")
+    .description("Append planned or worked time to a task")
+    .argument("<id-or-type>", "Task id/alias, or the literal `task` followed by an id")
+    .argument("[id]", "Task id when an explicit entity type is provided")
     .requiredOption("--hours <n>", "Hours to log")
     .requiredOption("--kind <kind>", "planned|worked")
     .option("--note <text>", "Optional note")
     .option("--actor <id>", "Actor for the log entry")
-    .action((id: string, options: { hours: string; kind: string; note?: string; actor?: string }) => {
+    .action((first: string, second: string | undefined, options: { hours: string; kind: string; note?: string; actor?: string }) => {
+      const { entity, id } = resolveOptionalEntityArg(first, second, ["task"], "task");
+      if (entity !== "task") {
+        throw new Error("Only task time logging is supported.");
+      }
       const hours = Number(options.hours);
       if (!Number.isFinite(hours) || hours < 0) {
         throw new Error(`Invalid --hours value '${options.hours}'. Expected a non-negative number.`);
