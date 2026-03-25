@@ -1,7 +1,7 @@
 {
   "name": "@kitsy/coop-core",
   "description": "Core models, parser, validator, graph, and planning engine for COOP.",
-  "version": "2.1.2",
+  "version": "3.0.0",
   "license": "MIT",
   "type": "module",
   "publishConfig": {
