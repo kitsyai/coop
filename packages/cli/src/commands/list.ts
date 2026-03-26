@@ -43,15 +43,19 @@ type ListTaskOptions = {
   mine?: boolean;
   ready?: boolean;
   sort?: string;
+  columns?: string;
 };
 
 type ListIdeaOptions = {
   status?: string;
   sort?: string;
+  columns?: string;
 };
 
 type TaskSortMode = "id" | "priority" | "status" | "title" | "updated" | "created" | "score";
 type IdeaSortMode = "id" | "status" | "title" | "updated" | "created";
+type TaskColumn = "id" | "title" | "status" | "priority" | "assignee" | "track" | "delivery" | "score" | "file";
+type IdeaColumn = "id" | "title" | "status" | "file";
 
 type TaskListRow = {
   task: Task;
@@ -82,8 +86,49 @@ function statusColor(status: string): string {
   }
 }
 
-function sortByIdAsc<T extends { id: string }>(items: T[]): T[] {
-  return [...items].sort((a, b) => a.id.localeCompare(b.id));
+function parseColumns(input: string | undefined): string[] {
+  return (input ?? "")
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function normalizeTaskColumns(value: string | undefined, ready: boolean): TaskColumn[] {
+  if (!value?.trim()) {
+    return ready ? ["id", "title", "priority", "status", "assignee", "score"] : ["id", "title", "priority", "status", "assignee"];
+  }
+  const raw = parseColumns(value);
+  if (raw.length === 1 && raw[0] === "all") {
+    return ["id", "title", "priority", "status", "assignee", "track", "delivery", "score", "file"];
+  }
+  const normalized = raw.map((column) => {
+    if (column === "p") return "priority";
+    return column;
+  });
+  const valid = new Set<TaskColumn>(["id", "title", "status", "priority", "assignee", "track", "delivery", "score", "file"]);
+  for (const column of normalized) {
+    if (!valid.has(column as TaskColumn)) {
+      throw new Error(`Invalid task column '${column}'. Expected id|title|status|priority|assignee|track|delivery|score|file|all.`);
+    }
+  }
+  return normalized as TaskColumn[];
+}
+
+function normalizeIdeaColumns(value: string | undefined): IdeaColumn[] {
+  if (!value?.trim()) {
+    return ["id", "title", "status"];
+  }
+  const raw = parseColumns(value);
+  if (raw.length === 1 && raw[0] === "all") {
+    return ["id", "title", "status", "file"];
+  }
+  const valid = new Set<IdeaColumn>(["id", "title", "status", "file"]);
+  for (const column of raw) {
+    if (!valid.has(column as IdeaColumn)) {
+      throw new Error(`Invalid idea column '${column}'. Expected id|title|status|file|all.`);
+    }
+  }
+  return raw as IdeaColumn[];
 }
 
 function normalizeTaskSort(value: string | undefined, fallback: TaskSortMode): TaskSortMode {
@@ -238,6 +283,44 @@ function sortTaskRows(
   });
 }
 
+function taskColumnHeader(column: TaskColumn): string {
+  switch (column) {
+    case "priority":
+      return "P";
+    case "assignee":
+      return "Assignee";
+    case "track":
+      return "Track";
+    case "delivery":
+      return "Delivery";
+    case "score":
+      return "Score";
+    case "file":
+      return "File";
+    case "status":
+      return "Status";
+    case "title":
+      return "Title";
+    case "id":
+    default:
+      return "ID";
+  }
+}
+
+function ideaColumnHeader(column: IdeaColumn): string {
+  switch (column) {
+    case "file":
+      return "File";
+    case "status":
+      return "Status";
+    case "title":
+      return "Title";
+    case "id":
+    default:
+      return "ID";
+  }
+}
+
 function loadTasks(root: string): Array<{ task: Task; filePath: string }> {
   return listTaskFiles(root).map((filePath) => ({
     task: parseTaskFile(filePath).task,
@@ -266,6 +349,7 @@ function listTasks(options: ListTaskOptions): void {
     : null;
   const defaultSort: TaskSortMode = options.ready || resolvedTrack.value || resolvedDelivery.value ? "score" : "id";
   const sortMode = normalizeTaskSort(options.sort, defaultSort);
+  const columns = normalizeTaskColumns(options.columns, Boolean(options.ready));
 
   if (isVerboseRequested()) {
     for (const line of formatResolvedContextMessage({
@@ -286,6 +370,7 @@ function listTasks(options: ListTaskOptions): void {
       : [];
   const readyIds = options.ready ? new Set(scoredEntries.map((entry) => entry.task.id)) : null;
   const readyOrder = new Map(scoredEntries.map((entry, index) => [entry.task.id, index]));
+  const scoreMap = new Map(scoredEntries.map((entry) => [entry.task.id, entry.score]));
 
   const rows = loadTasks(root)
     .filter(({ task }) => {
@@ -326,17 +411,32 @@ function listTasks(options: ListTaskOptions): void {
 
   console.log(
     formatTable(
-      ["ID", "Title", "Status", "Priority", "Track", "Assignee", "Delivery", "File"],
-      sorted.map((entry) => [
-        entry.id,
-        entry.title,
-        statusColor(entry.status),
-        entry.priority,
-        entry.track,
-        entry.assignee,
-        entry.delivery,
-        path.relative(root, entry.filePath),
-      ]),
+      columns.map(taskColumnHeader),
+      sorted.map((entry) =>
+        columns.map((column) => {
+          switch (column) {
+            case "title":
+              return entry.title;
+            case "status":
+              return statusColor(entry.status);
+            case "priority":
+              return entry.priority;
+            case "assignee":
+              return entry.assignee;
+            case "track":
+              return entry.track;
+            case "delivery":
+              return entry.delivery;
+            case "score":
+              return scoreMap.has(entry.id) ? scoreMap.get(entry.id)!.toFixed(1) : "-";
+            case "file":
+              return path.relative(root, entry.filePath);
+            case "id":
+            default:
+              return entry.id;
+          }
+        }),
+      ),
     ),
   );
   console.log(`\nTotal tasks: ${sorted.length}`);
@@ -346,6 +446,7 @@ function listIdeas(options: ListIdeaOptions): void {
   const root = resolveRepoRoot();
   ensureCoopInitialized(root);
   const sortMode = normalizeIdeaSort(options.sort, "id");
+  const columns = normalizeIdeaColumns(options.columns);
 
   const rows = loadIdeas(root)
     .filter(({ idea }) => {
@@ -385,15 +486,22 @@ function listIdeas(options: ListIdeaOptions): void {
 
   console.log(
     formatTable(
-      ["ID", "Title", "Status", "Priority", "Track", "File"],
-      sorted.map((entry) => [
-        entry.id,
-        entry.title,
-        statusColor(entry.status),
-        entry.priority,
-        entry.track,
-        path.relative(root, entry.filePath),
-      ]),
+      columns.map(ideaColumnHeader),
+      sorted.map((entry) =>
+        columns.map((column) => {
+          switch (column) {
+            case "title":
+              return entry.title;
+            case "status":
+              return statusColor(entry.status);
+            case "file":
+              return path.relative(root, entry.filePath);
+            case "id":
+            default:
+              return entry.id;
+          }
+        }),
+      ),
     ),
   );
   console.log(`\nTotal ideas: ${sorted.length}`);
@@ -424,14 +532,15 @@ export function registerListCommand(program: Command): void {
     .command("tasks")
     .description("List tasks")
     .option("--status <status>", "Filter by status")
-    .option("--track <track>", "Filter by track, using `coop use track` if omitted")
-    .option("--delivery <delivery>", "Filter by delivery, using `coop use delivery` if omitted")
+    .option("--track <track>", "Filter by home/contributing track lens, using `coop use track` if omitted")
+    .option("--delivery <delivery>", "Filter by delivery membership, using `coop use delivery` if omitted")
     .option("--priority <priority>", "Filter by effective priority")
     .option("--assignee <assignee>", "Filter by assignee")
     .option("--version <version>", "Filter by fix/released version, using `coop use version` if omitted")
     .option("--mine", "Filter to the current default COOP author")
     .option("--ready", "Only list ready tasks in scored order")
     .option("--sort <sort>", "Sort by id|priority|status|title|updated|created|score")
+    .option("--columns <columns>", "Columns: id,title,status,priority,assignee,track,delivery,score,file or all")
     .action((options: ListTaskOptions) => {
       listTasks(options);
     });
@@ -441,6 +550,7 @@ export function registerListCommand(program: Command): void {
     .description("List ideas")
     .option("--status <status>", "Filter by status")
     .option("--sort <sort>", "Sort by id|status|title|updated|created")
+    .option("--columns <columns>", "Columns: id,title,status,file or all")
     .action((options: ListIdeaOptions) => {
       listIdeas(options);
     });

@@ -42,6 +42,7 @@ const catalog: AiHelpCatalog = {
     "Use `coop use show` to inspect the current user-local working defaults for track, delivery, and version.",
     "Use `coop graph next --delivery <delivery>` or `coop next task` to choose work. Do not reprioritize outside COOP unless the user explicitly overrides it.",
     "Commands resolve selection scope from: explicit CLI arg, then `coop use` working context, then shared project defaults.",
+    "Use `--track` for the workstream lens (home track or delivery_tracks). Use `--delivery` for release/scope membership.",
     "Use `coop show <id>` or `coop show task <id>` before implementation to read acceptance, tests_required, dependencies, origin refs, and task metadata.",
     "Use `coop refine idea` or `coop refine task` when the task lacks planning detail. COOP owns canonical writes; agents should not edit `.coop` files directly.",
   ],
@@ -109,6 +110,7 @@ const catalog: AiHelpCatalog = {
         { usage: "coop create idea --from-file idea-draft.yml", purpose: "Ingest a structured idea draft file." },
         { usage: "cat idea.md | coop create idea --stdin", purpose: "Ingest an idea draft from stdin." },
         { usage: "coop create task \"Implement webhook pipeline\"", purpose: "Create a task with defaults." },
+        { usage: "coop create task --title \"Lock auth contract\" --track MVP --delivery MVP", purpose: "Create a task directly inside a track and delivery scope." },
         {
           usage:
             "coop create task --title \"Lock auth contract\" --acceptance \"Contract approved,Client mapping documented\" --tests-required \"Contract fixture test\" --authority-ref docs/webapp-mvp-plan.md#auth",
@@ -153,15 +155,18 @@ const catalog: AiHelpCatalog = {
       description: "Read backlog state, task details, and planning output.",
       commands: [
         { usage: "coop list tasks --status todo", purpose: "List tasks with filters." },
-        { usage: "coop list tasks --track MVP --delivery MVP --ready", purpose: "List ready tasks with track and delivery filtering." },
+        { usage: "coop list tasks --track MVP --delivery MVP --ready --columns id,title,p,assignee,score", purpose: "List ready tasks with lean columns and score visible." },
         { usage: "coop list tasks --mine", purpose: "List tasks assigned to the current default COOP author." },
         { usage: "coop search \"auth and login form\"", purpose: "Run deterministic non-AI search across tasks, ideas, and deliveries." },
         { usage: "coop search \"auth\" --open", purpose: "Require a single match and print the resolved summary row." },
         { usage: "coop show PM-101", purpose: "Resolve a task, idea, or delivery by reference without an extra entity noun." },
+        { usage: "coop show PM-101 --compact", purpose: "Show a smaller summary view for a large task." },
         { usage: "coop show task PM-101", purpose: "Show a task with acceptance, tests_required, refs, and runbook sections." },
         { usage: "coop show idea IDEA-101", purpose: "Show an idea." },
-        { usage: "coop deps PM-101", purpose: "Show task dependencies and reverse dependencies." },
+        { usage: "coop deps PM-101", purpose: "Show task dependencies and reverse dependencies with status and title." },
         { usage: "coop prompt PM-101 --format markdown", purpose: "Generate a manual handoff prompt from a task and current working context." },
+        { usage: "coop update PM-101 --track MVP --delivery MVP", purpose: "Update a task's home track or primary delivery without editing `.coop` files directly." },
+        { usage: "coop update PM-101 --add-delivery-track MVP --priority-in MVP:p0", purpose: "Add a contributing track lens and scoped priority override." },
         { usage: "coop update PM-101 --priority p1 --add-fix-version v2", purpose: "Update task metadata without editing `.coop` files directly." },
         { usage: "coop comment PM-101 --message \"Needs API review\"", purpose: "Append a comment to a task." },
         { usage: "coop log-time PM-101 --hours 2 --kind worked --note \"pairing\"", purpose: "Append a planned or worked time log to a task." },
@@ -446,6 +451,9 @@ export function renderAiHelp(format: HelpFormat): string {
   const heading = format === "markdown" ? "# COOP AI Help" : "COOP AI Help";
   lines.push(heading, "");
   lines.push(catalog.purpose, "");
+  lines.push("Fast agent handoff:");
+  lines.push("- `coop help-ai --initial-prompt --strict --repo C:/path/to/repo --delivery MVP --command coop.cmd`");
+  lines.push("");
 
   const bullet = (value: string): string => (format === "markdown" ? `- ${value}` : `- ${value}`);
 

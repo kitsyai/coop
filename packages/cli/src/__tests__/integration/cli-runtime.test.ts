@@ -278,7 +278,9 @@ describe.sequential("CLI runtime", () => {
     const repoRoot = makeRepo("coop-cli-runtime-");
     tempRoots.push(repoRoot);
 
-    assertSuccess(await runInRepo(repoRoot, ["init"]));
+    const initialized = await runInRepo(repoRoot, ["init"]);
+    assertSuccess(initialized);
+    expect(initialized.output).toContain("coop help-ai --initial-prompt --strict");
     writeBackendResourceProfile(repoRoot);
 
     assertSuccess(
@@ -683,8 +685,11 @@ describe.sequential("CLI runtime", () => {
     const text = await runInRepo(repoRoot, ["help-ai"]);
     assertSuccess(text);
     expect(text.output).toContain("COOP AI Help");
+    expect(text.output).toContain("Fast agent handoff:");
     expect(text.output).toContain("coop refine task PM-101");
     expect(text.output).toContain("coop-mcp --repo C:/path/to/repo");
+    expect(text.output).toContain("coop create task --title \"Lock auth contract\" --track MVP --delivery MVP");
+    expect(text.output).toContain("coop update PM-101 --track MVP --delivery MVP");
     expect(text.output).toContain("Allowed Lifecycle Commands");
     expect(text.output).toContain("Artifact Policy");
 
@@ -990,6 +995,8 @@ describe.sequential("CLI runtime", () => {
       expect(listScoped.output).toContain("UX-101");
       expect(listScoped.output).toContain("UX-102");
       expect(listScoped.output.indexOf("UX-101")).toBeLessThan(listScoped.output.indexOf("UX-102"));
+      expect(listScoped.output).not.toContain("Track  ");
+      expect(listScoped.output).not.toContain("Delivery  ");
 
       const listByDelivery = await runInRepo(repoRoot, ["list", "tasks", "--delivery", "MVP"]);
       assertSuccess(listByDelivery);
@@ -1002,11 +1009,19 @@ describe.sequential("CLI runtime", () => {
 
       const listReady = await runInRepo(repoRoot, ["list", "tasks", "--ready"]);
       assertSuccess(listReady);
+      expect(listReady.output).toContain("Score");
       expect(listReady.output).toContain("UX-101");
 
       const deps = await runInRepo(repoRoot, ["deps", "UX-101"]);
       assertSuccess(deps);
-      expect(deps.output).toContain("Depends On: -");
+      expect(deps.output).toContain("Task: UX-101 [todo] Auth forms");
+      expect(deps.output).toContain("Depends On:");
+      expect(deps.output).toContain("- none");
+
+      const compactShow = await runInRepo(repoRoot, ["show", "UX-101", "--compact"]);
+      assertSuccess(compactShow);
+      expect(compactShow.output).toContain("Task: UX-101");
+      expect(compactShow.output).not.toContain("Comments:");
 
       const current = await runInRepo(repoRoot, ["current"]);
       assertSuccess(current);
@@ -1015,12 +1030,18 @@ describe.sequential("CLI runtime", () => {
       expect(current.output).toContain("- Track: mvp");
       expect(current.output).toContain("Next Ready:");
       expect(current.output).toContain("Selection scope: delivery 'MVP'");
+      expect(current.output).toContain("Why selected:");
 
       const savedPromptPath = path.join(repoRoot, "ux-101-prompt.md");
       const savedPrompt = await runInRepo(repoRoot, ["prompt", "UX-101", "--save", savedPromptPath]);
       assertSuccess(savedPrompt);
       expect(fs.existsSync(savedPromptPath)).toBe(true);
       expect(fs.readFileSync(savedPromptPath, "utf8")).toContain("Task Prompt: UX-101");
+
+      const basics = await runInRepo(repoRoot, ["basics"]);
+      assertSuccess(basics);
+      expect(basics.output).toContain("COOP Basics");
+      expect(basics.output).toContain("coop current");
 
       const verboseList = await runInRepo(repoRoot, ["--verbose", "list", "tasks", "--ready"]);
       assertSuccess(verboseList);

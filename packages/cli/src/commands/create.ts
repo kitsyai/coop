@@ -47,6 +47,7 @@ type CreateTaskOptions = {
   type?: string;
   status?: string;
   track?: string;
+  delivery?: string;
   priority?: string;
   body?: string;
   acceptance?: string[];
@@ -193,7 +194,8 @@ export function registerCreateCommand(program: Command): void {
     .option("--title <title>", "Task title")
     .option("--type <type>", `Task type (${Object.values(TaskType).join(", ")})`)
     .option("--status <status>", `Task status (${Object.values(TaskStatus).join(", ")})`)
-    .option("--track <track>", "Track id")
+    .option("--track <track>", "Home/origin track id")
+    .option("--delivery <delivery>", "Primary delivery id")
     .option("--priority <priority>", "Task priority")
     .option("--body <body>", "Markdown body")
     .option("--acceptance <items>", "Comma-separated acceptance criteria", collectMultiValue, [])
@@ -218,6 +220,7 @@ export function registerCreateCommand(program: Command): void {
           options.type ||
           options.status ||
           options.track ||
+          options.delivery ||
           options.priority ||
           options.body ||
           (options.acceptance?.length ?? 0) > 0 ||
@@ -252,6 +255,7 @@ export function registerCreateCommand(program: Command): void {
       ).toLowerCase();
       const track = options.track?.trim() || (interactive ? await ask("Track", "unassigned") : "unassigned");
       const priority = options.priority?.trim() || (interactive ? await ask("Priority", "p2") : "p2");
+      const delivery = options.delivery?.trim() || (interactive ? await ask("Delivery (optional)", "") : "");
       const body = options.body ?? (interactive ? await ask("Task body (optional)", "") : "");
       const acceptance =
         options.acceptance && options.acceptance.length > 0
@@ -400,6 +404,7 @@ export function registerCreateCommand(program: Command): void {
           aliases: [],
           track: draft.track,
           priority: draft.priority,
+          delivery: delivery || undefined,
           acceptance: draft.acceptance,
           tests_required: draft.testsRequired,
           origin:

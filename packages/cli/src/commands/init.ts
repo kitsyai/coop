@@ -1,9 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { createInterface } from "node:readline/promises";
-import { stdin as input, stdout as output } from "node:process";
-
 import { CURRENT_SCHEMA_VERSION, write_schema_version } from "@kitsy/coop-core";
 import type { Command } from "commander";
 
@@ -18,6 +15,7 @@ import {
   resolveRepoRoot,
   writeWorkspaceConfig,
 } from "../utils/repo";
+import { ask, select } from "../utils/prompt";
 
 type InitOptions = {
   name?: string;
@@ -34,6 +32,29 @@ type InitProjectIdentity = {
   projectAliases: string[];
   namingTemplate: string;
 };
+
+const NAMING_TEMPLATE_PRESETS = [
+  {
+    label: "<TYPE>-<TITLE16>-<SEQ>",
+    value: "<TYPE>-<TITLE16>-<SEQ>",
+    hint: "Balanced semantic default",
+  },
+  {
+    label: "<TYPE>-<TRACK>-<TITLE16>-<SEQ>",
+    value: "<TYPE>-<TRACK>-<TITLE16>-<SEQ>",
+    hint: "Include track in ids",
+  },
+  {
+    label: "<TYPE>-<USER>-<YYMMDD>-<RAND>",
+    value: "<TYPE>-<USER>-<YYMMDD>-<RAND>",
+    hint: "Actor/date/random oriented",
+  },
+  {
+    label: "Custom template",
+    value: "__custom__",
+    hint: "Enter a custom naming template manually",
+  },
+] as const;
 
 function normalizeProjectId(value: string): string {
   return value
@@ -286,38 +307,30 @@ function installMergeDrivers(root: string): string {
 }
 
 async function promptInitIdentity(root: string, options: InitOptions): Promise<InitProjectIdentity> {
-  const rl = createInterface({ input, output });
-  const ask = async (question: string, fallback: string) => {
-    try {
-      const answer = await rl.question(`${question} [${fallback}]: `);
-      return answer.trim() || fallback;
-    } catch {
-      return fallback;
-    }
-  };
   const defaultName = repoDisplayName(root);
-  try {
-    const initialName = options.name?.trim() || defaultName;
-    const projectName = options.name?.trim() || (await ask("Project name", initialName));
-    const defaultId = options.id?.trim() || normalizeProjectId(projectName) || repoIdentityId(root);
-    const projectIdRaw = options.id?.trim() || (await ask("Project id", defaultId));
-    const projectId = normalizeProjectId(projectIdRaw);
-    if (!projectId) {
-      throw new Error("Invalid project id. Use letters, numbers, and hyphens.");
-    }
-
-    const aliasesInput = options.aliases !== undefined ? options.aliases : await ask("Aliases (csv, optional)", "");
-    const namingTemplate =
-      options.naming?.trim() || (await ask("ID naming template", DEFAULT_ID_NAMING_TEMPLATE));
-    return {
-      projectName,
-      projectId,
-      projectAliases: parseAliases(aliasesInput),
-      namingTemplate,
-    };
-  } finally {
-    rl.close();
+  const initialName = options.name?.trim() || defaultName;
+  const projectName = options.name?.trim() || (await ask("Project name", initialName));
+  const defaultId = options.id?.trim() || normalizeProjectId(projectName) || repoIdentityId(root);
+  const projectIdRaw = options.id?.trim() || (await ask("Project id", defaultId));
+  const projectId = normalizeProjectId(projectIdRaw);
+  if (!projectId) {
+    throw new Error("Invalid project id. Use letters, numbers, and hyphens.");
   }
+
+  const aliasesInput = options.aliases !== undefined ? options.aliases : await ask("Aliases (csv, optional)", "");
+  let namingTemplate = options.naming?.trim();
+  if (!namingTemplate) {
+    const selected = await select("ID naming template", [...NAMING_TEMPLATE_PRESETS], 0);
+    namingTemplate =
+      selected === "__custom__" ? await ask("Custom ID naming template", DEFAULT_ID_NAMING_TEMPLATE) : selected;
+  }
+
+  return {
+    projectName,
+    projectId,
+    projectAliases: parseAliases(aliasesInput),
+    namingTemplate,
+  };
 }
 
 async function resolveInitIdentity(root: string, options: InitOptions): Promise<InitProjectIdentity> {
@@ -326,7 +339,7 @@ async function resolveInitIdentity(root: string, options: InitOptions): Promise<
   const fallbackId = normalizeProjectId(options.id?.trim() || fallbackName) || repoIdentityId(root);
   const fallbackAliases = parseAliases(options.aliases);
   const fallbackNaming = options.naming?.trim() || DEFAULT_ID_NAMING_TEMPLATE;
-  const interactive = Boolean(options.interactive || (!options.yes && input.isTTY && output.isTTY));
+  const interactive = Boolean(options.interactive || (!options.yes && process.stdin.isTTY && process.stdout.isTTY));
 
   if (interactive) {
     return promptInitIdentity(root, options);
@@ -419,5 +432,7 @@ export function registerInitCommand(program: Command): void {
       console.log('  1. coop create idea "Describe the idea"');
       console.log('  2. coop create task "Describe the task"');
       console.log("  3. coop graph validate");
+      console.log(`  4. coop help-ai --initial-prompt --strict --repo ${root.replace(/\\/g, "/")} --command coop.cmd`);
+      console.log("  5. after you create a delivery, add --delivery <id> to that help-ai prompt for agent handoff");
     });
 }

@@ -19,6 +19,16 @@ function selectionScope(context: { track?: string; delivery?: string }): string 
   return "workspace-wide (no working track or delivery set)";
 }
 
+function selectionReason(context: { track?: string; delivery?: string }, score: number): string {
+  if (context.delivery?.trim()) {
+    return `top ready task for delivery '${context.delivery.trim()}' with score ${score.toFixed(1)}`;
+  }
+  if (context.track?.trim()) {
+    return `top ready task for track '${context.track.trim()}' with score ${score.toFixed(1)}`;
+  }
+  return `top ready task across the workspace with score ${score.toFixed(1)}`;
+}
+
 export function registerCurrentCommand(program: Command): void {
   program
     .command("current")
@@ -60,6 +70,7 @@ export function registerCurrentCommand(program: Command): void {
           version: context.version,
         });
         console.log(`Selection scope: ${selectionScope(context)}`);
+        console.log(`Why selected: ${selectionReason(context, selected.entry.score)}`);
         if ((selected.entry.task.track ?? "").trim().toLowerCase() === "unassigned") {
           console.log("Warning: selected task has no assigned track.");
         }

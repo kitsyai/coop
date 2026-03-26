@@ -42,6 +42,7 @@ import { registerWebhookCommand } from "./commands/webhook";
 import { runPostMergeValidate } from "./hooks/post-merge-validate";
 import { runPreCommitChecks } from "./hooks/pre-commit";
 import { runMergeDriver } from "./merge-driver";
+import { renderBasicHelp } from "./utils/basic-help";
 import { logCliError } from "./utils/logger";
 import { printNotImplemented } from "./utils/not-implemented";
 
@@ -73,9 +74,10 @@ export function createProgram(): Command {
   const program = new Command();
   program.name("coop");
   program.version(readVersion());
-  program.description("COOP CLI");
+  program.description("COOP CLI for Git-native planning, backlog management, task execution, and delivery workflows.");
   program.option("--verbose", "Print stack traces for command errors");
   program.option("-p, --project <id>", "Select the active COOP project");
+  program.addHelpText("after", `\nCommon day-to-day commands:\n  coop basics\n  coop current\n  coop next task\n  coop show <id>\n`);
 
   registerInitCommand(program);
   registerCreateCommand(program);
@@ -113,6 +115,14 @@ export function createProgram(): Command {
   registerWebhookCommand(program);
 
   registerPhasePlaceholder(program, "ext", 3, "Plugin extension commands");
+
+  program
+    .command("basics")
+    .alias("help-basic")
+    .description("Show the small set of COOP commands that cover most day-to-day work")
+    .action(() => {
+      console.log(renderBasicHelp());
+    });
 
   const hooks = program.command("hook");
   hooks
