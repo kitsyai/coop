@@ -69,6 +69,48 @@ type TaskListRow = {
   filePath: string;
 };
 
+const TASK_COLUMN_WIDTHS: Record<TaskColumn, number> = {
+  id: 24,
+  title: 30,
+  status: 12,
+  priority: 4,
+  assignee: 16,
+  track: 16,
+  delivery: 16,
+  score: 6,
+  file: 30,
+};
+
+const IDEA_COLUMN_WIDTHS: Record<IdeaColumn, number> = {
+  id: 24,
+  title: 30,
+  status: 12,
+  file: 30,
+};
+
+function truncateCell(value: string, maxWidth: number): string {
+  if (maxWidth <= 0 || value.length <= maxWidth) {
+    return value;
+  }
+  if (maxWidth <= 3) {
+    return value.slice(0, maxWidth);
+  }
+  return `${value.slice(0, maxWidth - 3)}...`;
+}
+
+function truncateMiddleCell(value: string, maxWidth: number): string {
+  if (maxWidth <= 0 || value.length <= maxWidth) {
+    return value;
+  }
+  if (maxWidth <= 3) {
+    return value.slice(0, maxWidth);
+  }
+  const available = maxWidth - 3;
+  const head = Math.ceil(available / 2);
+  const tail = Math.floor(available / 2);
+  return `${value.slice(0, head)}...${value.slice(value.length - tail)}`;
+}
+
 function statusColor(status: string): string {
   switch (status) {
     case "done":
@@ -414,27 +456,32 @@ function listTasks(options: ListTaskOptions): void {
       columns.map(taskColumnHeader),
       sorted.map((entry) =>
         columns.map((column) => {
-          switch (column) {
-            case "title":
-              return entry.title;
-            case "status":
-              return statusColor(entry.status);
-            case "priority":
-              return entry.priority;
-            case "assignee":
-              return entry.assignee;
-            case "track":
-              return entry.track;
-            case "delivery":
-              return entry.delivery;
-            case "score":
-              return scoreMap.has(entry.id) ? scoreMap.get(entry.id)!.toFixed(1) : "-";
-            case "file":
-              return path.relative(root, entry.filePath);
-            case "id":
-            default:
-              return entry.id;
-          }
+          const rawValue = (() => {
+            switch (column) {
+              case "title":
+                return entry.title;
+              case "status":
+                return statusColor(entry.status);
+              case "priority":
+                return entry.priority;
+              case "assignee":
+                return entry.assignee;
+              case "track":
+                return entry.track;
+              case "delivery":
+                return entry.delivery;
+              case "score":
+                return scoreMap.has(entry.id) ? scoreMap.get(entry.id)!.toFixed(1) : "-";
+              case "file":
+                return path.relative(root, entry.filePath);
+              case "id":
+              default:
+                return entry.id;
+            }
+          })();
+          return column === "file"
+            ? truncateMiddleCell(rawValue, TASK_COLUMN_WIDTHS[column])
+            : truncateCell(rawValue, TASK_COLUMN_WIDTHS[column]);
         }),
       ),
     ),
@@ -489,17 +536,17 @@ function listIdeas(options: ListIdeaOptions): void {
       columns.map(ideaColumnHeader),
       sorted.map((entry) =>
         columns.map((column) => {
-          switch (column) {
-            case "title":
-              return entry.title;
-            case "status":
-              return statusColor(entry.status);
-            case "file":
-              return path.relative(root, entry.filePath);
-            case "id":
-            default:
-              return entry.id;
-          }
+          const rawValue =
+            column === "title"
+              ? entry.title
+              : column === "status"
+                ? statusColor(entry.status)
+                : column === "file"
+                  ? path.relative(root, entry.filePath)
+                  : entry.id;
+          return column === "file"
+            ? truncateMiddleCell(rawValue, IDEA_COLUMN_WIDTHS[column])
+            : truncateCell(rawValue, IDEA_COLUMN_WIDTHS[column]);
         }),
       ),
     ),
@@ -512,11 +559,11 @@ function listDeliveries(): void {
   const rows = listDeliveryFiles(root)
     .map((filePath) => ({ delivery: parseDeliveryFile(filePath).delivery, filePath }))
     .map(({ delivery, filePath }) => [
-      delivery.id,
-      delivery.name,
-      statusColor(delivery.status),
-      delivery.target_date ?? "-",
-      path.relative(root, filePath),
+      truncateCell(delivery.id, 24),
+      truncateCell(delivery.name, 30),
+      truncateCell(statusColor(delivery.status), 12),
+      truncateCell(delivery.target_date ?? "-", 16),
+      truncateMiddleCell(path.relative(root, filePath), 30),
     ]);
   if (rows.length === 0) {
     console.log("No deliveries found.");

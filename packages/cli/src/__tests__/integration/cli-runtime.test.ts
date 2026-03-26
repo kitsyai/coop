@@ -879,7 +879,7 @@ describe.sequential("CLI runtime", () => {
           "--id",
           "UX-102",
           "--title",
-          "Session renewal",
+          "Very long task title for truncation coverage in task listings",
           "--type",
           "feature",
           "--status",
@@ -972,7 +972,7 @@ describe.sequential("CLI runtime", () => {
       const search = await runInRepo(repoRoot, ["search", "auth"]);
       assertSuccess(search);
       expect(search.output).toContain("UX-101");
-      const searchOpen = await runInRepo(repoRoot, ["search", "session renewal", "--open"]);
+      const searchOpen = await runInRepo(repoRoot, ["search", "truncation coverage", "--open"]);
       assertSuccess(searchOpen);
       expect(searchOpen.output).toContain("UX-102");
 
@@ -995,6 +995,8 @@ describe.sequential("CLI runtime", () => {
       expect(listScoped.output).toContain("UX-101");
       expect(listScoped.output).toContain("UX-102");
       expect(listScoped.output.indexOf("UX-101")).toBeLessThan(listScoped.output.indexOf("UX-102"));
+      expect(listScoped.output).toContain("Very long task title for tr...");
+      expect(listScoped.output).not.toContain("Very long task title for truncation coverage in task listings");
       expect(listScoped.output).not.toContain("Track  ");
       expect(listScoped.output).not.toContain("Delivery  ");
 
@@ -1006,6 +1008,12 @@ describe.sequential("CLI runtime", () => {
       const listByPriority = await runInRepo(repoRoot, ["list", "tasks", "--track", "mvp", "--sort", "priority"]);
       assertSuccess(listByPriority);
       expect(listByPriority.output.indexOf("UX-101")).toBeLessThan(listByPriority.output.indexOf("UX-102"));
+
+      const listWithFiles = await runInRepo(repoRoot, ["list", "tasks", "--columns", "id,file"]);
+      assertSuccess(listWithFiles);
+      expect(listWithFiles.output).toContain("...");
+      expect(listWithFiles.output).toContain("UX-101.md");
+      expect(listWithFiles.output).toContain("UX-102.md");
 
       const listReady = await runInRepo(repoRoot, ["list", "tasks", "--ready"]);
       assertSuccess(listReady);

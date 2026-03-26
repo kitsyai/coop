@@ -28,7 +28,7 @@ function renderSelect(question: string, choices: PromptChoice[], selected: numbe
     const hint = choice.hint ? ` - ${choice.hint}` : "";
     process.stdout.write(` ${prefix} ${choice.label}${hint}\n`);
   }
-  process.stdout.write("\nUse ↑/↓ to choose, Enter to confirm.\n");
+  process.stdout.write("\nUse Up/Down arrows to choose, Enter to confirm.\n");
 }
 
 function moveCursorUp(lines: number): void {
@@ -47,7 +47,9 @@ export async function select(question: string, choices: PromptChoice[], defaultI
 
   readline.emitKeypressEvents(process.stdin);
   const previousRawMode = process.stdin.isRaw;
+  const wasPaused = typeof process.stdin.isPaused === "function" ? process.stdin.isPaused() : false;
   process.stdin.setRawMode(true);
+  process.stdin.resume();
 
   let selected = Math.min(Math.max(defaultIndex, 0), choices.length - 1);
   const renderedLines = choices.length + 2;
@@ -57,6 +59,9 @@ export async function select(question: string, choices: PromptChoice[], defaultI
     const cleanup = () => {
       process.stdin.off("keypress", onKeypress);
       process.stdin.setRawMode(previousRawMode ?? false);
+      if (wasPaused) {
+        process.stdin.pause();
+      }
       process.stdout.write("\n");
     };
 
