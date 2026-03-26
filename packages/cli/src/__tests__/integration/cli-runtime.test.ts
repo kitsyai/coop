@@ -908,9 +908,10 @@ describe.sequential("CLI runtime", () => {
 
       const contextShown = await runInRepo(repoRoot, ["use", "show"]);
       assertSuccess(contextShown);
-      expect(contextShown.output).toContain("Track: mvp");
-      expect(contextShown.output).toContain("Delivery: MVP");
-      expect(contextShown.output).toContain("Version: v2");
+      expect(contextShown.output).toContain("Working Context:");
+      expect(contextShown.output).toContain("- Track: mvp");
+      expect(contextShown.output).toContain("- Delivery: MVP");
+      expect(contextShown.output).toContain("- Version: v2");
 
       assertSuccess(
         await runInRepo(repoRoot, [
@@ -988,6 +989,16 @@ describe.sequential("CLI runtime", () => {
       assertSuccess(listScoped);
       expect(listScoped.output).toContain("UX-101");
       expect(listScoped.output).toContain("UX-102");
+      expect(listScoped.output.indexOf("UX-101")).toBeLessThan(listScoped.output.indexOf("UX-102"));
+
+      const listByDelivery = await runInRepo(repoRoot, ["list", "tasks", "--delivery", "MVP"]);
+      assertSuccess(listByDelivery);
+      expect(listByDelivery.output).toContain("UX-101");
+      expect(listByDelivery.output).toContain("UX-102");
+
+      const listByPriority = await runInRepo(repoRoot, ["list", "tasks", "--track", "mvp", "--sort", "priority"]);
+      assertSuccess(listByPriority);
+      expect(listByPriority.output.indexOf("UX-101")).toBeLessThan(listByPriority.output.indexOf("UX-102"));
 
       const listReady = await runInRepo(repoRoot, ["list", "tasks", "--ready"]);
       assertSuccess(listReady);
@@ -1000,8 +1011,10 @@ describe.sequential("CLI runtime", () => {
       const current = await runInRepo(repoRoot, ["current"]);
       assertSuccess(current);
       expect(current.output).toContain("Project:");
-      expect(current.output).toContain("Track: mvp");
+      expect(current.output).toContain("Working Context:");
+      expect(current.output).toContain("- Track: mvp");
       expect(current.output).toContain("Next Ready:");
+      expect(current.output).toContain("Selection scope: delivery 'MVP'");
 
       const savedPromptPath = path.join(repoRoot, "ux-101-prompt.md");
       const savedPrompt = await runInRepo(repoRoot, ["prompt", "UX-101", "--save", savedPromptPath]);

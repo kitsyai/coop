@@ -1,6 +1,15 @@
 import path from "node:path";
 
-import { load_graph, parseDeliveryFile, parseIdeaFile, parseTaskFile, schedule_next, type Idea, type Task } from "@kitsy/coop-core";
+import {
+  effective_priority,
+  load_graph,
+  parseDeliveryFile,
+  parseIdeaFile,
+  parseTaskFile,
+  schedule_next,
+  type Idea,
+  type Task,
+} from "@kitsy/coop-core";
 import chalk from "chalk";
 import type { Command } from "commander";
 
@@ -22,7 +31,6 @@ import {
   readWorkingContext,
   resolveContextValueWithSource,
 } from "../utils/working-context";
-import { sharedDefault } from "../utils/work-items";
 import { formatTable } from "../utils/table";
 
 type ListTaskOptions = {
@@ -34,10 +42,27 @@ type ListTaskOptions = {
   version?: string;
   mine?: boolean;
   ready?: boolean;
+  sort?: string;
 };
 
 type ListIdeaOptions = {
   status?: string;
+  sort?: string;
+};
+
+type TaskSortMode = "id" | "priority" | "status" | "title" | "updated" | "created" | "score";
+type IdeaSortMode = "id" | "status" | "title" | "updated" | "created";
+
+type TaskListRow = {
+  task: Task;
+  id: string;
+  title: string;
+  status: string;
+  priority: string;
+  track: string;
+  assignee: string;
+  delivery: string;
+  filePath: string;
 };
 
 function statusColor(status: string): string {
@@ -61,6 +86,158 @@ function sortByIdAsc<T extends { id: string }>(items: T[]): T[] {
   return [...items].sort((a, b) => a.id.localeCompare(b.id));
 }
 
+function normalizeTaskSort(value: string | undefined, fallback: TaskSortMode): TaskSortMode {
+  switch ((value ?? "").trim().toLowerCase()) {
+    case "":
+      return fallback;
+    case "id":
+    case "priority":
+    case "status":
+    case "title":
+    case "updated":
+    case "created":
+    case "score":
+      return value!.trim().toLowerCase() as TaskSortMode;
+    default:
+      throw new Error(`Invalid sort '${value}'. Expected id|priority|status|title|updated|created|score.`);
+  }
+}
+
+function normalizeIdeaSort(value: string | undefined, fallback: IdeaSortMode): IdeaSortMode {
+  switch ((value ?? "").trim().toLowerCase()) {
+    case "":
+      return fallback;
+    case "id":
+    case "status":
+    case "title":
+    case "updated":
+    case "created":
+      return value!.trim().toLowerCase() as IdeaSortMode;
+    default:
+      throw new Error(`Invalid sort '${value}'. Expected id|status|title|updated|created.`);
+  }
+}
+
+function priorityRank(value: string): number {
+  switch (value) {
+    case "p0":
+      return 0;
+    case "p1":
+      return 1;
+    case "p2":
+      return 2;
+    case "p3":
+      return 3;
+    default:
+      return 4;
+  }
+}
+
+function taskStatusRank(value: string): number {
+  switch (value) {
+    case "in_progress":
+      return 0;
+    case "in_review":
+      return 1;
+    case "todo":
+      return 2;
+    case "blocked":
+      return 3;
+    case "done":
+      return 4;
+    case "canceled":
+      return 5;
+    default:
+      return 6;
+  }
+}
+
+function ideaStatusRank(value: string): number {
+  switch (value) {
+    case "active":
+      return 0;
+    case "captured":
+      return 1;
+    case "validated":
+      return 2;
+    case "rejected":
+      return 3;
+    case "promoted":
+      return 4;
+    default:
+      return 5;
+  }
+}
+
+function compareDatesDesc(a: string | undefined, b: string | undefined): number {
+  return (b ?? "").localeCompare(a ?? "");
+}
+
+function compareTaskScoreLike(
+  a: TaskListRow,
+  b: TaskListRow,
+  readyOrder: Map<string, number>,
+  track: string | undefined,
+): number {
+  const aReady = readyOrder.get(a.id);
+  const bReady = readyOrder.get(b.id);
+  if (aReady !== undefined || bReady !== undefined) {
+    if (aReady === undefined) return 1;
+    if (bReady === undefined) return -1;
+    return aReady - bReady;
+  }
+
+  const status = taskStatusRank(a.status) - taskStatusRank(b.status);
+  if (status !== 0) return status;
+
+  const priority = priorityRank(effective_priority(b.task, track)) - priorityRank(effective_priority(a.task, track));
+  if (priority !== 0) return priority;
+
+  const updated = compareDatesDesc(a.task.updated, b.task.updated);
+  if (updated !== 0) return updated;
+
+  return a.id.localeCompare(b.id);
+}
+
+function sortTaskRows(
+  rows: TaskListRow[],
+  sortMode: TaskSortMode,
+  readyOrder: Map<string, number>,
+  track: string | undefined,
+): TaskListRow[] {
+  return [...rows].sort((a, b) => {
+    switch (sortMode) {
+      case "score":
+        return compareTaskScoreLike(a, b, readyOrder, track);
+      case "priority": {
+        const priority = priorityRank(a.priority) - priorityRank(b.priority);
+        if (priority !== 0) return priority;
+        return a.id.localeCompare(b.id);
+      }
+      case "status": {
+        const status = taskStatusRank(a.status) - taskStatusRank(b.status);
+        if (status !== 0) return status;
+        return a.id.localeCompare(b.id);
+      }
+      case "title":
+        return a.title.localeCompare(b.title);
+      case "updated": {
+        const updated = compareDatesDesc(a.task.updated, b.task.updated);
+        if (updated !== 0) return updated;
+        return a.id.localeCompare(b.id);
+      }
+      case "created": {
+        const created = compareDatesDesc(a.task.created, b.task.created);
+        if (created !== 0) return created;
+        return a.id.localeCompare(b.id);
+      }
+      case "id":
+      default:
+        return a.id.localeCompare(b.id);
+    }
+  });
+}
+
 function loadTasks(root: string): Array<{ task: Task; filePath: string }> {
   return listTaskFiles(root).map((filePath) => ({
     task: parseTaskFile(filePath).task,
@@ -80,30 +257,35 @@ function listTasks(options: ListTaskOptions): void {
   ensureCoopInitialized(root);
   const context = readWorkingContext(root, resolveCoopHome());
   const graph = load_graph(coopDir(root));
-  const resolvedTrack = resolveContextValueWithSource(options.track, context.track, sharedDefault(root, "track"));
-  const resolvedDelivery = resolveContextValueWithSource(options.delivery, context.delivery, sharedDefault(root, "delivery"));
+  const resolvedTrack = resolveContextValueWithSource(options.track, context.track);
+  const resolvedDelivery = resolveContextValueWithSource(options.delivery, context.delivery);
+  const resolvedVersion = resolveContextValueWithSource(options.version, context.version);
   const assignee = options.mine ? defaultCoopAuthor(root) : options.assignee?.trim();
   const deliveryScope = resolvedDelivery.value
     ? new Set(graph.deliveries.get(resolvedDelivery.value)?.scope.include ?? [])
     : null;
+  const defaultSort: TaskSortMode = options.ready || resolvedTrack.value || resolvedDelivery.value ? "score" : "id";
+  const sortMode = normalizeTaskSort(options.sort, defaultSort);
 
   if (isVerboseRequested()) {
     for (const line of formatResolvedContextMessage({
       track: resolvedTrack,
       delivery: resolvedDelivery,
+      version: resolvedVersion,
     })) {
       console.log(line);
     }
   }
 
-  const readyEntries = options.ready
-    ? schedule_next(load_graph(ensureCoopInitialized(root)), {
-        track: resolvedTrack.value,
-        delivery: resolvedDelivery.value,
-      })
-    : null;
-  const readyIds = readyEntries ? new Set(readyEntries.map((entry) => entry.task.id)) : null;
-  const readyOrder = readyEntries ? new Map(readyEntries.map((entry, index) => [entry.task.id, index])) : null;
+  const scoredEntries =
+    sortMode === "score" || options.ready
+      ? schedule_next(graph, {
+          track: resolvedTrack.value,
+          delivery: resolvedDelivery.value,
+        })
+      : [];
+  const readyIds = options.ready ? new Set(scoredEntries.map((entry) => entry.task.id)) : null;
+  const readyOrder = new Map(scoredEntries.map((entry, index) => [entry.task.id, index]));
 
   const rows = loadTasks(root)
     .filter(({ task }) => {
@@ -116,15 +298,16 @@ function listTasks(options: ListTaskOptions): void {
       if (options.priority && taskEffectivePriority(task, resolvedTrack.value) !== options.priority) return false;
       if (assignee && (task.assignee ?? "") !== assignee) return false;
       if (
-        options.version &&
-        !(task.fix_versions ?? []).includes(options.version) &&
-        !(task.released_in ?? []).includes(options.version)
+        resolvedVersion.value &&
+        !(task.fix_versions ?? []).includes(resolvedVersion.value) &&
+        !(task.released_in ?? []).includes(resolvedVersion.value)
       ) {
         return false;
       }
       return true;
     })
     .map(({ task, filePath }) => ({
+      task,
       id: task.id,
       title: task.title,
       status: task.status,
@@ -135,9 +318,7 @@ function listTasks(options: ListTaskOptions): void {
       filePath,
     }));
 
-  const sorted = readyOrder
-    ? [...rows].sort((a, b) => (readyOrder.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (readyOrder.get(b.id) ?? Number.MAX_SAFE_INTEGER))
-    : sortByIdAsc(rows);
+  const sorted = sortTaskRows(rows, sortMode, readyOrder, resolvedTrack.value);
   if (sorted.length === 0) {
     console.log("No tasks found.");
     return;
@@ -164,6 +345,7 @@ function listTasks(options: ListTaskOptions): void {
 function listIdeas(options: ListIdeaOptions): void {
   const root = resolveRepoRoot();
   ensureCoopInitialized(root);
+  const sortMode = normalizeIdeaSort(options.sort, "id");
 
   const rows = loadIdeas(root)
     .filter(({ idea }) => {
@@ -179,7 +361,23 @@ function listIdeas(options: ListIdeaOptions): void {
       filePath,
     }));
 
-  const sorted = sortByIdAsc(rows);
+  const sorted = [...rows].sort((a, b) => {
+    switch (sortMode) {
+      case "status": {
+        const status = ideaStatusRank(a.status) - ideaStatusRank(b.status);
+        if (status !== 0) return status;
+        return a.id.localeCompare(b.id);
+      }
+      case "title":
+        return a.title.localeCompare(b.title);
+      case "updated":
+      case "created":
+        return a.id.localeCompare(b.id);
+      case "id":
+      default:
+        return a.id.localeCompare(b.id);
+    }
+  });
   if (sorted.length === 0) {
     console.log("No ideas found.");
     return;
@@ -233,6 +431,7 @@ export function registerListCommand(program: Command): void {
     .option("--version <version>", "Filter by fix/released version, using `coop use version` if omitted")
     .option("--mine", "Filter to the current default COOP author")
     .option("--ready", "Only list ready tasks in scored order")
+    .option("--sort <sort>", "Sort by id|priority|status|title|updated|created|score")
     .action((options: ListTaskOptions) => {
       listTasks(options);
     });
@@ -241,6 +440,7 @@ export function registerListCommand(program: Command): void {
     .command("ideas")
     .description("List ideas")
     .option("--status <status>", "Filter by status")
+    .option("--sort <sort>", "Sort by id|status|title|updated|created")
     .action((options: ListIdeaOptions) => {
       listIdeas(options);
     });

@@ -4,9 +4,17 @@ import { resolveCoopHome, resolveRepoRoot } from "../utils/repo";
 import { clearWorkingContext, readWorkingContext, updateWorkingContext } from "../utils/working-context";
 
 function printContext(values: { track?: string; delivery?: string; version?: string }): void {
-  console.log(`Track: ${values.track ?? "-"}`);
-  console.log(`Delivery: ${values.delivery ?? "-"}`);
-  console.log(`Version: ${values.version ?? "-"}`);
+  const track = values.track?.trim() || "unset";
+  const delivery = values.delivery?.trim() || "unset";
+  const version = values.version?.trim() || "unset";
+  console.log("Working Context:");
+  console.log(`- Track: ${track}`);
+  console.log(`- Delivery: ${delivery}`);
+  console.log(`- Version: ${version}`);
+  if (track === "unset" && delivery === "unset" && version === "unset") {
+    console.log("");
+    console.log("Hint: use `coop use track <id>`, `coop use delivery <id>`, or `coop use version <id>`.");
+  }
 }
 
 export function registerUseCommand(program: Command): void {

@@ -5,6 +5,20 @@ import { readWorkingContext } from "../utils/working-context";
 import { loadTasks } from "../utils/repo";
 import { formatSelectedTask, selectTopReadyTask } from "../utils/taskflow";
 
+function contextValue(value?: string): string {
+  return value?.trim() || "unset";
+}
+
+function selectionScope(context: { track?: string; delivery?: string }): string {
+  if (context.delivery?.trim()) {
+    return `delivery '${context.delivery.trim()}'`;
+  }
+  if (context.track?.trim()) {
+    return `track '${context.track.trim()}'`;
+  }
+  return "workspace-wide (no working track or delivery set)";
+}
+
 export function registerCurrentCommand(program: Command): void {
   program
     .command("current")
@@ -20,9 +34,14 @@ export function registerCurrentCommand(program: Command): void {
 
       console.log(`Project: ${identity.name} (${identity.id})`);
       console.log(`Actor: ${actor}`);
-      console.log(`Track: ${context.track ?? "-"}`);
-      console.log(`Delivery: ${context.delivery ?? "-"}`);
-      console.log(`Version: ${context.version ?? "-"}`);
+      console.log("");
+      console.log("Working Context:");
+      console.log(`- Track: ${contextValue(context.track)}`);
+      console.log(`- Delivery: ${contextValue(context.delivery)}`);
+      console.log(`- Version: ${contextValue(context.version)}`);
+      if (!context.track?.trim() && !context.delivery?.trim()) {
+        console.log("- Hint: use `coop use track <id>` and/or `coop use delivery <id>` to set your working context.");
+      }
       console.log("");
       console.log("My Active Tasks:");
       if (inProgress.length === 0) {
@@ -40,6 +59,10 @@ export function registerCurrentCommand(program: Command): void {
           delivery: context.delivery,
           version: context.version,
         });
+        console.log(`Selection scope: ${selectionScope(context)}`);
+        if ((selected.entry.task.track ?? "").trim().toLowerCase() === "unassigned") {
+          console.log("Warning: selected task has no assigned track.");
+        }
         console.log(formatSelectedTask(selected.entry, selected.selection));
       } catch (error) {
         console.log(error instanceof Error ? error.message : String(error));
