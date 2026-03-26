@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.2
+
+- fixed interactive preset selection in `coop init` so arrow-key navigation works reliably in PowerShell and other TTY sessions
+- tightened `list` rendering with capped columns, middle truncation for file paths, and coverage for long-title/task-path formatting
+- added `coop list tracks` plus delivery listing aliases, so valid named planning entities are easier to inspect before assignment
+- made task writes and working-context selection validate named `track` and `delivery` references while still normalizing explicit ids to canonical values
+- updated human and agent help surfaces to teach create/list flows for tracks and deliveries before tasks reference them
+
 ## 2.2.1
 
 - tightened human and agent help surfaces with clearer `track` vs `delivery` guidance, common day-to-day commands, and explicit AI bootstrap handoff examples
