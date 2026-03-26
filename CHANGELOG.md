@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.1
+
+- tightened human and agent help surfaces with clearer `track` vs `delivery` guidance, common day-to-day commands, and explicit AI bootstrap handoff examples
+- improved `coop init` DX with interactive preset selection for naming templates and clearer next-step guidance for handing the repo to an AI agent
+- extended task authoring and maintenance flows with `create task --delivery`, configurable `list` columns, richer dependency output, and compact task display support
+- improved operator-facing task views by adding selection rationale to `coop current` and better defaults for ready-list output
+- fixed CLI logging fallback behavior outside a workspace so global `COOP_HOME` state no longer incorrectly shadows non-repo runs
+
 ## 2.2.0
 
 - added user-local working context via `coop use show|track|delivery|version|clear`, so day-to-day commands can resolve track and delivery scope without repeating flags
