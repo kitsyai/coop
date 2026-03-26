@@ -37,7 +37,7 @@ export function registerPromoteCommand(program: Command): void {
         track: resolvedTrack.value,
         version: resolvedVersion.value,
       });
-      writeTaskEntry(filePath, parsed, task);
+      writeTaskEntry(root, filePath, parsed, task);
       console.log(`Promoted ${task.id}`);
     });
 }

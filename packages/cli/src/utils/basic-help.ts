@@ -5,6 +5,7 @@ export function renderBasicHelp(): string {
     "Day-to-day commands:",
     "- `coop current`: show working context, active work, and the next ready task",
     "- `coop use track <id>` / `coop use delivery <id>`: set working scope defaults",
+    "- `coop list tracks` / `coop list deliveries`: inspect valid named values before assigning them",
     "- `coop next task` or `coop pick task`: choose work from COOP",
     "- `coop show <id>`: inspect a task, idea, or delivery",
     "- `coop list tasks --track <id>`: browse scoped work",

@@ -20,7 +20,7 @@ export function registerCommentCommand(program: Command): void {
       const root = resolveRepoRoot();
       const { filePath, parsed } = loadTaskEntry(root, id);
       const task = appendTaskComment(parsed.task, options.author?.trim() || defaultCoopAuthor(root), options.message.trim());
-      writeTaskEntry(filePath, parsed, task);
+      writeTaskEntry(root, filePath, parsed, task);
       console.log(`Commented ${task.id}`);
     });
 }

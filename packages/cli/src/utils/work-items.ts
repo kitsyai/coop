@@ -3,6 +3,7 @@ import path from "node:path";
 
 import {
   effective_priority,
+  parseYamlFile,
   parseDeliveryFile,
   parseIdeaFile,
   parseTaskFile,
@@ -10,6 +11,7 @@ import {
   validateStructural,
   validateSemantic,
   writeTask,
+  type Track,
   type Delivery,
   type Idea,
   type ParsedIdea,
@@ -19,7 +21,90 @@ import {
 } from "@kitsy/coop-core";
 
 import { resolveReference } from "./aliases";
-import { coopDir, listDeliveryFiles, readCoopConfig, resolveRepoRoot, todayIsoDate } from "./repo";
+import { coopDir, listDeliveryFiles, listTrackFiles, readCoopConfig, resolveRepoRoot, todayIsoDate } from "./repo";
+
+function existingTrackMap(root: string): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const filePath of listTrackFiles(root)) {
+    const track = parseYamlFile<Track>(filePath);
+    if (track.id?.trim()) {
+      map.set(track.id.trim().toLowerCase(), track.id.trim());
+    }
+  }
+  return map;
+}
+
+function existingDeliveryMap(root: string): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const filePath of listDeliveryFiles(root)) {
+    const delivery = parseDeliveryFile(filePath).delivery;
+    if (delivery.id?.trim()) {
+      map.set(delivery.id.trim().toLowerCase(), delivery.id.trim());
+    }
+  }
+  return map;
+}
+
+export function resolveExistingTrackId(root: string, trackId: string): string | undefined {
+  const normalized = trackId.trim().toLowerCase();
+  if (!normalized) return undefined;
+  if (normalized === "unassigned") return "unassigned";
+  return existingTrackMap(root).get(normalized);
+}
+
+export function resolveExistingDeliveryId(root: string, deliveryId: string): string | undefined {
+  const normalized = deliveryId.trim().toLowerCase();
+  if (!normalized) return undefined;
+  return existingDeliveryMap(root).get(normalized);
+}
+
+function assertExistingTrackId(root: string, trackId: string): string {
+  const resolved = resolveExistingTrackId(root, trackId);
+  if (resolved) {
+    return resolved;
+  }
+  throw new Error(
+    `Unknown track '${trackId}'. Create it first with \`coop create track --id ${trackId} --name \"${trackId}\"\` or use \`unassigned\`.`,
+  );
+}
+
+function assertExistingDeliveryId(root: string, deliveryId: string): string {
+  const resolved = resolveExistingDeliveryId(root, deliveryId);
+  if (resolved) {
+    return resolved;
+  }
+  throw new Error(`Unknown delivery '${deliveryId}'. Create it first with \`coop create delivery --id ${deliveryId} --name \"${deliveryId}\"\`.`);
+}
+
+function unique(values: string[]): string[] {
+  return Array.from(new Set(values));
+}
+
+export function normalizeTaskReferences(root: string, task: Task): Task {
+  const next: Task = { ...task };
+
+  if (next.track?.trim()) {
+    next.track = assertExistingTrackId(root, next.track.trim());
+  }
+
+  if (next.delivery?.trim()) {
+    next.delivery = assertExistingDeliveryId(root, next.delivery.trim());
+  }
+
+  if (next.delivery_tracks?.length) {
+    next.delivery_tracks = unique(next.delivery_tracks.map((trackId) => assertExistingTrackId(root, trackId)));
+  }
+
+  if (next.priority_context && typeof next.priority_context === "object") {
+    const normalized: Record<string, TaskPriority> = {};
+    for (const [trackId, priority] of Object.entries(next.priority_context)) {
+      normalized[assertExistingTrackId(root, trackId)] = priority;
+    }
+    next.priority_context = normalized;
+  }
+
+  return next;
+}
 
 export function resolveTaskFile(root: string, idOrAlias: string): string {
   const reference = resolveReference(root, idOrAlias, "task");
@@ -46,18 +131,20 @@ export function writeIdeaFile(filePath: string, parsed: ParsedIdea, idea: Idea, 
   fs.writeFileSync(filePath, output, "utf8");
 }
 
-export function validateTaskForWrite(task: Task, filePath: string): void {
-  const structuralIssues = validateStructural(task, { filePath });
-  const semanticIssues = validateSemantic(task);
+export function validateTaskForWrite(root: string, task: Task, filePath: string): Task {
+  const normalized = normalizeTaskReferences(root, task);
+  const structuralIssues = validateStructural(normalized, { filePath });
+  const semanticIssues = validateSemantic(normalized);
   const errors = [...structuralIssues, ...semanticIssues].filter((issue) => issue.level === "error");
   if (errors.length > 0) {
     throw new Error(errors.map((issue) => `- ${issue.message}`).join("\n"));
   }
+  return normalized;
 }
 
-export function writeTaskEntry(filePath: string, parsed: ParsedTask, task: Task, body = parsed.body): void {
-  validateTaskForWrite(task, filePath);
-  writeTask(task, {
+export function writeTaskEntry(root: string, filePath: string, parsed: ParsedTask, task: Task, body = parsed.body): void {
+  const normalized = validateTaskForWrite(root, task, filePath);
+  writeTask(normalized, {
     body,
     raw: parsed.raw,
     filePath,

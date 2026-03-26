@@ -13,7 +13,6 @@ import {
   parseTaskFile,
   writeYamlFile,
   stringifyFrontmatter,
-  validateStructural,
   writeTask,
   type Delivery,
   type Idea,
@@ -38,6 +37,7 @@ import {
   resolveRepoRoot,
   todayIsoDate,
 } from "../utils/repo";
+import { validateTaskForWrite } from "../utils/work-items";
 
 type CreateTaskOptions = {
   id?: string;
@@ -418,13 +418,8 @@ export function registerCreateCommand(program: Command): void {
         };
 
         const filePath = path.join(coop, "tasks", `${id}.md`);
-        const structuralIssues = validateStructural(task, { filePath });
-        if (structuralIssues.length > 0) {
-          const message = structuralIssues.map((issue) => `- ${issue.message}`).join("\n");
-          throw new Error(`Task failed structural validation:\n${message}`);
-        }
-
-        writeTask(task, {
+        const normalizedTask = validateTaskForWrite(root, task, filePath);
+        writeTask(normalizedTask, {
           body: draft.body,
           filePath,
         });

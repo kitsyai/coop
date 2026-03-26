@@ -40,6 +40,7 @@ const catalog: AiHelpCatalog = {
   selection_rules: [
     "Use `coop project show` first to confirm the active workspace and project.",
     "Use `coop use show` to inspect the current user-local working defaults for track, delivery, and version.",
+    "Before assigning `track` or `delivery` values to tasks, inspect or create named entities with `coop list tracks`, `coop list deliveries`, `coop create track`, and `coop create delivery`.",
     "Use `coop graph next --delivery <delivery>` or `coop next task` to choose work. Do not reprioritize outside COOP unless the user explicitly overrides it.",
     "Commands resolve selection scope from: explicit CLI arg, then `coop use` working context, then shared project defaults.",
     "Use `--track` for the workstream lens (home track or delivery_tracks). Use `--delivery` for release/scope membership.",
@@ -97,6 +98,8 @@ const catalog: AiHelpCatalog = {
         { usage: "coop use track <id>", purpose: "Set the default working track for commands that can infer scope." },
         { usage: "coop use delivery <id>", purpose: "Set the default working delivery for commands that need delivery scope." },
         { usage: "coop use version <id>", purpose: "Set the default working version for promotion and prompt generation." },
+        { usage: "coop list tracks", purpose: "List valid named tracks before assigning or updating task track values." },
+        { usage: "coop list deliveries", purpose: "List valid named deliveries before assigning or updating task delivery values." },
         { usage: "coop current", purpose: "Show the active project, working context, my active tasks, and the next ready task." },
         { usage: "coop naming", purpose: "Explain the current naming template, tokens, and examples." },
         { usage: "coop naming preview \"Natural-language COOP command recommender\"", purpose: "Preview a semantic ID before creating an item." },
@@ -111,6 +114,7 @@ const catalog: AiHelpCatalog = {
         { usage: "cat idea.md | coop create idea --stdin", purpose: "Ingest an idea draft from stdin." },
         { usage: "coop create task \"Implement webhook pipeline\"", purpose: "Create a task with defaults." },
         { usage: "coop create task --title \"Lock auth contract\" --track MVP --delivery MVP", purpose: "Create a task directly inside a track and delivery scope." },
+        { usage: "coop create track --id mvp --name MVP", purpose: "Create a named track before tasks refer to it." },
         {
           usage:
             "coop create task --title \"Lock auth contract\" --acceptance \"Contract approved,Client mapping documented\" --tests-required \"Contract fixture test\" --authority-ref docs/webapp-mvp-plan.md#auth",
@@ -155,6 +159,8 @@ const catalog: AiHelpCatalog = {
       description: "Read backlog state, task details, and planning output.",
       commands: [
         { usage: "coop list tasks --status todo", purpose: "List tasks with filters." },
+        { usage: "coop list tracks", purpose: "List valid named tracks." },
+        { usage: "coop list deliveries", purpose: "List valid named deliveries." },
         { usage: "coop list tasks --track MVP --delivery MVP --ready --columns id,title,p,assignee,score", purpose: "List ready tasks with lean columns and score visible." },
         { usage: "coop list tasks --mine", purpose: "List tasks assigned to the current default COOP author." },
         { usage: "coop search \"auth and login form\"", purpose: "Run deterministic non-AI search across tasks, ideas, and deliveries." },

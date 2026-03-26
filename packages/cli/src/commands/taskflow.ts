@@ -94,7 +94,7 @@ function maybePromote(root: string, taskId: string, options: TaskFlowOptions): v
     track: options.track ?? context.track,
     version: options.version ?? context.version,
   });
-  writeTaskEntry(filePath, parsed, promoted);
+  writeTaskEntry(root, filePath, parsed, promoted);
   console.log(`Promoted ${promoted.id}`);
 }
 

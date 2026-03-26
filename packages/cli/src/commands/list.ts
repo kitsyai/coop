@@ -6,9 +6,11 @@ import {
   parseDeliveryFile,
   parseIdeaFile,
   parseTaskFile,
+  parseYamlFile,
   schedule_next,
   type Idea,
   type Task,
+  type Track,
 } from "@kitsy/coop-core";
 import chalk from "chalk";
 import type { Command } from "commander";
@@ -21,10 +23,12 @@ import {
   listDeliveryFiles,
   listIdeaFiles,
   listTaskFiles,
+  listTrackFiles,
   resolveCoopHome,
   resolveRepoRoot,
 } from "../utils/repo";
 import { taskEffectivePriority } from "../utils/work-items";
+import { resolveExistingDeliveryId, resolveExistingTrackId } from "../utils/work-items";
 import {
   formatResolvedContextMessage,
   isVerboseRequested,
@@ -382,8 +386,18 @@ function listTasks(options: ListTaskOptions): void {
   ensureCoopInitialized(root);
   const context = readWorkingContext(root, resolveCoopHome());
   const graph = load_graph(coopDir(root));
-  const resolvedTrack = resolveContextValueWithSource(options.track, context.track);
-  const resolvedDelivery = resolveContextValueWithSource(options.delivery, context.delivery);
+  const rawResolvedTrack = resolveContextValueWithSource(options.track, context.track);
+  const rawResolvedDelivery = resolveContextValueWithSource(options.delivery, context.delivery);
+  const resolvedTrack = {
+    ...rawResolvedTrack,
+    value: rawResolvedTrack.value ? resolveExistingTrackId(root, rawResolvedTrack.value) ?? rawResolvedTrack.value : undefined,
+  };
+  const resolvedDelivery = {
+    ...rawResolvedDelivery,
+    value: rawResolvedDelivery.value
+      ? resolveExistingDeliveryId(root, rawResolvedDelivery.value) ?? rawResolvedDelivery.value
+      : undefined,
+  };
   const resolvedVersion = resolveContextValueWithSource(options.version, context.version);
   const assignee = options.mine ? defaultCoopAuthor(root) : options.assignee?.trim();
   const deliveryScope = resolvedDelivery.value
@@ -572,6 +586,25 @@ function listDeliveries(): void {
   console.log(formatTable(["ID", "Name", "Status", "Target", "File"], rows));
 }
 
+function listTracks(): void {
+  const root = resolveRepoRoot();
+  const rows = listTrackFiles(root)
+    .map((filePath) => ({ track: parseYamlFile<Track>(filePath), filePath }))
+    .sort((a, b) => a.track.id.localeCompare(b.track.id))
+    .map(({ track, filePath }) => [
+      truncateCell(track.id, 24),
+      truncateCell(track.name, 30),
+      truncateCell((track.capacity_profiles ?? []).join(", ") || "-", 24),
+      truncateCell(String(track.constraints?.max_concurrent_tasks ?? "-"), 8),
+      truncateMiddleCell(path.relative(root, filePath), 30),
+    ]);
+  if (rows.length === 0) {
+    console.log("No tracks found.");
+    return;
+  }
+  console.log(formatTable(["ID", "Name", "Profiles", "Max WIP", "File"], rows));
+}
+
 export function registerListCommand(program: Command): void {
   const list = program.command("list").description("List COOP entities");
 
@@ -611,7 +644,16 @@ export function registerListCommand(program: Command): void {
     });
 
   list
+    .command("tracks")
+    .alias("track")
+    .description("List tracks")
+    .action(() => {
+      listTracks();
+    });
+
+  list
     .command("deliveries")
+    .alias("delivery")
     .description("List deliveries")
     .action(() => {
       listDeliveries();

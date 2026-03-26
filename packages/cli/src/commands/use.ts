@@ -1,6 +1,7 @@
 import type { Command } from "commander";
 
 import { resolveCoopHome, resolveRepoRoot } from "../utils/repo";
+import { resolveExistingDeliveryId, resolveExistingTrackId } from "../utils/work-items";
 import { clearWorkingContext, readWorkingContext, updateWorkingContext } from "../utils/working-context";
 
 function printContext(values: { track?: string; delivery?: string; version?: string }): void {
@@ -34,7 +35,11 @@ export function registerUseCommand(program: Command): void {
     .argument("<id>", "Track id")
     .action((id: string) => {
       const root = resolveRepoRoot();
-      printContext(updateWorkingContext(root, resolveCoopHome(), { track: id }));
+      const trackId = resolveExistingTrackId(root, id);
+      if (!trackId) {
+        throw new Error(`Unknown track '${id}'. Create it first with \`coop create track --id ${id} --name \"${id}\"\` or use \`unassigned\`.`);
+      }
+      printContext(updateWorkingContext(root, resolveCoopHome(), { track: trackId }));
     });
 
   use
@@ -43,7 +48,11 @@ export function registerUseCommand(program: Command): void {
     .argument("<id>", "Delivery id")
     .action((id: string) => {
       const root = resolveRepoRoot();
-      printContext(updateWorkingContext(root, resolveCoopHome(), { delivery: id }));
+      const deliveryId = resolveExistingDeliveryId(root, id);
+      if (!deliveryId) {
+        throw new Error(`Unknown delivery '${id}'. Create it first with \`coop create delivery --id ${id} --name \"${id}\"\`.`);
+      }
+      printContext(updateWorkingContext(root, resolveCoopHome(), { delivery: deliveryId }));
     });
 
   use

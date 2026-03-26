@@ -20,7 +20,7 @@ import {
 import { executeGitHubPluginAction } from "../integrations/github";
 import { resolveReference } from "./aliases";
 import { coopDir, defaultCoopAuthor, readCoopConfig, resolveRepoRoot, todayIsoDate, resolveCoopHome } from "./repo";
-import { sharedDefault } from "./work-items";
+import { resolveExistingDeliveryId, resolveExistingTrackId, sharedDefault } from "./work-items";
 import { readWorkingContext } from "./working-context";
 
 export type SelectionOptions = {
@@ -58,10 +58,12 @@ function configDefaultVersion(root: string): string | undefined {
 
 export function resolveSelectionOptions(root: string, options: SelectionOptions): SelectionOptions {
   const context = readWorkingContext(root, resolveCoopHome());
+  const track = options.track?.trim() || context.track?.trim() || configDefaultTrack(root);
+  const delivery = options.delivery?.trim() || context.delivery?.trim() || configDefaultDelivery(root);
   return {
     ...options,
-    track: options.track?.trim() || context.track?.trim() || configDefaultTrack(root),
-    delivery: options.delivery?.trim() || context.delivery?.trim() || configDefaultDelivery(root),
+    track: track ? resolveExistingTrackId(root, track) ?? track : undefined,
+    delivery: delivery ? resolveExistingDeliveryId(root, delivery) ?? delivery : undefined,
     version: options.version?.trim() || context.version?.trim() || configDefaultVersion(root),
   };
 }

@@ -35,7 +35,7 @@ export function registerLogTimeCommand(program: Command): void {
         hours,
         options.note?.trim() || undefined,
       );
-      writeTaskEntry(filePath, parsed, task);
+      writeTaskEntry(root, filePath, parsed, task);
       console.log(`Logged ${hours}h ${options.kind} on ${task.id}`);
     });
 }

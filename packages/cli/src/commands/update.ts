@@ -154,13 +154,13 @@ function updateTask(id: string, options: UpdateOptions): void {
   };
 
   next = clearTrackPriorityOverrides(applyTrackPriorityOverrides(next, options.priorityIn), options.clearPriorityIn);
-  validateTaskForWrite(next, filePath);
+  next = validateTaskForWrite(root, next, filePath);
   const nextBody = loadBody(options) ?? parsed.body;
   if (options.dryRun) {
     console.log(renderTaskPreview(next, nextBody).trimEnd());
     return;
   }
-  writeTaskEntry(filePath, parsed, next, nextBody);
+  writeTaskEntry(root, filePath, parsed, next, nextBody);
   console.log(`Updated ${next.id}`);
 }
 
