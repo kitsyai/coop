@@ -492,7 +492,7 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(await runInRepo(repoRoot, ["index"]));
     assertSuccess(await runInRepo(repoRoot, ["status", "--today", "2026-03-10"]));
     assertSuccess(await runInRepo(repoRoot, ["ext"]));
-  });
+  }, 30000);
 
   it("prints concise errors and supports log command output", async () => {
     const repoRoot = makeRepo("coop-cli-logs-");

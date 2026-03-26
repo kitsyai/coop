@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { coopWorkspaceDir, resolveCoopHome, resolveRepoRoot } from "./repo";
+import { coopWorkspaceDir, resolveCoopHome } from "./repo";
 
 export type CliLogEntry = {
   timestamp: string;
@@ -12,18 +12,33 @@ export type CliLogEntry = {
   cwd?: string;
 };
 
-function resolveRepoSafe(start = process.cwd()): string {
-  try {
-    return resolveRepoRoot(start);
-  } catch {
-    return path.resolve(start);
+function resolveWorkspaceRoot(start = process.cwd()): string | null {
+  let current = path.resolve(start);
+  while (true) {
+    const gitDir = path.join(current, ".git");
+    const coopDir = coopWorkspaceDir(current);
+    const workspaceConfig = path.join(coopDir, "config.yml");
+    const projectsDir = path.join(coopDir, "projects");
+
+    if (fs.existsSync(gitDir)) {
+      return current;
+    }
+    if (fs.existsSync(workspaceConfig) || fs.existsSync(projectsDir)) {
+      return current;
+    }
+
+    const parent = path.dirname(current);
+    if (parent === current) {
+      return null;
+    }
+    current = parent;
   }
 }
 
 export function resolveCliLogFile(start = process.cwd()): string {
-  const root = resolveRepoSafe(start);
-  const workspace = coopWorkspaceDir(root);
-  if (fs.existsSync(workspace)) {
+  const root = resolveWorkspaceRoot(start);
+  if (root) {
+    const workspace = coopWorkspaceDir(root);
     return path.join(workspace, "logs", "cli.log");
   }
   return path.join(resolveCoopHome(), "logs", "cli.log");
