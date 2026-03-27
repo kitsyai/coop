@@ -141,7 +141,9 @@ function parseColumns(input: string | undefined): string[] {
 
 function normalizeTaskColumns(value: string | undefined, ready: boolean): TaskColumn[] {
   if (!value?.trim()) {
-    return ready ? ["id", "title", "priority", "status", "assignee", "score"] : ["id", "title", "priority", "status", "assignee"];
+    return ready
+      ? ["id", "title", "priority", "status", "assignee", "track", "score"]
+      : ["id", "title", "priority", "status", "assignee", "track"];
   }
   const raw = parseColumns(value);
   if (raw.length === 1 && raw[0] === "all") {

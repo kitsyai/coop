@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import { coopWorkspaceDir, resolveCoopHome } from "./repo";
@@ -14,16 +15,22 @@ export type CliLogEntry = {
 
 function resolveWorkspaceRoot(start = process.cwd()): string | null {
   let current = path.resolve(start);
+  const configuredCoopHome = path.resolve(resolveCoopHome());
+  const defaultCoopHome = path.resolve(path.join(os.homedir(), ".coop"));
   while (true) {
     const gitDir = path.join(current, ".git");
     const coopDir = coopWorkspaceDir(current);
     const workspaceConfig = path.join(coopDir, "config.yml");
-    const projectsDir = path.join(coopDir, "projects");
 
     if (fs.existsSync(gitDir)) {
       return current;
     }
-    if (fs.existsSync(workspaceConfig) || fs.existsSync(projectsDir)) {
+    const resolvedCoopDir = path.resolve(coopDir);
+    if (
+      resolvedCoopDir !== configuredCoopHome &&
+      resolvedCoopDir !== defaultCoopHome &&
+      fs.existsSync(workspaceConfig)
+    ) {
       return current;
     }
 

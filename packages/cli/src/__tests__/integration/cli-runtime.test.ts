@@ -1064,7 +1064,7 @@ describe.sequential("CLI runtime", () => {
       expect(listScoped.output.indexOf("UX-101")).toBeLessThan(listScoped.output.indexOf("UX-102"));
       expect(listScoped.output).toContain("Very long task title for tr...");
       expect(listScoped.output).not.toContain("Very long task title for truncation coverage in task listings");
-      expect(listScoped.output).not.toContain("Track  ");
+      expect(listScoped.output).toContain("Track");
       expect(listScoped.output).not.toContain("Delivery  ");
 
       const listByDelivery = await runInRepo(repoRoot, ["list", "tasks", "--delivery", "MVP"]);
