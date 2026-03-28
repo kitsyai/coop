@@ -356,6 +356,28 @@ describe("12.4 transition validation", () => {
       ),
     ).toBe(true);
   });
+
+  it("allows in_review -> blocked by default", () => {
+    const task = baseTask({ status: "in_review" });
+    expect(validateTransition(task, "blocked")).toHaveLength(0);
+  });
+
+  it("supports config-defined transition overrides", () => {
+    const task = baseTask({ status: "todo" });
+    expect(
+      validateTransition(task, "done", {
+        config: {
+          version: 2,
+          project: { name: "COOP", id: "coop" },
+          workflow: {
+            task_transitions: {
+              todo: ["done"],
+            },
+          },
+        },
+      }),
+    ).toHaveLength(0);
+  });
 });
 
 describe("validator index", () => {

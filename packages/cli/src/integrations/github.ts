@@ -615,6 +615,7 @@ async function transitionTaskFromGithub(
   const result = transition(parsed.task, "done", {
     actor,
     dependencyStatuses: dependencyStatuses(root, parsed.task.id),
+    config: readCoopConfig(root).raw,
   });
   if (!result.success) {
     throw new Error(result.error ?? `Failed to transition task '${parsed.task.id}' to done.`);

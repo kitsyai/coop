@@ -93,6 +93,28 @@ describe("state transition()", () => {
     expect(result.task.status).toBe("todo");
   });
 
+  it("allows in_review -> blocked by default", () => {
+    const result = transition(task({ status: "in_review" }), "blocked");
+    expect(result.success).toBe(true);
+    expect(result.task.status).toBe("blocked");
+  });
+
+  it("supports config-defined transition overrides", () => {
+    const result = transition(task({ status: "todo" }), "done", {
+      config: {
+        version: 2,
+        project: { name: "COOP", id: "coop" },
+        workflow: {
+          task_transitions: {
+            todo: ["done"],
+          },
+        },
+      },
+    });
+    expect(result.success).toBe(true);
+    expect(result.task.status).toBe("done");
+  });
+
   it("emits task.transitioned event on successful transition when emitter is provided", () => {
     const emitter = new CoopEventEmitter();
     const events: Array<{ from: string; to: string; taskId: string }> = [];

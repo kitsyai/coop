@@ -867,9 +867,48 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(review);
     expect(review.output).toContain("Updated LIFE-101: in_progress -> in_review");
 
-    const complete = await runInRepo(repoRoot, ["complete", "task", "LIFE-101"]);
+    const blockFromReview = await runInRepo(repoRoot, ["block", "task", "LIFE-101"]);
+    assertSuccess(blockFromReview);
+    expect(blockFromReview.output).toContain("Updated LIFE-101: in_review -> blocked");
+
+    const unblockFromReview = await runInRepo(repoRoot, ["unblock", "task", "LIFE-101"]);
+    assertSuccess(unblockFromReview);
+    expect(unblockFromReview.output).toContain("Updated LIFE-101: blocked -> todo");
+
+    const customTransition = await runInRepo(
+      repoRoot,
+      ["config", "workflow.task-transitions.todo", "in_progress,blocked,canceled,done"],
+    );
+    assertSuccess(customTransition);
+    expect(customTransition.output).toContain("workflow.task-transitions.todo=in_progress,blocked,canceled,done");
+
+    const directDone = await runInRepo(repoRoot, ["transition", "task", "LIFE-101", "done"]);
+    assertSuccess(directDone);
+    expect(directDone.output).toContain("Updated LIFE-101: todo -> done");
+
+    assertSuccess(
+      await runInRepo(repoRoot, [
+        "create",
+        "task",
+        "--id",
+        "LIFE-103",
+        "--title",
+        "Lifecycle complete task",
+        "--type",
+        "feature",
+        "--status",
+        "todo",
+        "--track",
+        "backend",
+      ]),
+    );
+    const startComplete = await runInRepo(repoRoot, ["start", "task", "LIFE-103"]);
+    assertSuccess(startComplete);
+    const reviewComplete = await runInRepo(repoRoot, ["review", "task", "LIFE-103"]);
+    assertSuccess(reviewComplete);
+    const complete = await runInRepo(repoRoot, ["complete", "task", "LIFE-103"]);
     assertSuccess(complete);
-    expect(complete.output).toContain("Updated LIFE-101: in_review -> done");
+    expect(complete.output).toContain("Updated LIFE-103: in_review -> done");
 
     assertSuccess(
       await runInRepo(repoRoot, [

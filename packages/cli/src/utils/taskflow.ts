@@ -175,7 +175,8 @@ export async function assignTaskByReference(root: string, id: string, options: A
   }
 
   const user = options.user?.trim() || defaultCoopAuthor(root);
-  const auth = load_auth_config(readCoopConfig(root).raw);
+  const configView = readCoopConfig(root);
+  const auth = load_auth_config(configView.raw);
   const allowed = check_permission(user, "assign_task", { config: auth });
   if (!allowed) {
     if (!options.force) {
@@ -278,7 +279,8 @@ export async function transitionTaskByReference(
     throw new Error(`Task '${reference.id}' not found.`);
   }
   const user = options.user?.trim() || defaultCoopAuthor(root);
-  const auth = load_auth_config(readCoopConfig(root).raw);
+  const configView = readCoopConfig(root);
+  const auth = load_auth_config(configView.raw);
   const allowed = check_permission(user, "transition_task", {
     config: auth,
     taskOwner: existing.assignee ?? null,
@@ -295,6 +297,7 @@ export async function transitionTaskByReference(
   const result = transition(parsed.task, target as (typeof TaskStatus)[keyof typeof TaskStatus], {
     actor: options.actor ?? user,
     dependencyStatuses: dependencyStatusMapForTask(reference.id, graph),
+    config: configView.raw,
   });
 
   if (!result.success) {

@@ -68,6 +68,8 @@ const catalog: AiHelpCatalog = {
     "`coop start task <id>` moves a ready task into `in_progress`.",
     "`coop review task <id>` requires the task to already be `in_progress` and moves it to `in_review`.",
     "`coop complete task <id>` requires the task to already be `in_review` and moves it to `done`.",
+    "`coop block task <id>` is valid from `todo`, `in_progress`, and `in_review` by default.",
+    "Task status transitions can be customized per workspace through `workflow.task_transitions` in COOP config.",
     "Do not call `coop complete task <id>` directly from `in_progress` unless COOP explicitly adds that transition later.",
   ],
   unsupported_command_warnings: [
@@ -111,6 +113,7 @@ const catalog: AiHelpCatalog = {
         { usage: "coop naming token remove proj", purpose: "Delete a custom naming token." },
         { usage: "coop naming token value add proj UX", purpose: "Register an allowed value for a naming token." },
         { usage: "coop naming token value remove proj UX", purpose: "Remove an allowed value from a naming token." },
+        { usage: "coop config workflow.task-transitions.in_review done,todo,blocked", purpose: "Customize allowed task transitions for one source status." },
       ],
     },
     {

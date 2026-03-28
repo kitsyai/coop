@@ -21,6 +21,7 @@ export function renderBasicHelp(): string {
     "- `coop log-time <id> --hours 2 --kind worked`: append time spent",
     "- `coop alias remove <id> <alias>`: remove a shorthand alias from a task or idea",
     "- `coop review task <id>` / `coop complete task <id>`: move work through lifecycle",
+    "- `coop block task <id>` also works from `in_review`; use `coop config workflow.task-transitions.<status> ...` to customize transition rules",
     "- `coop help-ai --initial-prompt --strict --repo C:/path/to/repo --delivery MVP --command coop.cmd`: hand off COOP context to an agent",
     "",
     "Use `coop <command> --help` for detailed flags.",

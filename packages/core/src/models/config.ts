@@ -63,6 +63,9 @@ export interface CoopConfig {
     on_task_transition?: string;
     on_delivery_complete?: string;
   };
+  workflow?: {
+    task_transitions?: Partial<Record<import("./enums").TaskStatus, import("./enums").TaskStatus[]>>;
+  };
   api?: {
     host?: string;
     port?: number;
