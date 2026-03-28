@@ -729,6 +729,14 @@ export function namingTokensForRoot(root: string): NamingTokenRegistry {
   return readCoopConfig(root).idTokens;
 }
 
+export function requiredCustomNamingTokens(root: string, entityType: IdGenerationEntity): string[] {
+  const config = readCoopConfig(root);
+  const template = config.idNamingTemplates[entityType];
+  return extractTemplateTokens(template)
+    .filter((token) => !BUILT_IN_NAMING_TOKENS.has(token))
+    .map((token) => token.toLowerCase());
+}
+
 export function generateStableShortId(
   root: string,
   entityType: Exclude<IdGenerationEntity, "run">,

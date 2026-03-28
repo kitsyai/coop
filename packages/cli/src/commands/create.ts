@@ -23,7 +23,7 @@ import {
 } from "@kitsy/coop-core";
 import { create_provider_idea_decomposer, decompose_idea_to_tasks } from "@kitsy/coop-ai";
 
-import { ask } from "../utils/prompt";
+import { ask, select } from "../utils/prompt";
 import { resolveReference } from "../utils/aliases";
 import { parseIdeaDraftInput, writeIdeaFromDraft } from "../utils/idea-drafts";
 import { applyRefinementDraft, assignCreateProposalIds, ensureValidCreateOnlyDraft, parseTaskDraftOrRefinement, readDraftContent } from "../utils/refinement-drafts";
@@ -38,6 +38,7 @@ import {
   listTrackFiles,
   generateConfiguredId,
   namingTokensForRoot,
+  requiredCustomNamingTokens,
   normalizeEntityId,
   readCoopConfig,
   resolveRepoRoot,
@@ -188,6 +189,35 @@ function assertKnownDynamicFields(root: string, fields: Record<string, string>):
   }
 }
 
+async function collectRequiredNamingFields(
+  root: string,
+  entityType: "task" | "idea" | "track" | "delivery",
+  fields: Record<string, string>,
+): Promise<Record<string, string>> {
+  const next = { ...fields };
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    return next;
+  }
+  const tokens = namingTokensForRoot(root);
+  for (const token of requiredCustomNamingTokens(root, entityType)) {
+    const existing = next[token]?.trim();
+    if (existing) {
+      continue;
+    }
+    const definition = tokens[token];
+    if (definition && definition.values.length > 0) {
+      const choice = await select(
+        `Naming token ${token}`,
+        definition.values.map((value) => ({ label: value, value })),
+      );
+      next[token] = choice;
+      continue;
+    }
+    next[token] = await ask(`Naming token ${token}`);
+  }
+  return next;
+}
+
 type TaskDraft = {
   title: string;
   type: Task["type"];
@@ -271,7 +301,7 @@ export function registerCreateCommand(program: Command): void {
       const root = resolveRepoRoot();
       const coop = ensureCoopInitialized(root);
       const interactive = Boolean(options.interactive);
-      const dynamicFields = extractDynamicTokenFlags(
+      let dynamicFields = extractDynamicTokenFlags(
         ["create", "task"],
         [
           "id",
@@ -294,6 +324,7 @@ export function registerCreateCommand(program: Command): void {
         ],
       );
       assertKnownDynamicFields(root, dynamicFields);
+      dynamicFields = await collectRequiredNamingFields(root, "task", dynamicFields);
 
       if (options.fromFile?.trim() || options.stdin) {
         if (
@@ -553,11 +584,12 @@ export function registerCreateCommand(program: Command): void {
       const root = resolveRepoRoot();
       const coop = ensureCoopInitialized(root);
       const interactive = Boolean(options.interactive);
-      const dynamicFields = extractDynamicTokenFlags(
+      let dynamicFields = extractDynamicTokenFlags(
         ["create", "idea"],
         ["id", "title", "author", "source", "status", "tags", "body", "from-file", "stdin", "interactive"],
       );
       assertKnownDynamicFields(root, dynamicFields);
+      dynamicFields = await collectRequiredNamingFields(root, "idea", dynamicFields);
 
       if (options.fromFile?.trim() || options.stdin) {
         if (
@@ -649,11 +681,12 @@ export function registerCreateCommand(program: Command): void {
       const root = resolveRepoRoot();
       const coop = ensureCoopInitialized(root);
       const interactive = Boolean(options.interactive);
-      const dynamicFields = extractDynamicTokenFlags(
+      let dynamicFields = extractDynamicTokenFlags(
         ["create", "track"],
         ["id", "name", "profiles", "max-wip", "allowed-types", "interactive"],
       );
       assertKnownDynamicFields(root, dynamicFields);
+      dynamicFields = await collectRequiredNamingFields(root, "track", dynamicFields);
 
       const name = options.name?.trim() || nameArg?.trim() || (await ask("Track name"));
       if (!name) throw new Error("Track name is required.");
@@ -743,7 +776,7 @@ export function registerCreateCommand(program: Command): void {
       const root = resolveRepoRoot();
       const coop = ensureCoopInitialized(root);
       const interactive = Boolean(options.interactive);
-      const dynamicFields = extractDynamicTokenFlags(
+      let dynamicFields = extractDynamicTokenFlags(
         ["create", "delivery"],
         [
           "id",
@@ -762,6 +795,7 @@ export function registerCreateCommand(program: Command): void {
         ],
       );
       assertKnownDynamicFields(root, dynamicFields);
+      dynamicFields = await collectRequiredNamingFields(root, "delivery", dynamicFields);
       const user = options.user?.trim() || defaultCoopAuthor(root);
       const config = readCoopConfig(root);
       const auth = load_auth_config(config.raw);
