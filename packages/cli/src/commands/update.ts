@@ -37,8 +37,10 @@ type UpdateOptions = {
   plannedHours?: string;
   bodyFile?: string;
   bodyStdin?: boolean;
+  acceptanceSet?: string[];
   acceptanceAdd?: string[];
   acceptanceRemove?: string[];
+  testsSet?: string[];
   testsAdd?: string[];
   testsRemove?: string[];
   addLinkedTask?: string[];
@@ -63,6 +65,14 @@ function removeValues(source: string[] | undefined, values: string[] | undefined
 
 function addValues(source: string[] | undefined, values: string[] | undefined): string[] | undefined {
   const next = unique([...(source ?? []), ...(values ?? [])]);
+  return next.length > 0 ? next : undefined;
+}
+
+function setValues(values: string[] | undefined): string[] | undefined {
+  if (!values || values.length === 0) {
+    return undefined;
+  }
+  const next = unique(values);
   return next.length > 0 ? next : undefined;
 }
 
@@ -149,8 +159,14 @@ function updateTask(id: string, options: UpdateOptions): void {
     tags: addValues(removeValues(next.tags, options.removeTag), options.addTag),
     fix_versions: addValues(removeValues(next.fix_versions, options.removeFixVersion), options.addFixVersion),
     released_in: addValues(removeValues(next.released_in, options.removeReleasedIn), options.addReleasedIn),
-    acceptance: addValues(removeValues(next.acceptance, options.acceptanceRemove), options.acceptanceAdd),
-    tests_required: addValues(removeValues(next.tests_required, options.testsRemove), options.testsAdd),
+    acceptance:
+      options.acceptanceSet && options.acceptanceSet.length > 0
+        ? setValues(options.acceptanceSet)
+        : addValues(removeValues(next.acceptance, options.acceptanceRemove), options.acceptanceAdd),
+    tests_required:
+      options.testsSet && options.testsSet.length > 0
+        ? setValues(options.testsSet)
+        : addValues(removeValues(next.tests_required, options.testsRemove), options.testsAdd),
   };
 
   next = clearTrackPriorityOverrides(applyTrackPriorityOverrides(next, options.priorityIn), options.clearPriorityIn);
@@ -214,8 +230,10 @@ export function registerUpdateCommand(program: Command): void {
     .option("--remove-fix-version <v>", "", collect, [])
     .option("--add-released-in <v>", "", collect, [])
     .option("--remove-released-in <v>", "", collect, [])
+    .option("--acceptance-set <text>", "Replace the full acceptance list; repeat the flag to set multiple entries", collect, [])
     .option("--acceptance-add <text>", "", collect, [])
     .option("--acceptance-remove <text>", "", collect, [])
+    .option("--tests-set <text>", "Replace the full tests_required list; repeat the flag to set multiple entries", collect, [])
     .option("--tests-add <text>", "", collect, [])
     .option("--tests-remove <text>", "", collect, [])
     .option("--add-linked-task <id>", "", collect, [])

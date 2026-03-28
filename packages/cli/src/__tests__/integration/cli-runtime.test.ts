@@ -1106,6 +1106,28 @@ describe.sequential("CLI runtime", () => {
       assertSuccess(afterDryRun);
       expect(afterDryRun.output).toContain("Priority: p2");
 
+      const acceptanceSet = await runInRepo(repoRoot, [
+        "update",
+        "UX-101",
+        "--acceptance-set",
+        "Route list includes /a, /b, and /c",
+        "--acceptance-set",
+        "Rollback path documented",
+        "--tests-set",
+        "Contract fixture test",
+        "--tests-set",
+        "Integration smoke",
+      ]);
+      assertSuccess(acceptanceSet);
+      const afterAcceptanceSet = await runInRepo(repoRoot, ["show", "UX-101"]);
+      assertSuccess(afterAcceptanceSet);
+      expect(afterAcceptanceSet.output).toContain("Route list includes /a, /b, and /c");
+      expect(afterAcceptanceSet.output).toContain("Rollback path documented");
+      expect(afterAcceptanceSet.output).toContain("Contract fixture test");
+      expect(afterAcceptanceSet.output).toContain("Integration smoke");
+      expect(afterAcceptanceSet.output).not.toContain("Login works");
+      expect(afterAcceptanceSet.output).not.toContain("Auth smoke test");
+
       const invalidTrack = await runInRepo(repoRoot, ["create", "task", "--id", "UX-199", "--title", "Bad track", "--track", "missing-track"]);
       expect(invalidTrack.code).toBe(1);
       expect(invalidTrack.output).toContain("Unknown track 'missing-track'");
