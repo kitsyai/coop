@@ -93,7 +93,14 @@ function writeIdNamingValue(root: string, value: string): void {
     typeof next.id === "object" && next.id !== null
       ? ({ ...(next.id as Record<string, unknown>) } as Record<string, unknown>)
       : {};
-  idRaw.naming = nextValue;
+  const namingRaw =
+    typeof idRaw.naming === "object" && idRaw.naming !== null
+      ? ({ ...(idRaw.naming as Record<string, unknown>) } as Record<string, unknown>)
+      : typeof idRaw.naming === "string"
+        ? { task: idRaw.naming, idea: idRaw.naming }
+        : {};
+  namingRaw.task = nextValue;
+  idRaw.naming = namingRaw;
   next.id = idRaw;
   writeCoopConfig(root, next);
 }

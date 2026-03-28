@@ -6,7 +6,7 @@ import type { Command } from "commander";
 
 import { resolveReference } from "../utils/aliases";
 import { ensureCoopInitialized, resolveCoopHome, resolveRepoRoot } from "../utils/repo";
-import { loadTaskEntry, resolveDeliveryEntry, taskEffectivePriority } from "../utils/work-items";
+import { loadTaskEntry, loadTrackEntries, resolveDeliveryEntry, resolveExistingTrackId, taskEffectivePriority } from "../utils/work-items";
 import { readWorkingContext } from "../utils/working-context";
 
 type ShowOptions = {
@@ -97,6 +97,7 @@ function showTask(taskId: string, options: ShowOptions = {}): void {
   if (options.compact) {
     const compactLines = [
       `Task: ${task.id}`,
+      `Short ID: ${task.short_id ?? "-"}`,
       `Title: ${task.title}`,
       `Status: ${task.status}`,
       `Priority: ${task.priority ?? "-"}`,
@@ -115,6 +116,7 @@ function showTask(taskId: string, options: ShowOptions = {}): void {
 
   const lines = [
     `Task: ${task.id}`,
+    `Short ID: ${task.short_id ?? "-"}`,
     `Title: ${task.title}`,
     `Status: ${task.status}`,
     `Type: ${task.type}`,
@@ -193,6 +195,7 @@ function showIdea(ideaId: string, options: ShowOptions = {}): void {
     console.log(
       [
         `Idea: ${idea.id}`,
+        `Short ID: ${idea.short_id ?? "-"}`,
         `Title: ${idea.title}`,
         `Status: ${idea.status}`,
         `Tags: ${stringify(idea.tags)}`,
@@ -205,6 +208,7 @@ function showIdea(ideaId: string, options: ShowOptions = {}): void {
 
   const lines = [
     `Idea: ${idea.id}`,
+    `Short ID: ${idea.short_id ?? "-"}`,
     `Title: ${idea.title}`,
     `Status: ${idea.status}`,
     `Author: ${idea.author}`,
@@ -229,6 +233,7 @@ function showDelivery(ref: string, options: ShowOptions = {}): void {
     console.log(
       [
         `Delivery: ${delivery.id}`,
+        `Short ID: ${delivery.short_id ?? "-"}`,
         `Name: ${delivery.name}`,
         `Status: ${delivery.status}`,
         `Target Date: ${delivery.target_date ?? "-"}`,
@@ -240,6 +245,7 @@ function showDelivery(ref: string, options: ShowOptions = {}): void {
   }
   const lines = [
     `Delivery: ${delivery.id}`,
+    `Short ID: ${delivery.short_id ?? "-"}`,
     `Name: ${delivery.name}`,
     `Status: ${delivery.status}`,
     `Target Date: ${delivery.target_date ?? "-"}`,
@@ -256,6 +262,29 @@ function showDelivery(ref: string, options: ShowOptions = {}): void {
   console.log(lines.join("\n"));
 }
 
+function showTrack(ref: string, options: ShowOptions = {}): void {
+  const root = resolveRepoRoot();
+  const resolvedId = resolveExistingTrackId(root, ref);
+  if (!resolvedId) {
+    throw new Error(`Track '${ref}' not found.`);
+  }
+  const entry = loadTrackEntries(root).find((candidate) => candidate.track.id === resolvedId);
+  if (!entry) {
+    throw new Error(`Track '${ref}' not found.`);
+  }
+  const track = entry.track;
+  const base = [
+    `Track: ${track.id}`,
+    `Short ID: ${track.short_id ?? "-"}`,
+    `Name: ${track.name}`,
+    `Profiles: ${(track.capacity_profiles ?? []).join(", ") || "-"}`,
+    `Max WIP: ${track.constraints?.max_concurrent_tasks ?? "-"}`,
+    `Allowed Types: ${(track.constraints?.allowed_types ?? []).join(", ") || "-"}`,
+    `File: ${path.relative(root, entry.filePath)}`,
+  ];
+  console.log((options.compact ? base.filter((line) => !line.startsWith("Allowed Types")) : base).join("\n"));
+}
+
 function showByReference(ref: string, options: ShowOptions = {}): void {
   const root = resolveRepoRoot();
   try {
@@ -267,7 +296,11 @@ function showByReference(ref: string, options: ShowOptions = {}): void {
     showIdea(ref, options);
     return;
   } catch {
-    showDelivery(ref, options);
+    try {
+      showDelivery(ref, options);
+    } catch {
+      showTrack(ref, options);
+    }
   }
 }
 
@@ -300,6 +333,15 @@ export function registerShowCommand(program: Command): void {
     .option("--compact", "Show a smaller summary view")
     .action((id: string, options: ShowOptions) => {
       showIdea(id, options);
+    });
+
+  show
+    .command("track")
+    .description("Show track details")
+    .argument("<id>", "Track id, short id, or unique name")
+    .option("--compact", "Show a smaller summary view")
+    .action((id: string, options: ShowOptions) => {
+      showTrack(id, options);
     });
 
   show

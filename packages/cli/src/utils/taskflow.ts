@@ -94,6 +94,7 @@ export function selectTopReadyTask(root = resolveRepoRoot(), options: SelectionO
 export function formatSelectedTask(entry: ScoredTask, selection: SelectionOptions = {}): string {
   const lines = [
     `Selected task: ${entry.task.id}`,
+    `Short ID: ${entry.task.short_id ?? "-"}`,
     `Title: ${entry.task.title}`,
     `Priority: ${selection.track && entry.task.priority_context?.[selection.track] ? `${entry.task.priority ?? "-"} -> ${entry.task.priority_context[selection.track]}` : entry.task.priority ?? "-"}`,
     `Track: ${entry.task.track ?? "-"}`,

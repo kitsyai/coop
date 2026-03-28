@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { runCli } from "../../index";
 import { resolveCliLogFile } from "../../utils/logger";
+import { parseTaskFile, parseYamlFile } from "@kitsy/coop-core";
 
 type CliResult = {
   code: number;
@@ -714,7 +715,7 @@ describe.sequential("CLI runtime", () => {
     const nextTask = await runInRepo(repoRoot, ["next", "task"]);
     assertSuccess(nextTask);
     expect(nextTask.output).toContain("Selected task: FLOW-101");
-    expect(nextTask.output).toContain("Track: BACKEND");
+    expect(nextTask.output).toContain("Track: backend");
     expect(nextTask.output).toContain("Top task selected first");
 
     const picked = await runInRepo(repoRoot, ["pick", "task", "--claim", "--actor", "dev1", "--user", "lead-user"]);
@@ -749,7 +750,7 @@ describe.sequential("CLI runtime", () => {
     expect(text.output).toContain("coop refine task PM-101");
     expect(text.output).toContain("coop-mcp --repo C:/path/to/repo");
     expect(text.output).toContain("coop create task --title \"Lock auth contract\" --track MVP --delivery MVP");
-    expect(text.output).toContain("coop create track --id mvp --name MVP");
+    expect(text.output).toContain("coop create track MVP");
     expect(text.output).toContain("coop update PM-101 --track MVP --delivery MVP");
     expect(text.output).toContain("coop list tracks");
     expect(text.output).toContain("coop list deliveries");
@@ -1005,8 +1006,8 @@ describe.sequential("CLI runtime", () => {
       const contextShown = await runInRepo(repoRoot, ["use", "show"]);
       assertSuccess(contextShown);
       expect(contextShown.output).toContain("Working Context:");
-      expect(contextShown.output).toContain("- Track: MVP");
-      expect(contextShown.output).toContain("- Delivery: MVP");
+      expect(contextShown.output).toContain("- Track: mvp");
+      expect(contextShown.output).toContain("- Delivery: mvp");
       expect(contextShown.output).toContain("- Version: v2");
 
       assertSuccess(
@@ -1036,7 +1037,7 @@ describe.sequential("CLI runtime", () => {
       const shownTask = await runInRepo(repoRoot, ["show", "UX-101"]);
       assertSuccess(shownTask);
       expect(shownTask.output).toContain("Effective Priority: p0");
-      expect(shownTask.output).toContain("Delivery Tracks: MVP");
+      expect(shownTask.output).toContain("Delivery Tracks: mvp");
       expect(shownTask.output).toContain("Fix Versions: v2");
       expect(shownTask.output).toContain("Story Points: 3");
       expect(shownTask.output).toContain("Needs security pass");
@@ -1044,7 +1045,7 @@ describe.sequential("CLI runtime", () => {
 
       const shownDelivery = await runInRepo(repoRoot, ["show", "MVP"]);
       assertSuccess(shownDelivery);
-      expect(shownDelivery.output).toContain("Delivery: MVP");
+      expect(shownDelivery.output).toContain("Delivery: mvp");
 
       const nextTask = await runInRepo(repoRoot, ["next", "task"]);
       assertSuccess(nextTask);
@@ -1085,8 +1086,8 @@ describe.sequential("CLI runtime", () => {
       assertSuccess(await runInRepo(repoRoot, ["promote", "task", "UX-102"]));
       const promoted = await runInRepo(repoRoot, ["show", "task", "UX-102"]);
       assertSuccess(promoted);
-      expect(promoted.output).toContain("Delivery Tracks: MVP");
-      expect(promoted.output).toContain("\"MVP\": \"p0\"");
+      expect(promoted.output).toContain("Delivery Tracks: mvp");
+      expect(promoted.output).toContain("\"mvp\": \"p0\"");
       expect(promoted.output).toContain("Fix Versions: v2");
 
       const listScoped = await runInRepo(repoRoot, ["list", "tasks", "--track", "mvp", "--delivery", "MVP"]);
@@ -1106,8 +1107,8 @@ describe.sequential("CLI runtime", () => {
 
       const listTracks = await runInRepo(repoRoot, ["list", "tracks"]);
       assertSuccess(listTracks);
-      expect(listTracks.output).toContain("PLANNED-INFRA");
-      expect(listTracks.output).toContain("MVP");
+      expect(listTracks.output).toContain("planned-infra");
+      expect(listTracks.output).toContain("mvp");
 
       const listByPriority = await runInRepo(repoRoot, ["list", "tasks", "--track", "mvp", "--sort", "priority"]);
       assertSuccess(listByPriority);
@@ -1139,9 +1140,9 @@ describe.sequential("CLI runtime", () => {
       assertSuccess(current);
       expect(current.output).toContain("Project:");
       expect(current.output).toContain("Working Context:");
-      expect(current.output).toContain("- Track: MVP");
+      expect(current.output).toContain("- Track: mvp");
       expect(current.output).toContain("Next Ready:");
-      expect(current.output).toContain("Selection scope: delivery 'MVP'");
+      expect(current.output).toContain("Selection scope: delivery 'mvp'");
       expect(current.output).toContain("Why selected:");
 
       const savedPromptPath = path.join(repoRoot, "ux-101-prompt.md");
@@ -1157,16 +1158,16 @@ describe.sequential("CLI runtime", () => {
 
       const verboseList = await runInRepo(repoRoot, ["--verbose", "list", "tasks", "--ready"]);
       assertSuccess(verboseList);
-      expect(verboseList.output).toContain("[COOP][context] track=MVP");
-      expect(verboseList.output).toContain("[COOP][context] delivery=MVP");
+      expect(verboseList.output).toContain("[COOP][context] track=mvp");
+      expect(verboseList.output).toContain("[COOP][context] delivery=mvp");
 
       const planDefaultDelivery = await runInRepo(repoRoot, ["plan", "delivery"]);
       assertSuccess(planDefaultDelivery);
-      expect(planDefaultDelivery.output).toContain("Delivery Feasibility: MVP (MVP)");
+      expect(planDefaultDelivery.output).toContain("Delivery Feasibility: MVP (mvp)");
 
       const timelineDefaultDelivery = await runInRepo(repoRoot, ["view", "timeline"]);
       assertSuccess(timelineDefaultDelivery);
-      expect(timelineDefaultDelivery.output).toContain("Timeline: MVP (MVP)");
+      expect(timelineDefaultDelivery.output).toContain("Timeline: MVP (mvp)");
     } finally {
       if (previousHome === undefined) {
         delete process.env.COOP_HOME;
@@ -1174,6 +1175,85 @@ describe.sequential("CLI runtime", () => {
         process.env.COOP_HOME = previousHome;
       }
     }
+  });
+
+  it("supports per-entity naming, custom tokens, and short-id resolution", async () => {
+    const repoRoot = makeRepo("coop-cli-naming-v2-");
+    tempRoots.push(repoRoot);
+
+    assertSuccess(await runInRepo(repoRoot, ["init"]));
+
+    assertSuccess(await runInRepo(repoRoot, ["naming", "token", "create", "proj"]));
+    assertSuccess(await runInRepo(repoRoot, ["naming", "token", "value", "add", "proj", "UX"]));
+    assertSuccess(await runInRepo(repoRoot, ["naming", "token", "create", "feat"]));
+    assertSuccess(await runInRepo(repoRoot, ["naming", "token", "value", "add", "feat", "AUTH"]));
+    assertSuccess(await runInRepo(repoRoot, ["naming", "set", "task", "<PROJ>-<FEAT>-<SEQ>"]));
+
+    const namingOverview = await runInRepo(repoRoot, ["naming"]);
+    assertSuccess(namingOverview);
+    expect(namingOverview.output).toContain("- task: <PROJ>-<FEAT>-<SEQ>");
+    expect(namingOverview.output).toContain("- track: <NAME_SLUG>");
+    expect(namingOverview.output).toContain("- delivery: <NAME_SLUG>");
+    expect(namingOverview.output).toContain("<PROJ>: UX");
+    expect(namingOverview.output).toContain("<FEAT>: AUTH");
+
+    const preview = await runInRepo(repoRoot, ["naming", "preview", "UX Auth journey", "--entity", "task", "--proj", "UX", "--feat", "AUTH"]);
+    assertSuccess(preview);
+    expect(preview.output).toContain("UX-AUTH-1");
+
+    assertSuccess(await runInRepo(repoRoot, ["create", "track", "MVP"]));
+    assertSuccess(await runInRepo(repoRoot, ["create", "task", "Auth journey", "--proj", "UX", "--feat", "AUTH", "--track", "MVP"]));
+    assertSuccess(await runInRepo(repoRoot, ["create", "task", "Explicit ID wins", "--id", "UX-AUTH-EXPLICIT", "--track", "mvp"]));
+    assertSuccess(await runInRepo(repoRoot, ["create", "delivery", "MVP", "--scope", "UX-AUTH-1,UX-AUTH-EXPLICIT"]));
+
+    const mvpTrackPath = path.join(coopProjectDir(repoRoot), "tracks", "mvp.yml");
+    expect(fs.existsSync(mvpTrackPath)).toBe(true);
+    const mvpTrack = parseYamlFile<Record<string, unknown>>(mvpTrackPath);
+    expect(mvpTrack.id).toBe("mvp");
+    expect(typeof mvpTrack.short_id).toBe("string");
+
+    const firstTaskPath = path.join(coopProjectDir(repoRoot), "tasks", "UX-AUTH-1.md");
+    expect(fs.existsSync(firstTaskPath)).toBe(true);
+    const firstTask = parseTaskFile(firstTaskPath).task;
+    expect(firstTask.id).toBe("UX-AUTH-1");
+    expect(firstTask.track).toBe("mvp");
+    expect(typeof firstTask.short_id).toBe("string");
+    expect(firstTask.short_id?.length).toBeGreaterThanOrEqual(12);
+
+    const explicitTaskPath = path.join(coopProjectDir(repoRoot), "tasks", "UX-AUTH-EXPLICIT.md");
+    expect(fs.existsSync(explicitTaskPath)).toBe(true);
+    const explicitTask = parseTaskFile(explicitTaskPath).task;
+    expect(explicitTask.id).toBe("UX-AUTH-EXPLICIT");
+    expect(typeof explicitTask.short_id).toBe("string");
+
+    const showByShort = await runInRepo(repoRoot, ["show", firstTask.short_id!]);
+    assertSuccess(showByShort);
+    expect(showByShort.output).toContain("Task: UX-AUTH-1");
+    expect(showByShort.output).toContain(`Short ID: ${firstTask.short_id}`);
+
+    const showTrackByName = await runInRepo(repoRoot, ["show", "track", "MVP"]);
+    assertSuccess(showTrackByName);
+    expect(showTrackByName.output).toContain("Track: mvp");
+    expect(showTrackByName.output).toContain("Name: MVP");
+
+    const showDeliveryByName = await runInRepo(repoRoot, ["show", "delivery", "MVP"]);
+    assertSuccess(showDeliveryByName);
+    expect(showDeliveryByName.output).toContain("Delivery: mvp");
+    expect(showDeliveryByName.output).toContain("Name: MVP");
+
+    const listTasks = await runInRepo(repoRoot, ["list", "tasks", "--columns", "short,id,title,track"]);
+    assertSuccess(listTasks);
+    expect(listTasks.output).toContain("Short");
+    expect(listTasks.output).toContain(firstTask.short_id!);
+    expect(listTasks.output).toContain("mvp");
+
+    const badToken = await runInRepo(repoRoot, ["create", "task", "Bad token task", "--proj", "BAD", "--feat", "AUTH"]);
+    expect(badToken.code).toBe(1);
+    expect(badToken.output).toContain("Invalid value 'BAD' for naming token 'proj'");
+
+    const unknownToken = await runInRepo(repoRoot, ["create", "task", "Unknown token task", "--area", "WEB"]);
+    expect(unknownToken.code).toBe(1);
+    expect(unknownToken.output).toContain("Unknown naming token 'area'");
   });
 
   it("enforces advisory authorization on transitions and delivery commit", async () => {

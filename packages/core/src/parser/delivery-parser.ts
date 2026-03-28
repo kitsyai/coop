@@ -34,6 +34,7 @@ function parseDeliveryFromRaw(raw: Record<string, unknown>, source: string): Del
 
   return {
     id,
+    short_id: typeof raw.short_id === "string" && raw.short_id.trim() ? raw.short_id.trim() : undefined,
     name,
     status: status as Delivery["status"],
     target_date: typeof raw.target_date === "string" ? raw.target_date : null,

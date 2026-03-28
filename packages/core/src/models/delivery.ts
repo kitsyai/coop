@@ -26,6 +26,7 @@ export interface DeliveryGovernance {
 
 export interface Delivery {
   id: string;
+  short_id?: string;
   name: string;
   status: DeliveryStatus;
   target_date: string | null;

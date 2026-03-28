@@ -42,6 +42,7 @@ function parseIdeaFromRaw(raw: Record<string, unknown>, source: string): Idea {
 
   return {
     id,
+    short_id: typeof raw.short_id === "string" && raw.short_id.trim() ? raw.short_id.trim() : undefined,
     title,
     created,
     aliases: asStringArray(raw.aliases),

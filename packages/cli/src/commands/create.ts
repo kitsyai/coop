@@ -10,7 +10,9 @@ import {
   TaskType,
   check_permission,
   load_auth_config,
+  parseDeliveryFile,
   parseTaskFile,
+  parseYamlFile,
   writeYamlFile,
   stringifyFrontmatter,
   writeTask,
@@ -28,11 +30,15 @@ import { applyRefinementDraft, assignCreateProposalIds, ensureValidCreateOnlyDra
 import {
   ensureCoopInitialized,
   defaultCoopAuthor,
+  extractDynamicTokenFlags,
+  generateStableShortId,
   listDeliveryFiles,
   listIdeaFiles,
   listTaskFiles,
   listTrackFiles,
   generateConfiguredId,
+  namingTokensForRoot,
+  normalizeEntityId,
   readCoopConfig,
   resolveRepoRoot,
   todayIsoDate,
@@ -128,6 +134,39 @@ function unique(values: string[]): string[] {
   return Array.from(new Set(values));
 }
 
+function taskShortIds(root: string): string[] {
+  return listTaskFiles(root)
+    .map((filePath) => parseTaskFile(filePath).task.short_id?.trim().toLowerCase())
+    .filter((value): value is string => Boolean(value));
+}
+
+function ideaShortIds(root: string): string[] {
+  return listIdeaFiles(root)
+    .map((filePath) => parseIdeaFile(filePath).idea.short_id?.trim().toLowerCase())
+    .filter((value): value is string => Boolean(value));
+}
+
+function trackShortIds(root: string): string[] {
+  return listTrackFiles(root)
+    .map((filePath) => parseYamlFile<Track>(filePath).short_id?.trim().toLowerCase())
+    .filter((value): value is string => Boolean(value));
+}
+
+function deliveryShortIds(root: string): string[] {
+  return listDeliveryFiles(root)
+    .map((filePath) => parseDeliveryFile(filePath).delivery.short_id?.trim().toLowerCase())
+    .filter((value): value is string => Boolean(value));
+}
+
+function assertKnownDynamicFields(root: string, fields: Record<string, string>): void {
+  const tokens = namingTokensForRoot(root);
+  for (const key of Object.keys(fields)) {
+    if (!tokens[key]) {
+      throw new Error(`Unknown naming token '${key}'. Define it first with \`coop naming token create ${key}\`.`);
+    }
+  }
+}
+
 type TaskDraft = {
   title: string;
   type: Task["type"];
@@ -187,6 +226,8 @@ export function registerCreateCommand(program: Command): void {
   create
     .command("task")
     .description("Create a task")
+    .allowUnknownOption()
+    .allowExcessArguments()
     .argument("[title]", "Task title")
     .option("--id <id>", "Task id")
     .option("--from <idea>", "Create task(s) from an idea id/alias")
@@ -209,6 +250,29 @@ export function registerCreateCommand(program: Command): void {
       const root = resolveRepoRoot();
       const coop = ensureCoopInitialized(root);
       const interactive = Boolean(options.interactive);
+      const dynamicFields = extractDynamicTokenFlags(
+        ["create", "task"],
+        [
+          "id",
+          "from",
+          "title",
+          "type",
+          "status",
+          "track",
+          "delivery",
+          "priority",
+          "body",
+          "acceptance",
+          "tests-required",
+          "authority-ref",
+          "derived-ref",
+          "from-file",
+          "stdin",
+          "interactive",
+          "ai",
+        ],
+      );
+      assertKnownDynamicFields(root, dynamicFields);
 
       if (options.fromFile?.trim() || options.stdin) {
         if (
@@ -374,28 +438,33 @@ export function registerCreateCommand(program: Command): void {
 
       const existingIds = listTaskFiles(root).map((filePath) => path.basename(filePath, ".md"));
       const createdIds: string[] = [];
+      const existingShortIds = taskShortIds(root);
+      const createdShortIds: string[] = [];
 
       for (let index = 0; index < drafts.length; index += 1) {
         const draft = drafts[index];
         if (!draft) continue;
 
         const id =
-          options.id?.trim()?.toUpperCase() ||
+          (options.id?.trim() ? normalizeEntityId("task", options.id) : undefined) ||
           generateConfiguredId(root, [...existingIds, ...createdIds], {
             entityType: "task",
             title: draft.title,
             taskType: draft.type,
             track: draft.track,
             status: draft.status,
+            name: draft.title,
             fields: {
               track: draft.track,
               type: draft.type,
               feature: draft.track || draft.type,
+              ...dynamicFields,
             },
           });
 
         const task: Task = {
           id,
+          short_id: generateStableShortId(root, "task", id, [...existingShortIds, ...createdShortIds]),
           title: draft.title,
           type: draft.type,
           status: draft.status,
@@ -425,6 +494,9 @@ export function registerCreateCommand(program: Command): void {
         });
 
         createdIds.push(id);
+        if (normalizedTask.short_id) {
+          createdShortIds.push(normalizedTask.short_id);
+        }
         console.log(`Created task: ${path.relative(root, filePath)}`);
       }
 
@@ -443,6 +515,8 @@ export function registerCreateCommand(program: Command): void {
   create
     .command("idea")
     .description("Create an idea")
+    .allowUnknownOption()
+    .allowExcessArguments()
     .argument("[title]", "Idea title")
     .option("--id <id>", "Idea id")
     .option("--title <title>", "Idea title")
@@ -458,6 +532,11 @@ export function registerCreateCommand(program: Command): void {
       const root = resolveRepoRoot();
       const coop = ensureCoopInitialized(root);
       const interactive = Boolean(options.interactive);
+      const dynamicFields = extractDynamicTokenFlags(
+        ["create", "idea"],
+        ["id", "title", "author", "source", "status", "tags", "body", "from-file", "stdin", "interactive"],
+      );
+      assertKnownDynamicFields(root, dynamicFields);
 
       if (options.fromFile?.trim() || options.stdin) {
         if (
@@ -497,19 +576,23 @@ export function registerCreateCommand(program: Command): void {
       const body = options.body ?? (interactive ? await ask("Idea body (optional)", "") : "");
       const existingIds = listIdeaFiles(root).map((filePath) => path.basename(filePath, ".md"));
       const id =
-        options.id?.trim()?.toUpperCase() ||
+        (options.id?.trim() ? normalizeEntityId("idea", options.id) : undefined) ||
         generateConfiguredId(root, existingIds, {
           entityType: "idea",
           title,
+          name: title,
           status,
           fields: {
             source,
             author,
+            ...dynamicFields,
           },
         });
+      const shortId = generateStableShortId(root, "idea", id, ideaShortIds(root));
 
       const frontmatter = {
         id,
+        short_id: shortId,
         title,
         created: todayIsoDate(),
         aliases: [],
@@ -532,6 +615,8 @@ export function registerCreateCommand(program: Command): void {
   create
     .command("track")
     .description("Create a track")
+    .allowUnknownOption()
+    .allowExcessArguments()
     .argument("[name]", "Track name")
     .option("--id <id>", "Track id")
     .option("--name <name>", "Track name")
@@ -543,6 +628,11 @@ export function registerCreateCommand(program: Command): void {
       const root = resolveRepoRoot();
       const coop = ensureCoopInitialized(root);
       const interactive = Boolean(options.interactive);
+      const dynamicFields = extractDynamicTokenFlags(
+        ["create", "track"],
+        ["id", "name", "profiles", "max-wip", "allowed-types", "interactive"],
+      );
+      assertKnownDynamicFields(root, dynamicFields);
 
       const name = options.name?.trim() || nameArg?.trim() || (await ask("Track name"));
       if (!name) throw new Error("Track name is required.");
@@ -578,25 +668,22 @@ export function registerCreateCommand(program: Command): void {
       }
 
       const existingIds = listTrackFiles(root).map((filePath) => path.basename(filePath).replace(/\.(yml|yaml)$/i, ""));
-      const config = readCoopConfig(root);
-      const idPrefixesRaw =
-        typeof config.raw.id_prefixes === "object" && config.raw.id_prefixes !== null
-          ? (config.raw.id_prefixes as Record<string, unknown>)
-          : {};
-      const prefix = typeof idPrefixesRaw.track === "string" ? idPrefixesRaw.track : "TRK";
       const id =
-        options.id?.trim()?.toUpperCase() ||
+        (options.id?.trim() ? normalizeEntityId("track", options.id) : undefined) ||
         generateConfiguredId(root, existingIds, {
           entityType: "track",
-          prefix,
           title: name,
+          name,
           fields: {
             name,
+            ...dynamicFields,
           },
         });
+      const shortId = generateStableShortId(root, "track", id, trackShortIds(root));
 
       const payload: Track = {
         id,
+        short_id: shortId,
         name,
         capacity_profiles: capacityProfiles,
         constraints: {
@@ -613,6 +700,8 @@ export function registerCreateCommand(program: Command): void {
   create
     .command("delivery")
     .description("Create a delivery")
+    .allowUnknownOption()
+    .allowExcessArguments()
     .argument("[name]", "Delivery name")
     .option("--id <id>", "Delivery id")
     .option("--name <name>", "Delivery name")
@@ -631,6 +720,25 @@ export function registerCreateCommand(program: Command): void {
       const root = resolveRepoRoot();
       const coop = ensureCoopInitialized(root);
       const interactive = Boolean(options.interactive);
+      const dynamicFields = extractDynamicTokenFlags(
+        ["create", "delivery"],
+        [
+          "id",
+          "name",
+          "status",
+          "commit",
+          "target-date",
+          "budget-hours",
+          "budget-cost",
+          "profiles",
+          "scope",
+          "exclude",
+          "user",
+          "force",
+          "interactive",
+        ],
+      );
+      assertKnownDynamicFields(root, dynamicFields);
       const user = options.user?.trim() || defaultCoopAuthor(root);
       const config = readCoopConfig(root);
       const auth = load_auth_config(config.raw);
@@ -732,27 +840,23 @@ export function registerCreateCommand(program: Command): void {
         }
       }
 
-      const existingIds = listDeliveryFiles(root).map((filePath) =>
-        path.basename(filePath).replace(/\.(yml|yaml|md)$/i, ""),
-      );
-      const idPrefixesRaw =
-        typeof config.raw.id_prefixes === "object" && config.raw.id_prefixes !== null
-          ? (config.raw.id_prefixes as Record<string, unknown>)
-          : {};
-      const prefix = typeof idPrefixesRaw.delivery === "string" ? idPrefixesRaw.delivery : "DEL";
+      const existingIds = listDeliveryFiles(root).map((filePath) => path.basename(filePath).replace(/\.(yml|yaml|md)$/i, ""));
       const id =
-        options.id?.trim()?.toUpperCase() ||
+        (options.id?.trim() ? normalizeEntityId("delivery", options.id) : undefined) ||
         generateConfiguredId(root, existingIds, {
           entityType: "delivery",
-          prefix,
           title: name,
+          name,
           fields: {
             status,
+            ...dynamicFields,
           },
         });
+      const shortId = generateStableShortId(root, "delivery", id, deliveryShortIds(root));
 
       const payload: Delivery = {
         id,
+        short_id: shortId,
         name,
         status: status as Delivery["status"],
         target_date: targetDate,

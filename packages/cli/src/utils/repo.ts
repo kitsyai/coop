@@ -22,9 +22,13 @@ import type { Task } from "@kitsy/coop-core";
 
 export type IndexDataFormat = "yaml" | "json";
 export type IdGenerationEntity = "task" | "idea" | "track" | "delivery" | "run";
+export type NamingEntity = IdGenerationEntity;
+export type NamingTemplates = Record<NamingEntity, string>;
+export type NamingTokenRegistry = Record<string, { values: string[] }>;
 export type IdGenerationContext = {
   entityType: IdGenerationEntity;
   title?: string;
+  name?: string;
   taskType?: string;
   track?: string;
   status?: string;
@@ -38,6 +42,8 @@ export type CoopConfigView = {
   taskPrefix: string;
   indexDataFormat: IndexDataFormat;
   idNamingTemplate: string;
+  idNamingTemplates: NamingTemplates;
+  idTokens: NamingTokenRegistry;
   idSeqPadding: number;
   artifactsDir: string;
   projectName: string;
@@ -59,7 +65,31 @@ export type CoopProjectView = CoopProjectRef;
 export const DEFAULT_ID_NAMING_TEMPLATE = "<TYPE>-<TITLE16>-<SEQ>";
 export const DEFAULT_ARTIFACTS_DIR = "docs";
 export const DEFAULT_TITLE_TOKEN_LENGTH = 16;
+export const DEFAULT_NAMING_TEMPLATES: NamingTemplates = {
+  task: DEFAULT_ID_NAMING_TEMPLATE,
+  idea: DEFAULT_ID_NAMING_TEMPLATE,
+  track: "<NAME_SLUG>",
+  delivery: "<NAME_SLUG>",
+  run: "<TYPE>-<YYMMDD>-<RAND>",
+};
 const SEMANTIC_WORD_MAX = 4;
+const BUILT_IN_NAMING_TOKENS = new Set([
+  "TYPE",
+  "ENTITY",
+  "TITLE",
+  "TITLE16",
+  "TITLE24",
+  "TRACK",
+  "STATUS",
+  "TASK_TYPE",
+  "PREFIX",
+  "USER",
+  "YYMMDD",
+  "RAND",
+  "SEQ",
+  "NAME",
+  "NAME_SLUG",
+]);
 const SEMANTIC_STOP_WORDS = new Set([
   "A",
   "AN",
@@ -173,6 +203,8 @@ export function readCoopConfig(root: string, projectId = resolveRequestedProject
       taskPrefix: "PM",
       indexDataFormat: "yaml",
       idNamingTemplate: DEFAULT_ID_NAMING_TEMPLATE,
+      idNamingTemplates: { ...DEFAULT_NAMING_TEMPLATES },
+      idTokens: {},
       idSeqPadding: 0,
       artifactsDir: DEFAULT_ARTIFACTS_DIR,
       projectName: repoName || "COOP Workspace",
@@ -206,12 +238,10 @@ export function readCoopConfig(root: string, projectId = resolveRequestedProject
   const indexDataRaw = indexRaw.data;
   const indexDataFormat = indexDataRaw === "json" ? "json" : "yaml";
 
+  const idNamingTemplates = readNamingTemplates(config);
+  const idNamingTemplate = idNamingTemplates.task;
+  const idTokens = readNamingTokens(config);
   const idRaw = typeof config.id === "object" && config.id !== null ? (config.id as Record<string, unknown>) : {};
-  const idNamingTemplateRaw = idRaw.naming;
-  const idNamingTemplate =
-    typeof idNamingTemplateRaw === "string" && idNamingTemplateRaw.trim().length > 0
-      ? idNamingTemplateRaw.trim()
-      : DEFAULT_ID_NAMING_TEMPLATE;
   const idSeqPaddingRaw = idRaw.seq_padding;
   const idSeqPadding = Number.isInteger(idSeqPaddingRaw) && Number(idSeqPaddingRaw) >= 0 ? Number(idSeqPaddingRaw) : 0;
   const artifactsRaw =
@@ -227,6 +257,8 @@ export function readCoopConfig(root: string, projectId = resolveRequestedProject
     taskPrefix,
     indexDataFormat,
     idNamingTemplate,
+    idNamingTemplates,
+    idTokens,
     idSeqPadding,
     artifactsDir,
     projectName: projectName || "COOP Workspace",
@@ -250,6 +282,99 @@ function sanitizeIdentityPart(value: string, fallback: string): string {
     .replace(/^-+|-+$/g, "")
     .replace(/-+/g, "-");
   return normalized || fallback;
+}
+
+function slugifyLower(value: string, fallback = "item"): string {
+  const normalized = value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .replace(/-+/g, "-");
+  return normalized || fallback;
+}
+
+export function normalizeNamingTokenName(value: string): string {
+  const normalized = value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .replace(/_+/g, "_");
+  if (!normalized) {
+    throw new Error("Naming token names must contain letters, numbers, or underscores.");
+  }
+  return normalized;
+}
+
+export function normalizeNamingTokenValue(value: string): string {
+  const normalized = value
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .replace(/_+/g, "_");
+  if (!normalized) {
+    throw new Error("Naming token values must contain letters or numbers.");
+  }
+  return normalized;
+}
+
+function readNamingTemplates(rawConfig: Record<string, unknown>): NamingTemplates {
+  const idRaw = typeof rawConfig.id === "object" && rawConfig.id !== null ? (rawConfig.id as Record<string, unknown>) : {};
+  const namingRaw = idRaw.naming;
+  if (typeof namingRaw === "string" && namingRaw.trim().length > 0) {
+    return {
+      ...DEFAULT_NAMING_TEMPLATES,
+      task: namingRaw.trim(),
+      idea: namingRaw.trim(),
+    };
+  }
+
+  const namingRecord = typeof namingRaw === "object" && namingRaw !== null ? (namingRaw as Record<string, unknown>) : {};
+  return {
+    task:
+      typeof namingRecord.task === "string" && namingRecord.task.trim().length > 0
+        ? namingRecord.task.trim()
+        : DEFAULT_NAMING_TEMPLATES.task,
+    idea:
+      typeof namingRecord.idea === "string" && namingRecord.idea.trim().length > 0
+        ? namingRecord.idea.trim()
+        : DEFAULT_NAMING_TEMPLATES.idea,
+    track:
+      typeof namingRecord.track === "string" && namingRecord.track.trim().length > 0
+        ? namingRecord.track.trim()
+        : DEFAULT_NAMING_TEMPLATES.track,
+    delivery:
+      typeof namingRecord.delivery === "string" && namingRecord.delivery.trim().length > 0
+        ? namingRecord.delivery.trim()
+        : DEFAULT_NAMING_TEMPLATES.delivery,
+    run:
+      typeof namingRecord.run === "string" && namingRecord.run.trim().length > 0
+        ? namingRecord.run.trim()
+        : DEFAULT_NAMING_TEMPLATES.run,
+  };
+}
+
+function readNamingTokens(rawConfig: Record<string, unknown>): NamingTokenRegistry {
+  const idRaw = typeof rawConfig.id === "object" && rawConfig.id !== null ? (rawConfig.id as Record<string, unknown>) : {};
+  const tokensRaw = typeof idRaw.tokens === "object" && idRaw.tokens !== null ? (idRaw.tokens as Record<string, unknown>) : {};
+  const tokens: NamingTokenRegistry = {};
+  for (const [rawName, rawValue] of Object.entries(tokensRaw)) {
+    const name = normalizeNamingTokenName(rawName);
+    const valuesRecord = typeof rawValue === "object" && rawValue !== null ? (rawValue as Record<string, unknown>) : {};
+    const values = Array.isArray(valuesRecord.values)
+      ? Array.from(
+          new Set(
+            valuesRecord.values
+              .filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0)
+              .map((entry) => normalizeNamingTokenValue(entry)),
+          ),
+        ).sort((a, b) => a.localeCompare(b))
+      : [];
+    tokens[name] = { values };
+  }
+  return tokens;
 }
 
 export function repoDisplayName(root: string): string {
@@ -394,6 +519,23 @@ function sanitizeTemplateValue(input: string, fallback = "X"): string {
   return normalized || fallback;
 }
 
+function normalizeEntityIdValue(entityType: IdGenerationEntity, input: string, fallback = "COOP-ID"): string {
+  if (entityType === "track" || entityType === "delivery") {
+    return slugifyLower(input, slugifyLower(fallback, "item"));
+  }
+  return sanitizeTemplateValue(input, fallback);
+}
+
+function extractTemplateTokens(template: string): string[] {
+  return Array.from(
+    new Set(
+      Array.from(template.matchAll(/<([^>]+)>/g))
+        .map((match) => match[1]?.trim().toUpperCase())
+        .filter((token): token is string => Boolean(token)),
+    ),
+  );
+}
+
 function sanitizeSemanticWord(input: string): string {
   return input
     .toUpperCase()
@@ -462,8 +604,8 @@ export function namingTokenExamples(title = "Natural-language COOP command recom
 }
 
 function sequenceForPattern(existingIds: string[], prefix: string, suffix: string): number {
-  const escapedPrefix = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const escapedSuffix = suffix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapedPrefix = prefix.toUpperCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapedSuffix = suffix.toUpperCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const regex = new RegExp(`^${escapedPrefix}(\\d+)${escapedSuffix}$`);
   let max = 0;
   for (const id of existingIds) {
@@ -495,6 +637,7 @@ function buildIdContext(
   const track = context.track?.trim() || "";
   const status = context.status?.trim() || "";
   const title = context.title?.trim() || "";
+  const name = context.name?.trim() || context.title?.trim() || "";
   const prefix = context.prefix?.trim() || (context.entityType === "idea" ? config.ideaPrefix : config.taskPrefix);
   const actor = inferActor(root);
 
@@ -510,14 +653,27 @@ function buildIdContext(
     STATUS: sanitizeTemplateValue(status || "TODO", "TODO"),
     TASK_TYPE: sanitizeTemplateValue(taskType || "FEATURE", "FEATURE"),
     PREFIX: sanitizeTemplateValue(prefix, "COOP"),
+    NAME: name || "item",
+    NAME_SLUG: slugifyLower(name || "item"),
     RAND: randomToken(),
   };
 
   for (const [key, value] of Object.entries(fields)) {
     if (!value || !value.trim()) continue;
-    const upper = key.toUpperCase();
+    const tokenName = normalizeNamingTokenName(key);
+    const upper = tokenName.toUpperCase();
     if (Object.prototype.hasOwnProperty.call(map, upper)) continue;
-    map[upper] = sanitizeTemplateValue(value);
+    const tokenConfig = config.idTokens[tokenName];
+    if (!tokenConfig) {
+      continue;
+    }
+    const normalizedValue = normalizeNamingTokenValue(value);
+    if (tokenConfig.values.length > 0 && !tokenConfig.values.includes(normalizedValue)) {
+      throw new Error(
+        `Invalid value '${value}' for naming token '${tokenName}'. Allowed values: ${tokenConfig.values.join(", ")}.`,
+      );
+    }
+    map[upper] = normalizedValue;
   }
 
   return map;
@@ -538,21 +694,105 @@ function replaceTemplateToken(token: string, contextMap: Record<string, string>)
   if (upper === "TASK_TYPE") return contextMap.TASK_TYPE;
   if (upper === "STATUS") return contextMap.STATUS;
   if (upper === "PREFIX") return contextMap.PREFIX;
+  if (upper === "NAME") return contextMap.NAME;
+  if (upper === "NAME_SLUG") return contextMap.NAME_SLUG;
 
   const dynamic = contextMap[upper];
   if (dynamic) return dynamic;
   return sanitizeTemplateValue(upper);
 }
 
-function renderNamingTemplate(template: string, contextMap: Record<string, string>): string {
+function renderNamingTemplate(template: string, contextMap: Record<string, string>, entityType: IdGenerationEntity): string {
   const normalizedTemplate = template.trim().length > 0 ? template : DEFAULT_ID_NAMING_TEMPLATE;
   const replaced = normalizedTemplate.replace(/<([^>]+)>/g, (_, token: string) => replaceTemplateToken(token, contextMap));
-  return sanitizeTemplateValue(replaced, "COOP-ID");
+  return normalizeEntityIdValue(entityType, replaced, "COOP-ID");
 }
 
 export function defaultCoopAuthor(root: string): string {
   const actor = inferActor(root);
   return actor.trim() || "unknown";
+}
+
+export function normalizeEntityId(entityType: IdGenerationEntity, value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    throw new Error(`Invalid ${entityType} id. Provide a non-empty value.`);
+  }
+  return normalizeEntityIdValue(entityType, trimmed, entityType);
+}
+
+export function namingTemplatesForRoot(root: string): NamingTemplates {
+  return readCoopConfig(root).idNamingTemplates;
+}
+
+export function namingTokensForRoot(root: string): NamingTokenRegistry {
+  return readCoopConfig(root).idTokens;
+}
+
+export function generateStableShortId(
+  root: string,
+  entityType: Exclude<IdGenerationEntity, "run">,
+  primaryId: string,
+  existingShortIds: string[] = [],
+): string {
+  const config = readCoopConfig(root);
+  const digest = crypto
+    .createHash("sha256")
+    .update(`${config.projectId}:${entityType}:${primaryId}`)
+    .digest("hex")
+    .toLowerCase();
+  const existing = new Set(existingShortIds.map((value) => value.toLowerCase()));
+  for (let width = 12; width <= digest.length; width += 2) {
+    const candidate = digest.slice(0, width);
+    if (!existing.has(candidate)) {
+      return candidate;
+    }
+  }
+  throw new Error(`Unable to generate a unique short id for ${entityType} '${primaryId}'.`);
+}
+
+export function extractDynamicTokenFlags(
+  commandPath: string[],
+  knownValueOptions: string[],
+  knownBooleanOptions: string[] = [],
+  argv: string[] = process.argv.slice(2),
+): Record<string, string> {
+  const start = argv.findIndex((_, index) => commandPath.every((segment, offset) => argv[index + offset] === segment));
+  if (start < 0) {
+    return {};
+  }
+  const result: Record<string, string> = {};
+  const valueOptions = new Set(knownValueOptions);
+  const booleanOptions = new Set(knownBooleanOptions);
+  for (let index = start + commandPath.length; index < argv.length; index += 1) {
+    const token = argv[index] ?? "";
+    if (!token.startsWith("--")) {
+      continue;
+    }
+    const [rawName, inlineValue] = token.slice(2).split("=", 2);
+    const name = rawName.trim();
+    if (!name) {
+      continue;
+    }
+    if (valueOptions.has(name)) {
+      if (inlineValue === undefined) {
+        index += 1;
+      }
+      continue;
+    }
+    if (booleanOptions.has(name) || name.startsWith("no-")) {
+      continue;
+    }
+    const value = inlineValue ?? argv[index + 1];
+    if (!value || value.startsWith("-")) {
+      throw new Error(`Dynamic naming flag '--${name}' requires a value.`);
+    }
+    result[name] = value;
+    if (inlineValue === undefined) {
+      index += 1;
+    }
+  }
+  return result;
 }
 
 export function nextDistributedId(prefix: string, existingIds: string[], root = process.cwd()): string {
@@ -573,43 +813,63 @@ export function nextDistributedId(prefix: string, existingIds: string[], root = 
 
 export function previewNamingTemplate(template: string, context: IdGenerationContext, root = process.cwd()): string {
   const config = readCoopConfig(root);
+  const usedTemplate = template.trim().length > 0 ? template : config.idNamingTemplates[context.entityType];
+  const referencedTokens = extractTemplateTokens(usedTemplate);
+  for (const token of referencedTokens) {
+    if (!BUILT_IN_NAMING_TOKENS.has(token) && !config.idTokens[token.toLowerCase()]) {
+      throw new Error(`Naming template references unknown token <${token}>.`);
+    }
+  }
   const contextMap = buildIdContext(root, config, context);
-  const rendered = renderNamingTemplate(template, {
+  const rendered = renderNamingTemplate(usedTemplate, {
     ...contextMap,
     RAND: "AB12CD34",
     YYMMDD: "260320",
     USER: "PKVSI",
-  });
+  }, context.entityType);
   return rendered.replace(SEQ_MARKER, "1");
 }
 
 export function generateConfiguredId(root: string, existingIds: string[], context: IdGenerationContext): string {
   const config = readCoopConfig(root);
+  const template = config.idNamingTemplates[context.entityType];
+  const referencedTokens = extractTemplateTokens(template);
+  for (const token of referencedTokens) {
+    if (BUILT_IN_NAMING_TOKENS.has(token)) {
+      continue;
+    }
+    if (!config.idTokens[token.toLowerCase()]) {
+      throw new Error(`Naming template references unknown token <${token}>.`);
+    }
+    if (!context.fields || !Object.keys(context.fields).some((key) => normalizeNamingTokenName(key) === token.toLowerCase())) {
+      throw new Error(`Naming template requires token <${token}>. Pass --${token.toLowerCase()} <value>.`);
+    }
+  }
   const contextMap = buildIdContext(root, config, context);
   const existing = existingIds.map((id) => id.toUpperCase());
 
   for (let attempt = 0; attempt < 32; attempt += 1) {
-  const rendered = renderNamingTemplate(config.idNamingTemplate, {
+    const rendered = renderNamingTemplate(template, {
       ...contextMap,
       RAND: randomToken(),
-    });
+    }, context.entityType);
     const seqMarker = SEQ_MARKER;
-    const upperRendered = rendered.toUpperCase();
+    const normalizedRendered = context.entityType === "track" || context.entityType === "delivery" ? rendered : rendered.toUpperCase();
 
-    if (!upperRendered.includes(seqMarker)) {
-      if (!existing.includes(upperRendered)) {
-        return upperRendered;
+    if (!normalizedRendered.includes(seqMarker)) {
+      if (!existing.includes(normalizedRendered.toUpperCase())) {
+        return normalizedRendered;
       }
       continue;
     }
 
-    const [prefix, suffix] = upperRendered.split(seqMarker);
+    const [prefix, suffix] = normalizedRendered.split(seqMarker);
     const nextSeq = sequenceForPattern(existing, prefix ?? "", suffix ?? "");
     const seq = padSequence(nextSeq, config.idSeqPadding);
     const candidate = `${prefix ?? ""}${seq}${suffix ?? ""}`
       .replace(/-+/g, "-")
       .replace(/^-+|-+$/g, "");
-    if (!existing.includes(candidate)) {
+    if (!existing.includes(candidate.toUpperCase())) {
       return candidate;
     }
   }

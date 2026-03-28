@@ -6,6 +6,7 @@ import { stringifyFrontmatter } from "./frontmatter";
 
 const TASK_FIELD_ORDER = [
   "id",
+  "short_id",
   "title",
   "type",
   "status",

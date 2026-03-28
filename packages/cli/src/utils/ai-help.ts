@@ -41,6 +41,7 @@ const catalog: AiHelpCatalog = {
     "Use `coop project show` first to confirm the active workspace and project.",
     "Use `coop use show` to inspect the current user-local working defaults for track, delivery, and version.",
     "Before assigning `track` or `delivery` values to tasks, inspect or create named entities with `coop list tracks`, `coop list deliveries`, `coop create track`, and `coop create delivery`.",
+    "Track and delivery references accept exact ids, stable short ids, and unique case-insensitive names.",
     "Use `coop graph next --delivery <delivery>` or `coop next task` to choose work. Do not reprioritize outside COOP unless the user explicitly overrides it.",
     "Commands resolve selection scope from: explicit CLI arg, then `coop use` working context, then shared project defaults.",
     "Use `--track` for the workstream lens (home track or delivery_tracks). Use `--delivery` for release/scope membership.",
@@ -101,8 +102,11 @@ const catalog: AiHelpCatalog = {
         { usage: "coop list tracks", purpose: "List valid named tracks before assigning or updating task track values." },
         { usage: "coop list deliveries", purpose: "List valid named deliveries before assigning or updating task delivery values." },
         { usage: "coop current", purpose: "Show the active project, working context, my active tasks, and the next ready task." },
-        { usage: "coop naming", purpose: "Explain the current naming template, tokens, and examples." },
-        { usage: "coop naming preview \"Natural-language COOP command recommender\"", purpose: "Preview a semantic ID before creating an item." },
+        { usage: "coop naming", purpose: "Explain the effective per-entity naming rules, custom tokens, and examples." },
+        { usage: "coop naming preview \"Natural-language COOP command recommender\" --entity task", purpose: "Preview the generated ID before creating an item." },
+        { usage: "coop naming set task <TYPE>-<TITLE16>-<SEQ>", purpose: "Set one entity's naming template without editing config by hand." },
+        { usage: "coop naming token create proj", purpose: "Create a custom naming token." },
+        { usage: "coop naming token value add proj UX", purpose: "Register an allowed value for a naming token." },
       ],
     },
     {
@@ -113,8 +117,10 @@ const catalog: AiHelpCatalog = {
         { usage: "coop create idea --from-file idea-draft.yml", purpose: "Ingest a structured idea draft file." },
         { usage: "cat idea.md | coop create idea --stdin", purpose: "Ingest an idea draft from stdin." },
         { usage: "coop create task \"Implement webhook pipeline\"", purpose: "Create a task with defaults." },
+        { usage: "coop create task \"UX: Auth user journey\" --id UX-AUTH-1", purpose: "Create a task with an explicit primary ID." },
+        { usage: "coop create task \"UX: Auth user journey\" --proj UX --feat AUTH", purpose: "Create a task using configured naming tokens." },
         { usage: "coop create task --title \"Lock auth contract\" --track MVP --delivery MVP", purpose: "Create a task directly inside a track and delivery scope." },
-        { usage: "coop create track --id mvp --name MVP", purpose: "Create a named track before tasks refer to it." },
+        { usage: "coop create track MVP", purpose: "Create a named track with slug-style default ID." },
         {
           usage:
             "coop create task --title \"Lock auth contract\" --acceptance \"Contract approved,Client mapping documented\" --tests-required \"Contract fixture test\" --authority-ref docs/webapp-mvp-plan.md#auth",
@@ -273,9 +279,10 @@ function renderTopicPayload(topic: HelpTopic): Record<string, unknown> {
   return {
     topic,
     naming_guidance: [
-      "Use `coop naming` to inspect the current naming template and token behavior.",
-      "Use `coop naming preview \"<title>\"` before creating a new idea, task, or delivery if predictable IDs matter.",
-      "Use `coop config id.naming ...` to override the default semantic naming template.",
+      "Use `coop naming` to inspect per-entity templates, custom tokens, and examples.",
+      "Use `coop naming preview \"<title>\" --entity <entity>` before creating a new item if predictable IDs matter.",
+      "Use `coop naming set <entity> <template>` to update one entity's naming rule.",
+      "Use `coop naming token create <token>` and `coop naming token value add <token> <value>` before passing custom token flags like `--proj UX`.",
     ],
   };
 }

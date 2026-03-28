@@ -2,6 +2,7 @@ import type { TaskType } from "./enums";
 
 export interface Track {
   id: string;
+  short_id?: string;
   name: string;
   capacity_profiles: string[];
   constraints?: {

@@ -10,11 +10,26 @@ export interface CoopConfig {
   id_prefixes?: {
     idea?: string;
     task?: string;
+    track?: string;
     delivery?: string;
     run?: string;
   };
   id?: {
-    naming?: string;
+    naming?:
+      | string
+      | {
+          task?: string;
+          idea?: string;
+          track?: string;
+          delivery?: string;
+          run?: string;
+        };
+    tokens?: Record<
+      string,
+      {
+        values?: string[];
+      }
+    >;
     seq_padding?: number;
   };
   defaults?: {

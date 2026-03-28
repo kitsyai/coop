@@ -12,6 +12,7 @@ import type {
 
 export interface TaskCore {
   id: string;
+  short_id?: string;
   title: string;
   type: TaskType;
   status: TaskStatus;

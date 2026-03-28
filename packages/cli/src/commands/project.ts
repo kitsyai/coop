@@ -60,7 +60,13 @@ id_prefixes:
   run: "RUN"
 
 id:
-  naming: ${JSON.stringify(namingTemplate)}
+  naming:
+    task: ${JSON.stringify(namingTemplate)}
+    idea: ${JSON.stringify(namingTemplate)}
+    track: "<NAME_SLUG>"
+    delivery: "<NAME_SLUG>"
+    run: "<TYPE>-<YYMMDD>-<RAND>"
+  tokens: {}
   seq_padding: 0
 
 defaults:

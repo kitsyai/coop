@@ -4,7 +4,7 @@ import path from "node:path";
 import { parseIdeaFile, parseTaskFile, parseYamlFile, stringifyFrontmatter, writeTask, writeYamlFile } from "@kitsy/coop-core";
 import type { Idea, Task } from "@kitsy/coop-core";
 
-import { ensureCoopInitialized, listIdeaFiles, listTaskFiles, readCoopConfig } from "./repo";
+import { ensureCoopInitialized, generateStableShortId, listIdeaFiles, listTaskFiles, readCoopConfig } from "./repo";
 
 export type AliasEntityType = "task" | "idea";
 
@@ -12,6 +12,7 @@ export type AliasTarget = {
   id: string;
   type: AliasEntityType;
   file: string;
+  short_id?: string;
 };
 
 export type AliasRow = {
@@ -25,7 +26,8 @@ type AliasIndexFile = {
   version: 1;
   generated_at: string;
   aliases: Record<string, AliasTarget>;
-  items: Record<string, { type: AliasEntityType; aliases: string[]; file: string }>;
+  short_ids: Record<string, AliasTarget>;
+  items: Record<string, { type: AliasEntityType; aliases: string[]; file: string; short_id?: string }>;
 };
 
 const ALIAS_PATTERN = /^[A-Z0-9]+(?:[.-][A-Z0-9]+)*$/;
@@ -79,6 +81,10 @@ function parseAliases(raw: Record<string, unknown>, source: string): string[] {
   }
   aliases.sort((a, b) => a.localeCompare(b));
   return aliases;
+}
+
+function parseShortId(raw: Record<string, unknown>): string | undefined {
+  return typeof raw.short_id === "string" && raw.short_id.trim().length > 0 ? raw.short_id.trim().toLowerCase() : undefined;
 }
 
 function wildcardToRegex(pattern: string): RegExp {
@@ -143,35 +149,71 @@ export function rebuildAliasIndex(root: string): AliasIndexFile {
 
   const items: AliasIndexFile["items"] = {};
   const aliases: AliasIndexFile["aliases"] = {};
+  const shortIds: AliasIndexFile["short_ids"] = {};
   const ids = new Set<string>();
 
   const taskFiles = listTaskFiles(root);
+  const usedTaskShortIds = taskFiles
+    .map((filePath) => parseTaskFile(filePath))
+    .map((parsed) => parsed.task.short_id?.trim().toLowerCase())
+    .filter((value): value is string => Boolean(value));
   for (const filePath of taskFiles) {
     const parsed = parseTaskFile(filePath);
     const id = parsed.task.id.toUpperCase();
     const source = path.relative(root, filePath);
+    const shortId = parsed.task.short_id?.trim()
+      ? parsed.task.short_id.trim().toLowerCase()
+      : generateStableShortId(root, "task", parsed.task.id, usedTaskShortIds);
+    if (!parsed.task.short_id?.trim()) {
+      usedTaskShortIds.push(shortId);
+      const nextRaw = { ...parsed.raw, short_id: shortId };
+      const nextTask = { ...parsed.task, short_id: shortId } as Task;
+      writeTask(nextTask, { body: parsed.body, raw: nextRaw, filePath });
+    }
     ids.add(id);
     items[id] = {
       type: "task",
       aliases: parseAliases(parsed.raw, source),
       file: toPosixPath(path.relative(root, filePath)),
+      short_id: shortId,
     };
   }
 
   const ideaFiles = listIdeaFiles(root);
+  const usedIdeaShortIds = ideaFiles
+    .map((filePath) => parseIdeaFile(filePath))
+    .map((parsed) => parsed.idea.short_id?.trim().toLowerCase())
+    .filter((value): value is string => Boolean(value));
   for (const filePath of ideaFiles) {
     const parsed = parseIdeaFile(filePath);
     const id = parsed.idea.id.toUpperCase();
     const source = path.relative(root, filePath);
+    const shortId = parsed.idea.short_id?.trim()
+      ? parsed.idea.short_id.trim().toLowerCase()
+      : generateStableShortId(root, "idea", parsed.idea.id, usedIdeaShortIds);
+    if (!parsed.idea.short_id?.trim()) {
+      usedIdeaShortIds.push(shortId);
+      const nextRaw = { ...parsed.raw, short_id: shortId };
+      const output = stringifyFrontmatter(nextRaw, parsed.body);
+      fs.writeFileSync(filePath, output, "utf8");
+    }
     ids.add(id);
     items[id] = {
       type: "idea",
       aliases: parseAliases(parsed.raw, source),
       file: toPosixPath(path.relative(root, filePath)),
+      short_id: shortId,
     };
   }
 
   for (const [id, item] of Object.entries(items)) {
+    if (item.short_id) {
+      const existingShort = shortIds[item.short_id];
+      if (existingShort && existingShort.id !== id) {
+        throw new Error(`Short id '${item.short_id}' is already mapped to '${existingShort.id}'.`);
+      }
+      shortIds[item.short_id] = { id, type: item.type, file: item.file, short_id: item.short_id };
+    }
     for (const alias of item.aliases) {
       if (ids.has(alias)) {
         throw new Error(`Alias '${alias}' conflicts with existing item id '${alias}'.`);
@@ -188,6 +230,7 @@ export function rebuildAliasIndex(root: string): AliasIndexFile {
     version: 1,
     generated_at: new Date().toISOString(),
     aliases,
+    short_ids: shortIds,
     items,
   };
   writeIndexFile(root, data);
@@ -202,7 +245,7 @@ function loadAliasIndex(root: string): AliasIndexFile {
   }
 
   const parsed = readIndexFile(root, aliasIndexPath);
-  if (!parsed || typeof parsed !== "object" || !parsed.aliases || !parsed.items) {
+  if (!parsed || typeof parsed !== "object" || !parsed.aliases || !parsed.items || !parsed.short_ids) {
     return rebuildAliasIndex(root);
   }
   return parsed;
@@ -217,6 +260,30 @@ export function resolveReference(root: string, idOrAlias: string, expectedType?:
       throw new Error(`'${idOrAlias}' resolves to ${item.type} '${idCandidate}', expected ${expectedType}.`);
     }
     return { id: idCandidate, type: item.type, file: item.file };
+  }
+
+  const shortCandidate = idOrAlias.trim().toLowerCase();
+  const shortMatch = index.short_ids[shortCandidate];
+  if (shortMatch) {
+    if (expectedType && shortMatch.type !== expectedType) {
+      throw new Error(`'${idOrAlias}' resolves to ${shortMatch.type} '${shortMatch.id}', expected ${expectedType}.`);
+    }
+    return shortMatch;
+  }
+  if (shortCandidate.length >= 6) {
+    const prefixMatches = Object.entries(index.short_ids)
+      .filter(([shortId]) => shortId.startsWith(shortCandidate))
+      .map(([, target]) => target);
+    if (prefixMatches.length === 1) {
+      const match = prefixMatches[0]!;
+      if (expectedType && match.type !== expectedType) {
+        throw new Error(`'${idOrAlias}' resolves to ${match.type} '${match.id}', expected ${expectedType}.`);
+      }
+      return match;
+    }
+    if (prefixMatches.length > 1) {
+      throw new Error(`Ambiguous short id '${idOrAlias}'. Candidates: ${prefixMatches.map((entry) => entry.id).join(", ")}.`);
+    }
   }
 
   const alias = normalizeAlias(idOrAlias);
