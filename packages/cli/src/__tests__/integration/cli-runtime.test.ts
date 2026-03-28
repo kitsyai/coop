@@ -931,6 +931,15 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(block);
     expect(block.output).toContain("Updated LIFE-102: todo -> blocked");
 
+    const resume = await runInRepo(repoRoot, ["start", "task", "LIFE-102"]);
+    assertSuccess(resume);
+    expect(resume.output).toContain("Updated LIFE-102: blocked -> in_progress");
+    expect(resume.output).not.toContain("Auto-hop path:");
+
+    const blockAgain = await runInRepo(repoRoot, ["block", "task", "LIFE-102"]);
+    assertSuccess(blockAgain);
+    expect(blockAgain.output).toContain("Updated LIFE-102: in_progress -> blocked");
+
     const unblock = await runInRepo(repoRoot, ["unblock", "task", "LIFE-102"]);
     assertSuccess(unblock);
     expect(unblock.output).toContain("Updated LIFE-102: blocked -> todo");
@@ -942,6 +951,67 @@ describe.sequential("CLI runtime", () => {
     const reopen = await runInRepo(repoRoot, ["reopen", "task", "LIFE-102"]);
     assertSuccess(reopen);
     expect(reopen.output).toContain("Updated LIFE-102: canceled -> todo");
+
+    const workflowShow = await runInRepo(repoRoot, ["workflow", "transitions", "show", "blocked"]);
+    assertSuccess(workflowShow);
+    expect(workflowShow.output).toContain("blocked: todo, in_progress, canceled");
+
+    const workflowRemove = await runInRepo(repoRoot, ["workflow", "transitions", "remove", "done", "blocked"]);
+    assertSuccess(workflowRemove);
+    expect(workflowRemove.output).toContain("done: todo, canceled");
+
+    const workflowAdd = await runInRepo(repoRoot, ["workflow", "transitions", "add", "done", "blocked"]);
+    assertSuccess(workflowAdd);
+    expect(workflowAdd.output).toContain("done: todo, canceled, blocked");
+
+    const deadEnd = await runInRepo(repoRoot, ["workflow", "transitions", "set", "blocked", ""]);
+    expect(deadEnd.code).toBe(1);
+    expect(deadEnd.output).toContain("Task status 'blocked' cannot have zero outbound transitions.");
+
+    const workflowSetDone = await runInRepo(repoRoot, ["workflow", "transitions", "set", "done", "todo,canceled"]);
+    assertSuccess(workflowSetDone);
+    expect(workflowSetDone.output).toContain("done: todo, canceled");
+    const workflowSetCanceled = await runInRepo(repoRoot, ["workflow", "transitions", "set", "canceled", "todo"]);
+    assertSuccess(workflowSetCanceled);
+    expect(workflowSetCanceled.output).toContain("canceled: todo");
+
+    assertSuccess(
+      await runInRepo(repoRoot, [
+        "create",
+        "task",
+        "--id",
+        "LIFE-104",
+        "--title",
+        "Done task with recovery block",
+        "--type",
+        "feature",
+        "--status",
+        "done",
+        "--track",
+        "backend",
+      ]),
+    );
+    const autoHopBlock = await runInRepo(repoRoot, ["block", "task", "LIFE-104"]);
+    assertSuccess(autoHopBlock);
+    expect(autoHopBlock.output).toContain("Updated LIFE-104: done -> blocked");
+    expect(autoHopBlock.output).toContain("Auto-hop path: done -> todo -> blocked");
+    expect(autoHopBlock.output).toContain("Transition audit:");
+    const auditDir = path.join(coopProjectDir(repoRoot), "audits", "transitions", "LIFE-104");
+    const auditFiles = fs.readdirSync(auditDir).filter((entry) => entry.endsWith(".yml"));
+    expect(auditFiles.length).toBe(1);
+    const auditRaw = fs.readFileSync(path.join(auditDir, auditFiles[0]!), "utf8");
+    expect(auditRaw).toContain("requested_command: block");
+    expect(auditRaw).toContain("- done");
+    expect(auditRaw).toContain("- todo");
+    expect(auditRaw).toContain("- blocked");
+
+    const workflowResetDone = await runInRepo(repoRoot, ["workflow", "transitions", "reset", "done"]);
+    assertSuccess(workflowResetDone);
+    expect(workflowResetDone.output).toContain("Reset workflow transition override for done.");
+
+    const workflowResetAll = await runInRepo(repoRoot, ["workflow", "transitions", "reset", "--all"]);
+    assertSuccess(workflowResetAll);
+    expect(workflowResetAll.output).toContain("Reset all workflow transition overrides.");
   });
 
   it("supports user-local context, bare show, task updates, promote, search, and prompt generation", async () => {

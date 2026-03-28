@@ -1,16 +1,10 @@
 import type { CoopConfig } from "../models/config";
 import type { Task } from "../models/task";
 import type { TaskStatus } from "../models/enums";
+import { isTaskStatus, resolveTaskTransitions, VALID_TASK_TRANSITIONS } from "../state/machine";
 import type { ValidationError } from "./types";
 
-export const VALID_TRANSITIONS: Map<TaskStatus, Set<TaskStatus>> = new Map([
-  ["todo", new Set(["in_progress", "blocked", "canceled"])],
-  ["blocked", new Set(["todo"])],
-  ["in_progress", new Set(["in_review", "blocked", "todo", "canceled"])],
-  ["in_review", new Set(["done", "todo", "blocked"])],
-  ["done", new Set()],
-  ["canceled", new Set(["todo"])],
-]);
+export const VALID_TRANSITIONS = VALID_TASK_TRANSITIONS;
 
 export interface TransitionValidationContext {
   actor?: string;
@@ -33,40 +27,8 @@ function asMap(value?: Map<string, TaskStatus> | Record<string, TaskStatus>): Ma
 }
 
 export function validate_transition(fromStatus: TaskStatus, toStatus: TaskStatus): boolean {
-  const allowed = VALID_TRANSITIONS.get(fromStatus);
+  const allowed = VALID_TASK_TRANSITIONS.get(fromStatus);
   return Boolean(allowed?.has(toStatus));
-}
-
-function isTaskStatus(value: unknown): value is TaskStatus {
-  return typeof value === "string" && VALID_TRANSITIONS.has(value as TaskStatus);
-}
-
-function resolveTransitionMap(config?: CoopConfig | Record<string, unknown>): Map<TaskStatus, Set<TaskStatus>> {
-  const resolved = new Map(Array.from(VALID_TRANSITIONS.entries(), ([from, to]) => [from, new Set(to)]));
-  const rawWorkflow =
-    config && typeof config === "object" && !Array.isArray(config) && typeof (config as Record<string, unknown>).workflow === "object"
-      ? ((config as Record<string, unknown>).workflow as Record<string, unknown>)
-      : null;
-  const rawTransitions =
-    rawWorkflow && typeof rawWorkflow.task_transitions === "object" && rawWorkflow.task_transitions !== null && !Array.isArray(rawWorkflow.task_transitions)
-      ? (rawWorkflow.task_transitions as Record<string, unknown>)
-      : null;
-  if (!rawTransitions) {
-    return resolved;
-  }
-  for (const [from, to] of Object.entries(rawTransitions)) {
-    if (!isTaskStatus(from) || !Array.isArray(to)) {
-      continue;
-    }
-    const allowed = new Set<TaskStatus>();
-    for (const entry of to) {
-      if (isTaskStatus(entry)) {
-        allowed.add(entry);
-      }
-    }
-    resolved.set(from, allowed);
-  }
-  return resolved;
 }
 
 export function validateTransition(
@@ -76,7 +38,7 @@ export function validateTransition(
 ): ValidationError[] {
   const issues: ValidationError[] = [];
   const fromStatus = task.status;
-  const transitions = resolveTransitionMap(context.config);
+  const transitions = resolveTaskTransitions(context.config);
 
   if (!(transitions.get(fromStatus)?.has(toStatus) ?? false)) {
     const allowed = Array.from(transitions.get(fromStatus) ?? []);

@@ -66,10 +66,13 @@ const catalog: AiHelpCatalog = {
   ],
   lifecycle_requirements: [
     "`coop start task <id>` moves a ready task into `in_progress`.",
+    "`coop start task <id>` can also resume a blocked task directly into `in_progress` when `blocked -> in_progress` is allowed; that is a direct transition, not an auto-hop.",
     "`coop review task <id>` requires the task to already be `in_progress` and moves it to `in_review`.",
     "`coop complete task <id>` requires the task to already be `in_review` and moves it to `done`.",
-    "`coop block task <id>` is valid from `todo`, `in_progress`, and `in_review` by default.",
-    "Task status transitions can be customized per workspace through `workflow.task_transitions` in COOP config.",
+    "`coop block task <id>`, `coop unblock task <id>`, `coop cancel task <id>`, and `coop reopen task <id>` target universal recovery states by default.",
+    "`coop unblock task <id>` always means `blocked -> todo`; it does not restore a previous status.",
+    "Actual multi-step recovery auto-hops write a transition audit record; ordinary direct transitions do not.",
+    "Task status transitions can be customized per workspace through `coop workflow transitions ...` or `workflow.task_transitions` in COOP config.",
     "Do not call `coop complete task <id>` directly from `in_progress` unless COOP explicitly adds that transition later.",
   ],
   unsupported_command_warnings: [
@@ -114,6 +117,9 @@ const catalog: AiHelpCatalog = {
         { usage: "coop naming token value add proj UX", purpose: "Register an allowed value for a naming token." },
         { usage: "coop naming token value remove proj UX", purpose: "Remove an allowed value from a naming token." },
         { usage: "coop config workflow.task-transitions.in_review done,todo,blocked", purpose: "Customize allowed task transitions for one source status." },
+        { usage: "coop workflow transitions show", purpose: "Show the effective task transition map for the workspace." },
+        { usage: "coop workflow transitions add blocked in_progress", purpose: "Add a task transition edge without editing config by hand." },
+        { usage: "coop workflow transitions reset --all", purpose: "Reset all transition overrides back to the built-in defaults." },
       ],
     },
     {
@@ -165,6 +171,7 @@ const catalog: AiHelpCatalog = {
         { usage: "coop unblock task PM-101", purpose: "Move a blocked task back to todo." },
         { usage: "coop cancel task PM-101", purpose: "Cancel a task." },
         { usage: "coop reopen task PM-101", purpose: "Move a canceled task back to todo." },
+        { usage: "coop workflow transitions show blocked", purpose: "Inspect the currently effective allowed targets for a source status." },
       ],
     },
     {

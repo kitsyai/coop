@@ -65,6 +65,12 @@ export interface CoopConfig {
   };
   workflow?: {
     task_transitions?: Partial<Record<import("./enums").TaskStatus, import("./enums").TaskStatus[]>>;
+    track_overrides?: Record<
+      string,
+      {
+        task_transitions?: Partial<Record<import("./enums").TaskStatus, import("./enums").TaskStatus[]>>;
+      }
+    >;
   };
   api?: {
     host?: string;

@@ -18,24 +18,24 @@ export type TransitionResult = {
 };
 
 export const VALID_TASK_TRANSITIONS: Map<TaskStatus, Set<TaskStatus>> = new Map([
-  ["todo", new Set(["in_progress", "blocked", "canceled"])],
-  ["blocked", new Set(["todo"])],
-  ["in_progress", new Set(["in_review", "blocked", "todo", "canceled"])],
-  ["in_review", new Set(["done", "todo", "blocked"])],
-  ["done", new Set()],
-  ["canceled", new Set(["todo"])],
+  ["todo", new Set<TaskStatus>(["in_progress", "blocked", "canceled"])],
+  ["blocked", new Set<TaskStatus>(["todo", "in_progress", "canceled"])],
+  ["in_progress", new Set<TaskStatus>(["in_review", "blocked", "todo", "canceled"])],
+  ["in_review", new Set<TaskStatus>(["done", "todo", "blocked", "canceled"])],
+  ["done", new Set<TaskStatus>(["todo", "blocked", "canceled"])],
+  ["canceled", new Set<TaskStatus>(["todo", "blocked"])],
 ]);
 
-function isTaskStatus(value: unknown): value is TaskStatus {
+export function isTaskStatus(value: unknown): value is TaskStatus {
   return typeof value === "string" && VALID_TASK_TRANSITIONS.has(value as TaskStatus);
 }
 
-function cloneTransitions(): Map<TaskStatus, Set<TaskStatus>> {
+export function cloneTaskTransitions(): Map<TaskStatus, Set<TaskStatus>> {
   return new Map(Array.from(VALID_TASK_TRANSITIONS.entries(), ([from, targets]) => [from, new Set(targets)]));
 }
 
 export function resolveTaskTransitions(config?: CoopConfig | Record<string, unknown>): Map<TaskStatus, Set<TaskStatus>> {
-  const resolved = cloneTransitions();
+  const resolved = cloneTaskTransitions();
   const rawWorkflow =
     config && typeof config === "object" && !Array.isArray(config) && typeof (config as Record<string, unknown>).workflow === "object"
       ? ((config as Record<string, unknown>).workflow as Record<string, unknown>)
@@ -64,6 +64,17 @@ export function resolveTaskTransitions(config?: CoopConfig | Record<string, unkn
     resolved.set(from, allowed);
   }
   return resolved;
+}
+
+export function validateResolvedTaskTransitions(transitions: Map<TaskStatus, Set<TaskStatus>>): string[] {
+  const errors: string[] = [];
+  for (const status of VALID_TASK_TRANSITIONS.keys()) {
+    const targets = transitions.get(status);
+    if (!targets || targets.size === 0) {
+      errors.push(`Task status '${status}' cannot have zero outbound transitions.`);
+    }
+  }
+  return errors;
 }
 
 function toStatusMap(

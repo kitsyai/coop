@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CoopEventEmitter } from "../../events";
 import type { Task } from "../../models/task";
 import { check_blocked, check_unblocked } from "../auto-transitions";
-import { transition, VALID_TASK_TRANSITIONS } from "../machine";
+import { transition, VALID_TASK_TRANSITIONS, resolveTaskTransitions, validateResolvedTaskTransitions } from "../machine";
 
 function task(overrides: Partial<Task> = {}): Task {
   return {
@@ -99,6 +99,28 @@ describe("state transition()", () => {
     expect(result.task.status).toBe("blocked");
   });
 
+  it("allows blocked -> in_progress by default", () => {
+    const result = transition(task({ status: "blocked" }), "in_progress");
+    expect(result.success).toBe(true);
+    expect(result.task.status).toBe("in_progress");
+  });
+
+  it("allows done -> blocked and done -> canceled by default", () => {
+    const blocked = transition(task({ status: "done" }), "blocked");
+    expect(blocked.success).toBe(true);
+    expect(blocked.task.status).toBe("blocked");
+
+    const canceled = transition(task({ status: "done" }), "canceled");
+    expect(canceled.success).toBe(true);
+    expect(canceled.task.status).toBe("canceled");
+  });
+
+  it("allows canceled -> blocked by default", () => {
+    const result = transition(task({ status: "canceled" }), "blocked");
+    expect(result.success).toBe(true);
+    expect(result.task.status).toBe("blocked");
+  });
+
   it("supports config-defined transition overrides", () => {
     const result = transition(task({ status: "todo" }), "done", {
       config: {
@@ -140,6 +162,19 @@ describe("state transition()", () => {
         taskId: "PM-201",
       },
     ]);
+  });
+
+  it("flags dead-end workflow transition maps", () => {
+    const transitions = resolveTaskTransitions({
+      version: 2,
+      project: { name: "COOP", id: "coop" },
+      workflow: {
+        task_transitions: {
+          blocked: [],
+        },
+      },
+    });
+    expect(validateResolvedTaskTransitions(transitions)).toContain("Task status 'blocked' cannot have zero outbound transitions.");
   });
 });
 

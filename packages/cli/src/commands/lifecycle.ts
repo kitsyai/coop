@@ -5,7 +5,12 @@ import type { Command } from "commander";
 
 import { resolveReference } from "../utils/aliases";
 import { resolveRepoRoot } from "../utils/repo";
-import { formatSelectedTask, transitionTaskByReference, type TransitionTaskOptions } from "../utils/taskflow";
+import {
+  formatSelectedTask,
+  lifecycleTransitionTaskByReference,
+  transitionTaskByReference,
+  type TransitionTaskOptions,
+} from "../utils/taskflow";
 
 type LifecycleVerb = {
   name: string;
@@ -85,8 +90,19 @@ export function registerLifecycleCommands(program: Command): void {
       .action(async (id: string, options: TransitionTaskOptions) => {
         const root = resolveRepoRoot();
         console.log(currentTaskSelection(root, id));
-        const result = await transitionTaskByReference(root, id, verb.targetStatus, options);
+        const result =
+          verb.name === "block" || verb.name === "unblock" || verb.name === "reopen" || verb.name === "cancel"
+            ? await lifecycleTransitionTaskByReference(root, id, verb.name, verb.targetStatus, options)
+            : await transitionTaskByReference(root, id, verb.targetStatus, options);
         console.log(`Updated ${result.task.id}: ${result.from} -> ${result.to}`);
+        const maybePath = "path" in result ? result.path : undefined;
+        if (Array.isArray(maybePath) && maybePath.length > 2) {
+          console.log(`Auto-hop path: ${maybePath.join(" -> ")}`);
+        }
+        const maybeAuditPath = "auditPath" in result ? result.auditPath : undefined;
+        if (typeof maybeAuditPath === "string" && maybeAuditPath.length > 0) {
+          console.log(`Transition audit: ${maybeAuditPath}`);
+        }
       });
   }
 }

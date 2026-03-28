@@ -362,6 +362,18 @@ describe("12.4 transition validation", () => {
     expect(validateTransition(task, "blocked")).toHaveLength(0);
   });
 
+  it("allows blocked -> in_progress by default", () => {
+    const task = baseTask({ status: "blocked" });
+    expect(validateTransition(task, "in_progress")).toHaveLength(0);
+  });
+
+  it("still rejects done -> in_progress by default", () => {
+    const task = baseTask({ status: "done" });
+    expect(
+      validateTransition(task, "in_progress").some((issue) => issue.rule === "transition.valid_path"),
+    ).toBe(true);
+  });
+
   it("supports config-defined transition overrides", () => {
     const task = baseTask({ status: "todo" });
     expect(

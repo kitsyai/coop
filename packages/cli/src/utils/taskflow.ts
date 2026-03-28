@@ -1,9 +1,11 @@
+import fs from "node:fs";
 import path from "node:path";
 
 import {
   type PluginActionGitHubPr,
   TaskStatus,
   check_permission,
+  resolveTaskTransitions,
   load_auth_config,
   load_graph,
   parseTaskFile,
@@ -11,6 +13,7 @@ import {
   schedule_next,
   transition,
   validateStructural,
+  writeYamlFile,
   writeTask,
   type ExecutorType,
   type ScoredTask,
@@ -43,6 +46,19 @@ export type TransitionTaskOptions = {
   user?: string;
   force?: boolean;
 };
+
+type TaskStatusValue = (typeof TaskStatus)[keyof typeof TaskStatus];
+type LifecycleActionName = "review" | "complete" | "block" | "unblock" | "reopen" | "cancel";
+
+type LifecycleTransitionResult = {
+  task: Task;
+  from: string;
+  to: string;
+  path?: TaskStatusValue[];
+  auditPath?: string;
+};
+
+const UNIVERSAL_RECOVERY_STATES = new Set<TaskStatusValue>(["todo", "blocked", "canceled"]);
 
 function configDefaultTrack(root: string): string | undefined {
   return sharedDefault(root, "track");
@@ -249,15 +265,142 @@ export async function assignTaskByReference(root: string, id: string, options: A
 function dependencyStatusMapForTask(
   taskId: string,
   graph: ReturnType<typeof load_graph>,
-): Map<string, (typeof TaskStatus)[keyof typeof TaskStatus]> {
+): Map<Task["id"], TaskStatusValue> {
   const task = graph.nodes.get(taskId);
-  const statuses = new Map<string, (typeof TaskStatus)[keyof typeof TaskStatus]>();
+  const statuses = new Map<Task["id"], TaskStatusValue>();
   for (const depId of task?.depends_on ?? []) {
     const depTask = graph.nodes.get(depId);
     if (!depTask) continue;
     statuses.set(depId, depTask.status);
   }
   return statuses;
+}
+
+function isDirectlyAllowed(
+  from: TaskStatusValue,
+  to: TaskStatusValue,
+  transitions: Map<TaskStatusValue, Set<TaskStatusValue>>,
+): boolean {
+  return transitions.get(from)?.has(to) ?? false;
+}
+
+function findRecoveryPaths(
+  from: TaskStatusValue,
+  to: TaskStatusValue,
+  transitions: Map<TaskStatusValue, Set<TaskStatusValue>>,
+): TaskStatusValue[][] {
+  const queue: TaskStatusValue[][] = [[from]];
+  const paths: TaskStatusValue[][] = [];
+  const bestDepth = new Map<TaskStatusValue, number>([[from, 0]]);
+  let shortest: number | null = null;
+
+  while (queue.length > 0) {
+    const currentPath = queue.shift()!;
+    const current = currentPath[currentPath.length - 1]!;
+    const depth = currentPath.length - 1;
+    if (shortest !== null && depth >= shortest) {
+      continue;
+    }
+
+    for (const next of transitions.get(current) ?? []) {
+      if (next !== to && !UNIVERSAL_RECOVERY_STATES.has(next)) {
+        continue;
+      }
+      if (currentPath.includes(next)) {
+        continue;
+      }
+      const nextPath = [...currentPath, next];
+      if (next === to) {
+        shortest = nextPath.length - 1;
+        paths.push(nextPath);
+        continue;
+      }
+      const best = bestDepth.get(next);
+      if (best !== undefined && best <= depth + 1) {
+        continue;
+      }
+      bestDepth.set(next, depth + 1);
+      queue.push(nextPath);
+    }
+  }
+
+  return shortest === null ? [] : paths.filter((path) => path.length - 1 === shortest);
+}
+
+function findUniqueRecoveryPath(
+  from: TaskStatusValue,
+  to: TaskStatusValue,
+  transitions: Map<TaskStatusValue, Set<TaskStatusValue>>,
+): TaskStatusValue[] | null {
+  const paths = findRecoveryPaths(from, to, transitions);
+  if (paths.length === 0) {
+    return null;
+  }
+  if (paths.length > 1) {
+    throw new Error(
+      `No unique safe recovery path for ${from} -> ${to}. Manual sequence candidates: ${paths
+        .map((path) => path.join(" -> "))
+        .join(" | ")}.`,
+    );
+  }
+  return paths[0]!;
+}
+
+function writeTransitionAuditRecord(
+  root: string,
+  task: Task,
+  command: LifecycleActionName,
+  requestedTarget: TaskStatusValue,
+  pathTaken: TaskStatusValue[],
+  actor: string,
+): string {
+  const timestamp = new Date().toISOString();
+  const fileSafeTimestamp = timestamp.replace(/[:.]/g, "-");
+  const auditDir = path.join(coopDir(root), "audits", "transitions", task.id);
+  fs.mkdirSync(auditDir, { recursive: true });
+  const filePath = path.join(auditDir, `${fileSafeTimestamp}.yml`);
+  writeYamlFile(filePath, {
+    task_id: task.id,
+    actor,
+    requested_command: command,
+    requested_target_status: requestedTarget,
+    actual_transition_path: pathTaken,
+    timestamp,
+    source: "auto_hop_recovery",
+  });
+  return filePath;
+}
+
+async function emitTransitionPluginEvent(
+  root: string,
+  coopPath: string,
+  task: Task,
+  fromStatus: TaskStatusValue,
+  toStatus: TaskStatusValue,
+  actor: string,
+): Promise<void> {
+  const event = {
+    type: "task.transitioned" as const,
+    timestamp: new Date().toISOString(),
+    payload: {
+      task_id: task.id,
+      from: fromStatus,
+      to: toStatus,
+      actor,
+    },
+  };
+  const pluginResults = await run_plugins_for_event(coopPath, event, {
+    graph: load_graph(coopPath),
+    action_handlers: {
+      github_pr: async (plugin, trigger, action) =>
+        executeGitHubPluginAction(root, plugin, trigger, action as PluginActionGitHubPr, task.id),
+    },
+  });
+  for (const pluginResult of pluginResults) {
+    if (!pluginResult.success) {
+      console.warn(`[COOP][plugin:${pluginResult.plugin_id}] ${pluginResult.error ?? "trigger execution failed."}`);
+    }
+  }
 }
 
 export async function transitionTaskByReference(
@@ -315,28 +458,100 @@ export async function transitionTaskByReference(
     raw: parsed.raw,
     filePath,
   });
-  const event = {
-    type: "task.transitioned" as const,
-    timestamp: new Date().toISOString(),
-    payload: {
-      task_id: result.task.id,
-      from: parsed.task.status,
-      to: result.task.status,
-      actor: options.actor ?? user,
-    },
-  };
-  const pluginResults = await run_plugins_for_event(coopPath, event, {
-    graph: load_graph(coopPath),
-    action_handlers: {
-      github_pr: async (plugin, trigger, action) =>
-        executeGitHubPluginAction(root, plugin, trigger, action as PluginActionGitHubPr, result.task.id),
-    },
-  });
-  for (const pluginResult of pluginResults) {
-    if (!pluginResult.success) {
-      console.warn(`[COOP][plugin:${pluginResult.plugin_id}] ${pluginResult.error ?? "trigger execution failed."}`);
-    }
-  }
+  await emitTransitionPluginEvent(root, coopPath, result.task, parsed.task.status, result.task.status, options.actor ?? user);
 
   return { task: result.task, from: parsed.task.status, to: result.task.status };
+}
+
+export async function lifecycleTransitionTaskByReference(
+  root: string,
+  id: string,
+  command: LifecycleActionName,
+  targetStatus: TaskStatusValue,
+  options: TransitionTaskOptions,
+): Promise<LifecycleTransitionResult> {
+  const coopPath = coopDir(root);
+  const graph = load_graph(coopPath);
+  const reference = resolveReference(root, id, "task");
+  const existing = graph.nodes.get(reference.id);
+  if (!existing) {
+    throw new Error(`Task '${reference.id}' not found.`);
+  }
+
+  const user = options.user?.trim() || defaultCoopAuthor(root);
+  const actor = options.actor?.trim() || user;
+  const configView = readCoopConfig(root);
+  const auth = load_auth_config(configView.raw);
+  const allowed = check_permission(user, "transition_task", {
+    config: auth,
+    taskOwner: existing.assignee ?? null,
+  });
+  if (!allowed) {
+    if (!options.force) {
+      throw new Error(`User '${user}' is not permitted to transition task '${reference.id}'. Re-run with --force to override.`);
+    }
+    console.warn(`[COOP][auth] override: user '${user}' forced transition_task on '${reference.id}'.`);
+  }
+
+  const filePath = path.join(root, ...reference.file.split("/"));
+  const parsed = parseTaskFile(filePath);
+  const transitions = resolveTaskTransitions(configView.raw);
+  const fromStatus = parsed.task.status;
+
+  if (isDirectlyAllowed(fromStatus, targetStatus, transitions)) {
+    const direct = await transitionTaskByReference(root, id, targetStatus, options);
+    return { ...direct };
+  }
+
+  if (!UNIVERSAL_RECOVERY_STATES.has(targetStatus)) {
+    const direct = await transitionTaskByReference(root, id, targetStatus, options);
+    return { ...direct };
+  }
+
+  const recoveryPath = findUniqueRecoveryPath(fromStatus, targetStatus, transitions);
+  if (!recoveryPath || recoveryPath.length < 2) {
+    const allowedTargets = Array.from(transitions.get(fromStatus) ?? []);
+    throw new Error(
+      `Invalid transition ${fromStatus} -> ${targetStatus}. Allowed: ${allowedTargets.join(", ") || "none"}.`,
+    );
+  }
+  if (recoveryPath.length === 2) {
+    const direct = await transitionTaskByReference(root, id, targetStatus, options);
+    return { ...direct };
+  }
+
+  let currentTask = parsed.task;
+  const dependencyStatuses = dependencyStatusMapForTask(reference.id, graph);
+  for (const nextStatus of recoveryPath.slice(1)) {
+    const result = transition(currentTask, nextStatus, {
+      actor,
+      dependencyStatuses,
+      config: configView.raw,
+    });
+    if (!result.success) {
+      throw new Error(result.error ?? "Transition failed.");
+    }
+    currentTask = result.task;
+  }
+
+  const structuralIssues = validateStructural(currentTask, { filePath });
+  if (structuralIssues.length > 0) {
+    const errors = structuralIssues.map((issue) => `- ${issue.message}`).join("\n");
+    throw new Error(`Updated task is structurally invalid:\n${errors}`);
+  }
+
+  writeTask(currentTask, {
+    body: parsed.body,
+    raw: parsed.raw,
+    filePath,
+  });
+  const auditPath = writeTransitionAuditRecord(root, currentTask, command, targetStatus, recoveryPath, actor);
+  await emitTransitionPluginEvent(root, coopPath, currentTask, parsed.task.status, currentTask.status, actor);
+  return {
+    task: currentTask,
+    from: parsed.task.status,
+    to: currentTask.status,
+    path: recoveryPath,
+    auditPath,
+  };
 }

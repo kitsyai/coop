@@ -1,8 +1,8 @@
-import { TaskStatus } from "@kitsy/coop-core";
 import type { Command } from "commander";
 
 import { rebuildAliasIndex } from "../utils/aliases";
 import { ensureCoopInitialized, readCoopConfig, resolveRepoRoot, writeCoopConfig } from "../utils/repo";
+import { normalizeTaskStatusesCsv, readWorkflowTransitionOverrides, setWorkflowTransitionTargets } from "../utils/workflow";
 
 const INDEX_DATA_KEY = "index.data";
 const ID_NAMING_KEY = "id.naming";
@@ -27,20 +27,6 @@ const SUPPORTED_KEYS = [
 
 function isWorkflowTaskTransitionsKey(keyPath: string): boolean {
   return keyPath === WORKFLOW_TASK_TRANSITIONS_KEY || keyPath.startsWith(`${WORKFLOW_TASK_TRANSITIONS_KEY}.`);
-}
-
-function normalizeTaskStatusesCsv(value: string): string[] {
-  const entries = value
-    .split(",")
-    .map((entry) => entry.trim().toLowerCase())
-    .filter(Boolean);
-  const unique = Array.from(new Set(entries));
-  for (const entry of unique) {
-    if (!Object.values(TaskStatus).includes(entry as (typeof TaskStatus)[keyof typeof TaskStatus])) {
-      throw new Error(`Invalid task status '${entry}'. Expected one of ${Object.values(TaskStatus).join(", ")}.`);
-    }
-  }
-  return unique;
 }
 
 function readIndexDataValue(root: string): string {
@@ -87,13 +73,7 @@ function readProjectAliasesValue(root: string): string {
 }
 
 function readWorkflowTaskTransitionsValue(root: string, keyPath: string): string {
-  const config = readCoopConfig(root).raw as Record<string, unknown>;
-  const workflow =
-    typeof config.workflow === "object" && config.workflow !== null ? (config.workflow as Record<string, unknown>) : {};
-  const transitions =
-    typeof workflow.task_transitions === "object" && workflow.task_transitions !== null
-      ? (workflow.task_transitions as Record<string, unknown>)
-      : {};
+  const transitions = readWorkflowTransitionOverrides(root) as Record<string, unknown>;
   if (keyPath === WORKFLOW_TASK_TRANSITIONS_KEY) {
     return JSON.stringify(transitions, null, 2);
   }
@@ -258,24 +238,8 @@ function writeProjectAliasesValue(root: string, value: string): void {
 
 function writeWorkflowTaskTransitionsValue(root: string, keyPath: string, value: string): void {
   const fromStatus = keyPath.slice(`${WORKFLOW_TASK_TRANSITIONS_KEY}.`.length).trim().toLowerCase();
-  if (!Object.values(TaskStatus).includes(fromStatus as (typeof TaskStatus)[keyof typeof TaskStatus])) {
-    throw new Error(`Invalid workflow.task-transitions status '${fromStatus}'. Expected one of ${Object.values(TaskStatus).join(", ")}.`);
-  }
   const transitions = normalizeTaskStatusesCsv(value);
-  const config = readCoopConfig(root).raw;
-  const next = { ...config };
-  const workflowRaw =
-    typeof next.workflow === "object" && next.workflow !== null
-      ? ({ ...(next.workflow as Record<string, unknown>) } as Record<string, unknown>)
-      : {};
-  const transitionsRaw =
-    typeof workflowRaw.task_transitions === "object" && workflowRaw.task_transitions !== null
-      ? ({ ...(workflowRaw.task_transitions as Record<string, unknown>) } as Record<string, unknown>)
-      : {};
-  transitionsRaw[fromStatus] = transitions;
-  workflowRaw.task_transitions = transitionsRaw;
-  next.workflow = workflowRaw;
-  writeCoopConfig(root, next);
+  setWorkflowTransitionTargets(root, fromStatus, transitions);
 }
 
 export function registerConfigCommand(program: Command): void {

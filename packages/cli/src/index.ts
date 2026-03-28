@@ -39,6 +39,7 @@ import { registerUpdateCommand } from "./commands/update";
 import { registerUseCommand } from "./commands/use";
 import { registerViewCommand } from "./commands/view";
 import { registerWebhookCommand } from "./commands/webhook";
+import { registerWorkflowCommand } from "./commands/workflow";
 import { runPostMergeValidate } from "./hooks/post-merge-validate";
 import { runPreCommitChecks } from "./hooks/pre-commit";
 import { runMergeDriver } from "./merge-driver";
@@ -77,7 +78,7 @@ export function createProgram(): Command {
   program.description("COOP CLI for Git-native planning, backlog management, task execution, and delivery workflows.");
   program.option("--verbose", "Print stack traces for command errors");
   program.option("-p, --project <id>", "Select the active COOP project");
-  program.addHelpText("after", `\nCommon day-to-day commands:\n  coop basics\n  coop current\n  coop next task\n  coop show <id>\n  coop naming\n`);
+  program.addHelpText("after", `\nCommon day-to-day commands:\n  coop basics\n  coop current\n  coop next task\n  coop show <id>\n  coop naming\n  coop workflow transitions show\n`);
 
   registerInitCommand(program);
   registerCreateCommand(program);
@@ -113,6 +114,7 @@ export function createProgram(): Command {
   registerUseCommand(program);
   registerViewCommand(program);
   registerWebhookCommand(program);
+  registerWorkflowCommand(program);
 
   registerPhasePlaceholder(program, "ext", 3, "Plugin extension commands");
 
