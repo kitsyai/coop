@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.5
+
+- made draft ingestion schema-filtered and warning-aware: `create ... --from-file|--stdin` and `apply draft` now keep recognized fields, synthesize canonical metadata, and warn on ignored unknown fields
+- extended list-field repair ergonomics with repeatable full-replace `--...-set` options on `coop update` for acceptance, tests_required, refs, dependencies, delivery tracks, tags, versions, and idea linked tasks
+- tightened creation ergonomics for free-text list fields so repeated `--acceptance`, `--tests-required`, `--authority-ref`, and `--derived-ref` preserve commas instead of CSV-splitting
+- changed task promotion into a real scheduler override scoped to the active track lens, so a promoted task rises to the top of `next task` and score-sorted task lists in that context
+- updated human and agent help surfaces to explain schema-filtered draft ingestion, full-list replacement flags, and the track-lens behavior of promotion
+
 ## 2.2.4
 
 - expanded COOP naming into a config-backed per-entity model with explicit `--id` overrides, tokenized templates, and `coop naming` token/template management
