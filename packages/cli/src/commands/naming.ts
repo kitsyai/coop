@@ -66,7 +66,7 @@ function printNamingOverview(): void {
     console.log("- none");
   } else {
     for (const [token, definition] of Object.entries(tokens)) {
-      console.log(`- <${token.toUpperCase()}>: ${definition.values.length > 0 ? definition.values.join(", ") : "(no values)"}`);
+      console.log(`- <${token.toUpperCase()}>: ${definition.values.length > 0 ? definition.values.join(", ") : "(no values)"}${definition.default ? ` | default=${definition.default}` : ""}`);
     }
   }
   console.log("Examples:");
@@ -151,7 +151,7 @@ function listTokens(): void {
     return;
   }
   for (const [token, definition] of Object.entries(tokens)) {
-    console.log(`${token}: ${definition.values.length > 0 ? definition.values.join(", ") : "(no values)"}`);
+    console.log(`${token}: ${definition.values.length > 0 ? definition.values.join(", ") : "(no values)"}${definition.default ? ` | default=${definition.default}` : ""}`);
   }
 }
 
@@ -298,6 +298,75 @@ export function registerNamingCommand(program: Command): void {
     });
 
   const tokenValue = token.command("value").description("Manage allowed values for a naming token");
+  const tokenDefault = token.command("default").description("Manage default values for a naming token");
+
+  tokenDefault
+    .command("show")
+    .description("Show the default value for a naming token")
+    .argument("<token>", "Token name")
+    .action((tokenName: string) => {
+      const normalizedToken = normalizeNamingTokenName(tokenName);
+      const tokens = namingTokensForRoot(resolveRepoRoot());
+      const tokenConfig = tokens[normalizedToken];
+      if (!tokenConfig) {
+        throw new Error(`Naming token '${normalizedToken}' does not exist.`);
+      }
+      console.log(tokenConfig.default ?? "(unset)");
+    });
+
+  tokenDefault
+    .command("set")
+    .description("Set a default value for a naming token")
+    .argument("<token>", "Token name")
+    .argument("<value>", "Default token value")
+    .action((tokenName: string, value: string) => {
+      const root = resolveRepoRoot();
+      const normalizedToken = normalizeNamingTokenName(tokenName);
+      const normalizedValue = normalizeNamingTokenValue(value);
+      const tokens = namingTokensForRoot(root);
+      const tokenConfig = tokens[normalizedToken];
+      if (!tokenConfig) {
+        throw new Error(`Naming token '${normalizedToken}' does not exist.`);
+      }
+      if (tokenConfig.values.length > 0 && !tokenConfig.values.includes(normalizedValue)) {
+        throw new Error(`Invalid value '${value}' for naming token '${normalizedToken}'. Allowed values: ${tokenConfig.values.join(", ")}.`);
+      }
+      writeNamingConfig(root, (config) => {
+        const { next, tokens: tokensRaw } = ensureTokenRecord(config);
+        const current =
+          typeof tokensRaw[normalizedToken] === "object" && tokensRaw[normalizedToken] !== null
+            ? ({ ...(tokensRaw[normalizedToken] as Record<string, unknown>) } as Record<string, unknown>)
+            : { values: [] };
+        current.default = normalizedValue;
+        tokensRaw[normalizedToken] = current;
+        return next;
+      });
+      console.log(`Default naming token value: ${normalizedToken}=${normalizedValue}`);
+    });
+
+  tokenDefault
+    .command("clear")
+    .description("Clear the default value for a naming token")
+    .argument("<token>", "Token name")
+    .action((tokenName: string) => {
+      const root = resolveRepoRoot();
+      const normalizedToken = normalizeNamingTokenName(tokenName);
+      const tokens = namingTokensForRoot(root);
+      if (!tokens[normalizedToken]) {
+        throw new Error(`Naming token '${normalizedToken}' does not exist.`);
+      }
+      writeNamingConfig(root, (config) => {
+        const { next, tokens: tokensRaw } = ensureTokenRecord(config);
+        const current =
+          typeof tokensRaw[normalizedToken] === "object" && tokensRaw[normalizedToken] !== null
+            ? ({ ...(tokensRaw[normalizedToken] as Record<string, unknown>) } as Record<string, unknown>)
+            : { values: [] };
+        delete current.default;
+        tokensRaw[normalizedToken] = current;
+        return next;
+      });
+      console.log(`Cleared naming token default: ${normalizedToken}`);
+    });
 
   tokenValue
     .command("list")
@@ -379,6 +448,9 @@ export function registerNamingCommand(program: Command): void {
               .filter((entry) => entry !== normalizedValue)
           : [];
         tokenRecord.values = Array.from(new Set(values)).sort((a, b) => a.localeCompare(b));
+        if (tokenRecord.default === normalizedValue) {
+          delete tokenRecord.default;
+        }
         tokens[normalizedToken] = tokenRecord;
         return next;
       });

@@ -58,6 +58,7 @@ Current implemented command families:
 - `coop project list|create|use|show`
 - `coop naming`
 - `coop naming preview <title> [--template <template>]`
+- `coop naming token default show|set|clear <token> [value]`
 - `coop create task ...`
 - `coop create task --acceptance <csv> --tests-required <csv> --authority-ref <ref> --derived-ref <ref>`
 - `coop create task --from-file <path> | --stdin`
@@ -73,9 +74,11 @@ Current implemented command families:
 - `coop pick [id] [--track <track>] [--delivery <delivery>] [--claim] [--to <assignee>]`
 - `coop start [id] [--claim] [--to <assignee>]`
 - `coop review|complete|block|unblock|cancel|reopen <id>`
+- `coop rename <id> <alias>`
 - `coop workflow transitions show|set|add|remove|reset`
 - `coop assign task <id> --to <assignee> [--actor <actor>]`
 - `coop list tasks|ideas|alias ...`
+- `coop list tasks --completed|--todo|--blocked|--all`
 - `coop show task|idea ...`
 - `coop transition task ... [--user <user>] [--force]`
 - `coop graph validate|next|show|critical-path ...`

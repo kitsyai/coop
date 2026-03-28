@@ -1300,6 +1300,13 @@ describe.sequential("CLI runtime", () => {
       assertSuccess(searchOpen);
       expect(searchOpen.output).toContain("UX-102");
 
+      const rename = await runInRepo(repoRoot, ["rename", "UX-101", "APPS-TRUTH-TABLE"]);
+      assertSuccess(rename);
+      expect(rename.output).toContain("Canonical id unchanged");
+      const showByAlias = await runInRepo(repoRoot, ["show", "APPS-TRUTH-TABLE"]);
+      assertSuccess(showByAlias);
+      expect(showByAlias.output).toContain("Task: UX-101");
+
       const dryRun = await runInRepo(repoRoot, ["update", "UX-101", "--priority", "p1", "--dry-run"]);
       assertSuccess(dryRun);
       expect(dryRun.output).toContain("priority: p1");
@@ -1377,6 +1384,20 @@ describe.sequential("CLI runtime", () => {
       expect(listScoped.output).not.toContain("Very long task title for truncation coverage in task listings");
       expect(listScoped.output).toContain("Track");
       expect(listScoped.output).toContain("Delivery");
+
+      const completedOnly = await runInRepo(repoRoot, ["list", "tasks", "--completed"]);
+      assertSuccess(completedOnly);
+      expect(completedOnly.output).not.toContain("UX-101");
+
+      const listWithUseContext = await runInRepo(repoRoot, ["list", "tasks"]);
+      assertSuccess(listWithUseContext);
+      expect(listWithUseContext.output).toContain("UX-101");
+      expect(listWithUseContext.output).not.toContain("UX-103");
+
+      const listAll = await runInRepo(repoRoot, ["list", "tasks", "--all"]);
+      assertSuccess(listAll);
+      expect(listAll.output).toContain("UX-101");
+      expect(listAll.output).toContain("UX-103");
 
       const listByDelivery = await runInRepo(repoRoot, ["list", "tasks", "--delivery", "MVP"]);
       assertSuccess(listByDelivery);
@@ -1484,8 +1505,11 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(await runInRepo(repoRoot, ["naming", "token", "value", "add", "proj", "UX"]));
     assertSuccess(await runInRepo(repoRoot, ["naming", "token", "create", "feat"]));
     assertSuccess(await runInRepo(repoRoot, ["naming", "token", "value", "add", "feat", "AUTH"]));
+    assertSuccess(await runInRepo(repoRoot, ["naming", "token", "value", "add", "feat", "UNS"]));
     assertSuccess(await runInRepo(repoRoot, ["naming", "token", "create", "area"]));
     assertSuccess(await runInRepo(repoRoot, ["naming", "token", "remove", "area"]));
+    assertSuccess(await runInRepo(repoRoot, ["naming", "token", "default", "set", "proj", "UX"]));
+    assertSuccess(await runInRepo(repoRoot, ["naming", "token", "default", "set", "feat", "UNS"]));
     assertSuccess(await runInRepo(repoRoot, ["naming", "set", "task", "<PROJ>-<FEAT>-<SEQ>"]));
 
     const namingOverview = await runInRepo(repoRoot, ["naming"]);
@@ -1495,6 +1519,8 @@ describe.sequential("CLI runtime", () => {
     expect(namingOverview.output).toContain("- delivery: <NAME_SLUG>");
     expect(namingOverview.output).toContain("<PROJ>: UX");
     expect(namingOverview.output).toContain("<FEAT>: AUTH");
+    expect(namingOverview.output).toContain("default=UX");
+    expect(namingOverview.output).toContain("default=UNS");
 
     const resetTaskTemplate = await runInRepo(repoRoot, ["naming", "reset", "task"]);
     assertSuccess(resetTaskTemplate);
@@ -1513,7 +1539,12 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(preview);
     expect(preview.output).toContain("UX-AUTH-1");
 
+    const defaultedPreview = await runInRepo(repoRoot, ["naming", "preview", "UX Auth journey", "--entity", "task"]);
+    assertSuccess(defaultedPreview);
+    expect(defaultedPreview.output).toContain("UX-UNS-1");
+
     assertSuccess(await runInRepo(repoRoot, ["create", "track", "MVP"]));
+    assertSuccess(await runInRepo(repoRoot, ["create", "task", "Defaulted token task", "--track", "MVP"]));
     assertSuccess(await runInRepo(repoRoot, ["create", "task", "Auth journey", "--proj", "UX", "--feat", "AUTH", "--track", "MVP"]));
     assertSuccess(await runInRepo(repoRoot, ["create", "task", "Explicit ID wins", "--id", "UX-AUTH-EXPLICIT", "--track", "mvp"]));
     assertSuccess(await runInRepo(repoRoot, ["create", "delivery", "MVP", "--scope", "UX-AUTH-1,UX-AUTH-EXPLICIT"]));
@@ -1531,6 +1562,9 @@ describe.sequential("CLI runtime", () => {
     expect(firstTask.track).toBe("mvp");
     expect(typeof firstTask.short_id).toBe("string");
     expect(firstTask.short_id?.length).toBeGreaterThanOrEqual(12);
+
+    const defaultedTaskPath = path.join(coopProjectDir(repoRoot), "tasks", "UX-UNS-1.md");
+    expect(fs.existsSync(defaultedTaskPath)).toBe(true);
 
     const explicitTaskPath = path.join(coopProjectDir(repoRoot), "tasks", "UX-AUTH-EXPLICIT.md");
     expect(fs.existsSync(explicitTaskPath)).toBe(true);
@@ -1574,6 +1608,12 @@ describe.sequential("CLI runtime", () => {
     const unknownToken = await runInRepo(repoRoot, ["create", "task", "Unknown token task", "--area", "WEB"]);
     expect(unknownToken.code).toBe(1);
     expect(unknownToken.output).toContain("Unknown naming token 'area'");
+
+    const clearFeatDefault = await runInRepo(repoRoot, ["naming", "token", "default", "clear", "feat"]);
+    assertSuccess(clearFeatDefault);
+    const featDefaultShown = await runInRepo(repoRoot, ["naming", "token", "default", "show", "feat"]);
+    assertSuccess(featDefaultShown);
+    expect(featDefaultShown.output.trim()).toBe("(unset)");
   });
 
   it("enforces advisory authorization on transitions and delivery commit", async () => {

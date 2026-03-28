@@ -26,6 +26,7 @@ import { registerPlanCommand } from "./commands/plan";
 import { registerPromoteCommand } from "./commands/promote";
 import { registerProjectCommand } from "./commands/project";
 import { registerPromptCommand } from "./commands/prompt";
+import { registerRenameCommand } from "./commands/rename";
 import { registerRefineCommand } from "./commands/refine";
 import { registerRunCommand } from "./commands/run";
 import { registerSearchCommand } from "./commands/search";
@@ -78,7 +79,7 @@ export function createProgram(): Command {
   program.description("COOP CLI for Git-native planning, backlog management, task execution, and delivery workflows.");
   program.option("--verbose", "Print stack traces for command errors");
   program.option("-p, --project <id>", "Select the active COOP project");
-  program.addHelpText("after", `\nCommon day-to-day commands:\n  coop basics\n  coop current\n  coop next task\n  coop show <id>\n  coop naming\n  coop workflow transitions show\n`);
+  program.addHelpText("after", `\nCommon day-to-day commands:\n  coop basics\n  coop current\n  coop next\n  coop show <id>\n  coop rename <id> <alias>\n  coop naming\n  coop workflow transitions show\n`);
 
   registerInitCommand(program);
   registerCreateCommand(program);
@@ -104,6 +105,7 @@ export function createProgram(): Command {
   registerPromoteCommand(program);
   registerProjectCommand(program);
   registerPromptCommand(program);
+  registerRenameCommand(program);
   registerRefineCommand(program);
   registerRunCommand(program);
   registerSearchCommand(program);

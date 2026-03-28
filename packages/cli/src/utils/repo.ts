@@ -24,7 +24,7 @@ export type IndexDataFormat = "yaml" | "json";
 export type IdGenerationEntity = "task" | "idea" | "track" | "delivery" | "run";
 export type NamingEntity = IdGenerationEntity;
 export type NamingTemplates = Record<NamingEntity, string>;
-export type NamingTokenRegistry = Record<string, { values: string[] }>;
+export type NamingTokenRegistry = Record<string, { values: string[]; default?: string }>;
 export type IdGenerationContext = {
   entityType: IdGenerationEntity;
   title?: string;
@@ -375,7 +375,14 @@ function readNamingTokens(rawConfig: Record<string, unknown>): NamingTokenRegist
           ),
         ).sort((a, b) => a.localeCompare(b))
       : [];
-    tokens[name] = { values };
+    const defaultValue =
+      typeof valuesRecord.default === "string" && valuesRecord.default.trim().length > 0
+        ? normalizeNamingTokenValue(valuesRecord.default)
+        : undefined;
+    if (defaultValue && values.length > 0 && !values.includes(defaultValue)) {
+      throw new Error(`Naming token '${name}' default '${defaultValue}' is not present in its allowed values.`);
+    }
+    tokens[name] = { values, default: defaultValue };
   }
   return tokens;
 }
@@ -662,7 +669,14 @@ function buildIdContext(
     RAND: randomToken(),
   };
 
-  for (const [key, value] of Object.entries(fields)) {
+  const resolvedFields = { ...fields };
+  for (const [tokenName, tokenConfig] of Object.entries(config.idTokens)) {
+    if (!resolvedFields[tokenName] && tokenConfig.default) {
+      resolvedFields[tokenName] = tokenConfig.default;
+    }
+  }
+
+  for (const [key, value] of Object.entries(resolvedFields)) {
     if (!value || !value.trim()) continue;
     const tokenName = normalizeNamingTokenName(key);
     const upper = tokenName.toUpperCase();
@@ -742,7 +756,8 @@ export function requiredCustomNamingTokens(root: string, entityType: IdGeneratio
   const template = config.idNamingTemplates[entityType];
   return extractTemplateTokens(template)
     .filter((token) => !isBuiltInNamingToken(token))
-    .map((token) => token.toLowerCase());
+    .map((token) => token.toLowerCase())
+    .filter((token) => !config.idTokens[token]?.default);
 }
 
 export function generateStableShortId(
@@ -857,7 +872,10 @@ export function generateConfiguredId(root: string, existingIds: string[], contex
     if (!config.idTokens[token.toLowerCase()]) {
       throw new Error(`Naming template references unknown token <${token}>.`);
     }
-    if (!context.fields || !Object.keys(context.fields).some((key) => normalizeNamingTokenName(key) === token.toLowerCase())) {
+    const normalizedToken = token.toLowerCase();
+    const hasField =
+      context.fields && Object.keys(context.fields).some((key) => normalizeNamingTokenName(key) === normalizedToken);
+    if (!hasField && !config.idTokens[normalizedToken]?.default) {
       throw new Error(`Naming template requires token <${token}>. Pass --${token.toLowerCase()} <value>.`);
     }
   }

@@ -45,6 +45,10 @@ type ListTaskOptions = {
   version?: string;
   mine?: boolean;
   ready?: boolean;
+  all?: boolean;
+  completed?: boolean;
+  todo?: boolean;
+  blocked?: boolean;
   sort?: string;
   columns?: string;
 };
@@ -394,8 +398,8 @@ function listTasks(options: ListTaskOptions): void {
   ensureCoopInitialized(root);
   const context = readWorkingContext(root, resolveCoopHome());
   const graph = load_graph(coopDir(root));
-  const rawResolvedTrack = resolveContextValueWithSource(options.track, context.track);
-  const rawResolvedDelivery = resolveContextValueWithSource(options.delivery, context.delivery);
+  const rawResolvedTrack = options.all ? {} : resolveContextValueWithSource(options.track, context.track);
+  const rawResolvedDelivery = options.all ? {} : resolveContextValueWithSource(options.delivery, context.delivery);
   const resolvedTrack = {
     ...rawResolvedTrack,
     value: rawResolvedTrack.value ? resolveExistingTrackId(root, rawResolvedTrack.value) ?? rawResolvedTrack.value : undefined,
@@ -406,7 +410,12 @@ function listTasks(options: ListTaskOptions): void {
       ? resolveExistingDeliveryId(root, rawResolvedDelivery.value) ?? rawResolvedDelivery.value
       : undefined,
   };
-  const resolvedVersion = resolveContextValueWithSource(options.version, context.version);
+  const resolvedVersion = options.all ? {} : resolveContextValueWithSource(options.version, context.version);
+  const statusFilters = new Set<string>();
+  if (options.status?.trim()) statusFilters.add(options.status.trim());
+  if (options.completed) statusFilters.add("done");
+  if (options.todo) statusFilters.add("todo");
+  if (options.blocked) statusFilters.add("blocked");
   const assignee = options.mine ? defaultCoopAuthor(root) : options.assignee?.trim();
   const deliveryScope = resolvedDelivery.value
     ? new Set(graph.deliveries.get(resolvedDelivery.value)?.scope.include ?? [])
@@ -439,7 +448,7 @@ function listTasks(options: ListTaskOptions): void {
   const rows = loadTasks(root)
     .filter(({ task }) => {
       if (readyIds && !readyIds.has(task.id)) return false;
-      if (options.status && task.status !== options.status) return false;
+      if (statusFilters.size > 0 && !statusFilters.has(task.status)) return false;
       if (resolvedTrack.value && task.track !== resolvedTrack.value && !(task.delivery_tracks ?? []).includes(resolvedTrack.value)) {
         return false;
       }
@@ -635,6 +644,10 @@ export function registerListCommand(program: Command): void {
     .option("--version <version>", "Filter by fix/released version, using `coop use version` if omitted")
     .option("--mine", "Filter to the current default COOP author")
     .option("--ready", "Only list ready tasks in scored order")
+    .option("--all", "Ignore current `coop use` task-scope filters and list across all tracks/deliveries/versions")
+    .option("--completed", "Filter to done tasks")
+    .option("--todo", "Filter to todo tasks")
+    .option("--blocked", "Filter to blocked tasks")
     .option("--sort <sort>", "Sort by id|priority|status|title|updated|created|score")
     .option("--columns <columns>", "Columns: id,short,title,status,priority,assignee,track,delivery,score,file or all")
     .action((options: ListTaskOptions) => {
