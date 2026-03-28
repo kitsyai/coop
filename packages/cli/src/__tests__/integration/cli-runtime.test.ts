@@ -1161,6 +1161,9 @@ describe.sequential("CLI runtime", () => {
       expect(promoted.output).toContain("Delivery Tracks: mvp");
       expect(promoted.output).toContain("\"mvp\": \"p0\"");
       expect(promoted.output).toContain("Fix Versions: v2");
+      const nextAfterPromote = await runInRepo(repoRoot, ["next", "task", "--track", "mvp"]);
+      assertSuccess(nextAfterPromote);
+      expect(nextAfterPromote.output).toContain("Selected task: UX-102");
 
       const listScoped = await runInRepo(repoRoot, ["list", "tasks", "--track", "mvp", "--delivery", "MVP"]);
       assertSuccess(listScoped);

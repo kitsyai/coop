@@ -11,6 +11,7 @@ export function renderBasicHelp(): string {
     "- `coop naming reset task`: reset one entity's naming template to the default",
     "- `coop create task --from-file draft.yml` / `coop create idea --stdin`: ingest structured drafts; COOP keeps only recognized fields, fills metadata, and warns on ignored fields",
     "- `coop next task` or `coop pick task`: choose work from COOP",
+    "- `coop promote <id>`: move a task to the top of the current working track/version selection lens",
     "- `coop show <id>`: inspect a task, idea, or delivery",
     "- `coop list tasks --track <id>`: browse scoped work",
     "- `coop update <id> --track <id> --delivery <id>`: update task metadata",

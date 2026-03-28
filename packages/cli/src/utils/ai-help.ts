@@ -155,7 +155,7 @@ const catalog: AiHelpCatalog = {
         { usage: "coop pick task PM-101 --promote --claim --actor dev1 --user lead-user", purpose: "Select a specific task, optionally promote it in the current context, assign it, and move it to in_progress." },
         { usage: "coop pick task --delivery MVP --claim --actor dev1 --user lead-user", purpose: "Select the top ready task, optionally assign it, and move it to in_progress." },
         { usage: "coop start task PM-101 --promote --claim --actor dev1 --user lead-user", purpose: "Start a specific task or the top ready task if no id is provided." },
-        { usage: "coop promote task PM-101", purpose: "Promote a task using the current working track/version context." },
+        { usage: "coop promote task PM-101", purpose: "Promote a task using the current working track/version context; the promoted task moves to the top of that selection lens." },
         { usage: "coop review task PM-101", purpose: "Move an in-progress task into in_review using a DX-friendly verb." },
         { usage: "coop complete task PM-101", purpose: "Move a task in review into done using a DX-friendly verb." },
         { usage: "coop block task PM-101", purpose: "Mark a task as blocked." },

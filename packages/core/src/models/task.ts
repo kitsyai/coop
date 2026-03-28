@@ -40,6 +40,8 @@ export interface TaskPlanning {
   track?: string;
   delivery_tracks?: string[];
   priority_context?: Record<string, TaskPriority>;
+  promoted_at?: string;
+  promoted_track?: string | null;
   assignee?: string | null;
   depends_on?: string[];
   tags?: string[];

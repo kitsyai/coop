@@ -302,6 +302,8 @@ export function promoteTaskForContext(
   const next: Task = {
     ...task,
     updated: todayIsoDate(),
+    promoted_at: new Date().toISOString(),
+    promoted_track: context.track?.trim() || null,
     fix_versions: [...(task.fix_versions ?? [])],
     delivery_tracks: [...(task.delivery_tracks ?? [])],
     priority_context: { ...(task.priority_context ?? {}) },

@@ -28,6 +28,11 @@ function isIsoDate(value: string): boolean {
   return date.toISOString().slice(0, 10) === value;
 }
 
+function isIsoDateTime(value: string): boolean {
+  const date = new Date(value);
+  return !Number.isNaN(date.valueOf());
+}
+
 function validateStringArrayField(
   errors: ValidationError[],
   field: string,
@@ -179,6 +184,28 @@ export function validateStructural(task: Task, context: StructuralValidationCont
   validateStringArrayField(errors, "fix_versions", task.fix_versions);
   validateStringArrayField(errors, "released_in", task.released_in);
   validatePriorityContext(errors, task.priority_context);
+  if (task.promoted_at !== undefined) {
+    if (typeof task.promoted_at !== "string" || !isIsoDateTime(task.promoted_at)) {
+      errors.push(
+        error(
+          "promoted_at",
+          "struct.promoted_at_iso_datetime",
+          "Field 'promoted_at' must be an ISO datetime string.",
+        ),
+      );
+    }
+  }
+  if (task.promoted_track !== undefined && task.promoted_track !== null) {
+    if (typeof task.promoted_track !== "string" || task.promoted_track.trim().length === 0) {
+      errors.push(
+        error(
+          "promoted_track",
+          "struct.promoted_track_string",
+          "Field 'promoted_track' must be a non-empty string or null.",
+        ),
+      );
+    }
+  }
 
   if (task.story_points !== undefined && (!Number.isFinite(task.story_points) || task.story_points < 0)) {
     errors.push(

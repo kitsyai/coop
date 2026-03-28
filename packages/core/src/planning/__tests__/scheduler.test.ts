@@ -122,6 +122,23 @@ describe("phase 2.5 planning pipeline", () => {
     expect(result[0]?.task.id).toBe("A");
   });
 
+  it("schedule_next prioritizes a promoted task at the top of the same track lens", () => {
+    const tasks = [
+      task({ id: "A", priority: "p0", track: "backend" }),
+      task({
+        id: "B",
+        priority: "p0",
+        track: "backend",
+        promoted_at: "2026-03-10T10:00:00.000Z",
+        promoted_track: "backend",
+      }),
+    ];
+    const graph = graphWith(tasks);
+
+    const result = schedule_next(graph, { track: "backend", today: "2026-03-10" });
+    expect(result.map((entry) => entry.task.id)).toEqual(["B", "A"]);
+  });
+
   it("simulate_schedule respects dependency ordering and earliest-start rules", () => {
     const tasks = [
       task({ id: "A", resources: { human_hours: 12 } }),

@@ -68,6 +68,24 @@ function normalize_track(track: string | undefined): string {
   return (track ?? "unassigned").trim().toLowerCase();
 }
 
+function promotion_timestamp(task: Task, track: string | undefined): number {
+  if (!task.promoted_at) {
+    return 0;
+  }
+  const promotedTrack = task.promoted_track?.trim();
+  const scopedTrack = track?.trim();
+  if (promotedTrack) {
+    if (!scopedTrack) {
+      return 0;
+    }
+    if (normalize_track(promotedTrack) !== normalize_track(scopedTrack)) {
+      return 0;
+    }
+  }
+  const parsed = Date.parse(task.promoted_at);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
 function task_matches_track(task: Task, track: string): boolean {
   const normalized = normalize_track(track);
   if (normalize_track(task.track) === normalized) {
@@ -189,6 +207,11 @@ export function schedule_next(graph: TaskGraph, options: ScheduleOptions = {}): 
   }));
 
   scored.sort((a, b) => {
+    const promotionA = promotion_timestamp(a.task, options.track);
+    const promotionB = promotion_timestamp(b.task, options.track);
+    if (promotionA !== promotionB) {
+      return promotionB - promotionA;
+    }
     if (a.score !== b.score) return b.score - a.score;
     return a.task.id.localeCompare(b.task.id);
   });
