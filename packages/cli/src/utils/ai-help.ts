@@ -40,9 +40,10 @@ const catalog: AiHelpCatalog = {
   selection_rules: [
     "Use `coop project show` first to confirm the active workspace and project.",
     "Use `coop use show` to inspect the current user-local working defaults for track, delivery, and version.",
+    "When a command accepts an entity reference, the entity noun is optional: `coop show PM-100` and `coop show task PM-100` are equivalent. Keep the explicit noun only when it clarifies intent or when no shorthand exists yet.",
     "Before assigning `track` or `delivery` values to tasks, inspect or create named entities with `coop list tracks`, `coop list deliveries`, `coop create track`, and `coop create delivery`.",
     "Track and delivery references accept exact ids, stable short ids, and unique case-insensitive names.",
-    "Use `coop graph next --delivery <delivery>` or `coop next task` to choose work. Do not reprioritize outside COOP unless the user explicitly overrides it.",
+    "Use `coop graph next --delivery <delivery>` or `coop next` to choose work. Do not reprioritize outside COOP unless the user explicitly overrides it.",
     "Commands resolve selection scope from: explicit CLI arg, then `coop use` working context, then shared project defaults.",
     "Use `--track` for the workstream lens (home track or delivery_tracks). Use `--delivery` for release/scope membership.",
     "Use `coop show <id>` or `coop show task <id>` before implementation to read acceptance, tests_required, dependencies, origin refs, and task metadata.",
@@ -81,6 +82,7 @@ const catalog: AiHelpCatalog = {
     "Actual multi-step recovery auto-hops write a transition audit record; ordinary direct transitions do not.",
     "Task status transitions can be customized per workspace through `coop workflow transitions ...` or `workflow.task_transitions` in COOP config.",
     "Do not call `coop complete task <id>` directly from `in_progress` unless COOP explicitly adds that transition later.",
+    "Commands without an entity reference, such as `coop next`, remain task-first workflow surfaces rather than generic entity actions.",
   ],
   unsupported_command_warnings: [
     "Do not invent COOP commands such as `coop complete` when they are not present in `help-ai` output.",
@@ -166,7 +168,7 @@ const catalog: AiHelpCatalog = {
       name: "Select And Start",
       description: "Pick the next ready task and move it into execution.",
       commands: [
-        { usage: "coop next task", purpose: "Show the top ready task using the default track or full workspace context." },
+        { usage: "coop next", purpose: "Show the top ready task using the default track or full workspace context." },
         { usage: "coop graph next --delivery MVP", purpose: "Show the ready queue for a delivery with scores and blockers." },
         { usage: "coop pick PM-101 --promote --claim --actor dev1 --user lead-user", purpose: "Select a specific task, optionally promote it in the current context, assign it, and move it to in_progress." },
         { usage: "coop pick --delivery MVP --claim --actor dev1 --user lead-user", purpose: "Select the top ready task, optionally assign it, and move it to in_progress." },
@@ -401,9 +403,9 @@ function formatSelectionCommand(commandName: string, delivery?: string, track?: 
     return `${commandName} graph next --delivery ${delivery}`;
   }
   if (track) {
-    return `${commandName} next task --track ${track}`;
+    return `${commandName} next --track ${track}`;
   }
-  return `${commandName} next task`;
+  return `${commandName} next`;
 }
 
 function renderInitialPrompt(options: InitialPromptOptions = {}): string {

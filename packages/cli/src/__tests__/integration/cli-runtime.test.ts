@@ -712,7 +712,7 @@ describe.sequential("CLI runtime", () => {
     );
     setDependsOn(repoRoot, "FLOW-102", ["FLOW-101"]);
 
-    const nextTask = await runInRepo(repoRoot, ["next", "task"]);
+    const nextTask = await runInRepo(repoRoot, ["next"]);
     assertSuccess(nextTask);
     expect(nextTask.output).toContain("Selected task: FLOW-101");
     expect(nextTask.output).toContain("Track: backend");
@@ -728,6 +728,11 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(pickedTask);
     expect(pickedTask.output).toContain("Status: in_progress");
     expect(pickedTask.output).toContain("Assignee: dev1");
+
+    const pickedTaskBare = await runInRepo(repoRoot, ["show", "FLOW-101"]);
+    assertSuccess(pickedTaskBare);
+    expect(pickedTaskBare.output).toContain("Status: in_progress");
+    expect(pickedTaskBare.output).toContain("Assignee: dev1");
 
     const started = await runInRepo(repoRoot, ["start", "FLOW-103", "--claim", "--actor", "dev2", "--user", "lead-user"]);
     assertSuccess(started);
@@ -951,6 +956,14 @@ describe.sequential("CLI runtime", () => {
     const reopen = await runInRepo(repoRoot, ["reopen", "LIFE-102"]);
     assertSuccess(reopen);
     expect(reopen.output).toContain("Updated LIFE-102: canceled -> todo");
+
+    const blockTaskNoun = await runInRepo(repoRoot, ["block", "task", "LIFE-102"]);
+    assertSuccess(blockTaskNoun);
+    expect(blockTaskNoun.output).toContain("Updated LIFE-102: todo -> blocked");
+
+    const unblockTaskNoun = await runInRepo(repoRoot, ["unblock", "task", "LIFE-102"]);
+    assertSuccess(unblockTaskNoun);
+    expect(unblockTaskNoun.output).toContain("Updated LIFE-102: blocked -> todo");
 
     const workflowShow = await runInRepo(repoRoot, ["workflow", "transitions", "show", "blocked"]);
     assertSuccess(workflowShow);

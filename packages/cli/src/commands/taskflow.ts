@@ -114,14 +114,7 @@ function printResolvedSelectionContext(root: string, options: TaskFlowOptions): 
 
 export function registerTaskFlowCommands(program: Command): void {
   const next = program.command("next").description("Select the next COOP work item");
-  next
-    .command("task")
-    .description("Show the top ready task")
-    .option("--track <track>", "Filter by the home/contributing track lens, else config.defaults.track if set")
-    .option("--delivery <delivery>", "Filter by delivery membership")
-    .option("--executor <executor>", "Filter by executor (human|ai|ci|hybrid)")
-    .option("--today <date>", "Evaluation date (YYYY-MM-DD)")
-    .action((options: SelectionOptions & { executor?: string }) => {
+  const nextAction = (options: SelectionOptions & { executor?: string }) => {
       const root = resolveRepoRoot();
       printResolvedSelectionContext(root, options);
       const selected = selectTopReadyTask(root, {
@@ -131,7 +124,23 @@ export function registerTaskFlowCommands(program: Command): void {
         today: options.today,
       });
       console.log(formatSelectedTask(selected.entry, selected.selection));
-    });
+    };
+  next
+    .description("Show the top ready task")
+    .option("--track <track>", "Filter by the home/contributing track lens, else config.defaults.track if set")
+    .option("--delivery <delivery>", "Filter by delivery membership")
+    .option("--executor <executor>", "Filter by executor (human|ai|ci|hybrid)")
+    .option("--today <date>", "Evaluation date (YYYY-MM-DD)")
+    .action(nextAction);
+
+  next
+    .command("task")
+    .description("Show the top ready task")
+    .option("--track <track>", "Filter by the home/contributing track lens, else config.defaults.track if set")
+    .option("--delivery <delivery>", "Filter by delivery membership")
+    .option("--executor <executor>", "Filter by executor (human|ai|ci|hybrid)")
+    .option("--today <date>", "Evaluation date (YYYY-MM-DD)")
+    .action(nextAction);
 
   const pick = program.command("pick").description("Pick the next COOP work item");
   const pickAction = async (id: string | undefined, options: TaskFlowOptions & { executor?: string }) => {

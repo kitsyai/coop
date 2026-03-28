@@ -48,6 +48,10 @@ Both entrypoints operate on the nearest parent `.coop/` workspace. If no workspa
 
 COOP v2 stores project data under `.coop/projects/<project.id>/...` and keeps workspace selection in `.coop/config.yml`.
 
+Command shape rule:
+- When a command accepts an entity reference, the entity noun is optional. For example, `coop show PM-100` and `coop show task PM-100` are equivalent.
+- Commands without an entity reference, such as `coop next`, remain task-first workflow surfaces.
+
 Current implemented command families:
 - `coop`
 - `coop init [--name <name>] [--id <id>] [--aliases <csv>] [--naming <template>] [--yes]`
@@ -65,7 +69,7 @@ Current implemented command families:
 - `coop create idea ...`
 - `coop create track ...`
 - `coop create delivery ... [--commit] [--user <user>] [--force]`
-- `coop next task [--track <track>] [--delivery <delivery>]`
+- `coop next [--track <track>] [--delivery <delivery>]`
 - `coop pick [id] [--track <track>] [--delivery <delivery>] [--claim] [--to <assignee>]`
 - `coop start [id] [--claim] [--to <assignee>]`
 - `coop review|complete|block|unblock|cancel|reopen <id>`

@@ -32,6 +32,10 @@ pnpm exec coop --help
 
 Both local and global installs operate on the nearest parent workspace containing `.coop/` or `.git/`.
 
+Command shape rule:
+- When a command accepts an entity reference, the entity noun is optional. For example, `coop show PM-100` and `coop show task PM-100` are equivalent.
+- Commands without an entity reference, such as `coop next`, remain task-first workflow surfaces.
+
 AI backends now support both direct API providers and installed code-agent CLIs:
 - API/LLM: `openai`, `anthropic`, `gemini`, `ollama`, `mock`
 - CLI/code-agent: `codex_cli`, `claude_cli`, `gemini_cli`
@@ -143,7 +147,7 @@ coop show task PM-100
 coop show idea IDEA-100
 
 # Workflow and graph
-coop next task
+coop next
 coop pick --track backend --claim --actor dev1
 coop start PM-100 --claim --actor dev1
 coop review PM-100
