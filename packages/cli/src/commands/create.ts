@@ -134,6 +134,27 @@ function unique(values: string[]): string[] {
   return Array.from(new Set(values));
 }
 
+function assertNoCaseInsensitiveNameConflict<T extends { id: string; name: string }>(
+  kind: "track" | "delivery",
+  entries: T[],
+  candidateId: string,
+  candidateName: string,
+): void {
+  const normalizedName = candidateName.trim().toLowerCase();
+  if (!normalizedName) {
+    return;
+  }
+  const conflict = entries.find(
+    (entry) => entry.id.trim().toLowerCase() !== candidateId.trim().toLowerCase() && entry.name.trim().toLowerCase() === normalizedName,
+  );
+  if (!conflict) {
+    return;
+  }
+  throw new Error(
+    `${kind === "track" ? "Track" : "Delivery"} name '${candidateName}' conflicts with existing ${kind} '${conflict.id}' (${conflict.name}). Names are matched case-insensitively.`,
+  );
+}
+
 function taskShortIds(root: string): string[] {
   return listTaskFiles(root)
     .map((filePath) => parseTaskFile(filePath).task.short_id?.trim().toLowerCase())
@@ -679,6 +700,8 @@ export function registerCreateCommand(program: Command): void {
             ...dynamicFields,
           },
         });
+      const existingTracks = listTrackFiles(root).map((filePath) => parseYamlFile<Track>(filePath));
+      assertNoCaseInsensitiveNameConflict("track", existingTracks, id, name);
       const shortId = generateStableShortId(root, "track", id, trackShortIds(root));
 
       const payload: Track = {
@@ -852,6 +875,8 @@ export function registerCreateCommand(program: Command): void {
             ...dynamicFields,
           },
         });
+      const existingDeliveries = listDeliveryFiles(root).map((filePath) => parseDeliveryFile(filePath).delivery);
+      assertNoCaseInsensitiveNameConflict("delivery", existingDeliveries, id, name);
       const shortId = generateStableShortId(root, "delivery", id, deliveryShortIds(root));
 
       const payload: Delivery = {

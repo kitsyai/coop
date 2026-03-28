@@ -144,8 +144,8 @@ function parseColumns(input: string | undefined): string[] {
 function normalizeTaskColumns(value: string | undefined, ready: boolean): TaskColumn[] {
   if (!value?.trim()) {
     return ready
-      ? ["id", "title", "priority", "status", "assignee", "track", "score"]
-      : ["id", "title", "priority", "status", "assignee", "track"];
+      ? ["id", "title", "priority", "status", "assignee", "track", "delivery", "score"]
+      : ["id", "title", "priority", "status", "assignee", "track", "delivery"];
   }
   const raw = parseColumns(value);
   if (raw.length === 1 && raw[0] === "all") {
@@ -486,7 +486,7 @@ function listTasks(options: ListTaskOptions): void {
               case "title":
                 return entry.title;
               case "status":
-                return statusColor(entry.status);
+                return entry.status;
               case "priority":
                 return entry.priority;
               case "assignee":
@@ -504,9 +504,10 @@ function listTasks(options: ListTaskOptions): void {
                 return entry.id;
             }
           })();
-          return column === "file"
+          const truncated = column === "file"
             ? truncateMiddleCell(rawValue, TASK_COLUMN_WIDTHS[column])
             : truncateCell(rawValue, TASK_COLUMN_WIDTHS[column]);
+          return column === "status" ? statusColor(truncated) : truncated;
         }),
       ),
     ),
@@ -568,13 +569,14 @@ function listIdeas(options: ListIdeaOptions): void {
               : column === "title"
               ? entry.title
               : column === "status"
-                ? statusColor(entry.status)
+                ? entry.status
                 : column === "file"
                   ? path.relative(root, entry.filePath)
                   : entry.id;
-          return column === "file"
+          const truncated = column === "file"
             ? truncateMiddleCell(rawValue, IDEA_COLUMN_WIDTHS[column])
             : truncateCell(rawValue, IDEA_COLUMN_WIDTHS[column]);
+          return column === "status" ? statusColor(truncated) : truncated;
         }),
       ),
     ),
@@ -589,7 +591,7 @@ function listDeliveries(): void {
       truncateCell(delivery.id, 24),
       truncateCell(delivery.short_id ?? "-", 12),
       truncateCell(delivery.name, 30),
-      truncateCell(statusColor(delivery.status), 12),
+      statusColor(truncateCell(delivery.status, 12)),
       truncateCell(delivery.target_date ?? "-", 16),
       truncateMiddleCell(path.relative(root, filePath), 30),
     ]);
@@ -623,6 +625,7 @@ export function registerListCommand(program: Command): void {
 
   list
     .command("tasks")
+    .alias("task")
     .description("List tasks")
     .option("--status <status>", "Filter by status")
     .option("--track <track>", "Filter by home/contributing track lens, using `coop use track` if omitted")
@@ -640,6 +643,7 @@ export function registerListCommand(program: Command): void {
 
   list
     .command("ideas")
+    .alias("idea")
     .description("List ideas")
     .option("--status <status>", "Filter by status")
     .option("--sort <sort>", "Sort by id|status|title|updated|created")

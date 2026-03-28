@@ -1098,17 +1098,29 @@ describe.sequential("CLI runtime", () => {
       expect(listScoped.output).toContain("Very long task title for tr...");
       expect(listScoped.output).not.toContain("Very long task title for truncation coverage in task listings");
       expect(listScoped.output).toContain("Track");
-      expect(listScoped.output).not.toContain("Delivery  ");
+      expect(listScoped.output).toContain("Delivery");
 
       const listByDelivery = await runInRepo(repoRoot, ["list", "tasks", "--delivery", "MVP"]);
       assertSuccess(listByDelivery);
       expect(listByDelivery.output).toContain("UX-101");
       expect(listByDelivery.output).toContain("UX-102");
 
+      const listBySingularTask = await runInRepo(repoRoot, ["list", "task", "--delivery", "MVP"]);
+      assertSuccess(listBySingularTask);
+      expect(listBySingularTask.output).toContain("UX-101");
+
+      const listIdeasSingular = await runInRepo(repoRoot, ["list", "idea"]);
+      assertSuccess(listIdeasSingular);
+      expect(listIdeasSingular.output).toContain("No ideas found.");
+
       const listTracks = await runInRepo(repoRoot, ["list", "tracks"]);
       assertSuccess(listTracks);
       expect(listTracks.output).toContain("planned-infra");
       expect(listTracks.output).toContain("mvp");
+
+      const listDeliveriesSingular = await runInRepo(repoRoot, ["list", "delivery"]);
+      assertSuccess(listDeliveriesSingular);
+      expect(listDeliveriesSingular.output).toContain("mvp");
 
       const listByPriority = await runInRepo(repoRoot, ["list", "tasks", "--track", "mvp", "--sort", "priority"]);
       assertSuccess(listByPriority);
@@ -1168,6 +1180,12 @@ describe.sequential("CLI runtime", () => {
       const timelineDefaultDelivery = await runInRepo(repoRoot, ["view", "timeline"]);
       assertSuccess(timelineDefaultDelivery);
       expect(timelineDefaultDelivery.output).toContain("Timeline: MVP (mvp)");
+
+      const resetContext = await runInRepo(repoRoot, ["use", "reset"]);
+      assertSuccess(resetContext);
+      expect(resetContext.output).toContain("- Track: unset");
+      expect(resetContext.output).toContain("- Delivery: unset");
+      expect(resetContext.output).toContain("- Version: unset");
     } finally {
       if (previousHome === undefined) {
         delete process.env.COOP_HOME;
@@ -1240,6 +1258,14 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(showDeliveryByName);
     expect(showDeliveryByName.output).toContain("Delivery: mvp");
     expect(showDeliveryByName.output).toContain("Name: MVP");
+
+    const duplicateTrackName = await runInRepo(repoRoot, ["create", "track", "--id", "mvp-2", "--name", "mVp"]);
+    expect(duplicateTrackName.code).toBe(1);
+    expect(duplicateTrackName.output).toContain("Track name 'mVp' conflicts with existing track 'mvp' (MVP)");
+
+    const duplicateDeliveryName = await runInRepo(repoRoot, ["create", "delivery", "--id", "mvp-2", "--name", "mVp"]);
+    expect(duplicateDeliveryName.code).toBe(1);
+    expect(duplicateDeliveryName.output).toContain("Delivery name 'mVp' conflicts with existing delivery 'mvp' (MVP)");
 
     const listTasks = await runInRepo(repoRoot, ["list", "tasks", "--columns", "short,id,title,track"]);
     assertSuccess(listTasks);

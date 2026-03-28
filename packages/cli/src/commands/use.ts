@@ -75,4 +75,12 @@ export function registerUseCommand(program: Command): void {
       const root = resolveRepoRoot();
       printContext(clearWorkingContext(root, resolveCoopHome(), scope));
     });
+
+  use
+    .command("reset")
+    .description("Clear all working-context values")
+    .action(() => {
+      const root = resolveRepoRoot();
+      printContext(clearWorkingContext(root, resolveCoopHome(), "all"));
+    });
 }
