@@ -52,8 +52,7 @@ function printNamingOverview(): void {
   console.log("Built-in tokens:");
   console.log("  <TYPE>     entity type such as IDEA, TASK, DELIVERY");
   console.log("  <TITLE>    semantic title token (defaults to TITLE16)");
-  console.log("  <TITLE16>  semantic title token capped to 16 chars");
-  console.log("  <TITLE24>  semantic title token capped to 24 chars");
+  console.log("  <TITLE##>  semantic title token capped to the numeric suffix, e.g. TITLE18, TITLE8, or TITLE08");
   console.log("  <TRACK>    task track");
   console.log("  <NAME>     entity name/title");
   console.log("  <NAME_SLUG> lower-case slug of the entity name");
@@ -88,7 +87,7 @@ function printNamingOverview(): void {
   }, root)}`);
   console.log("Try:");
   console.log(`  coop naming preview "${sampleTitle}"`);
-  console.log("  coop naming set task <TYPE>-<TITLE24>-<SEQ>");
+  console.log("  coop naming set task <TYPE>-<TITLE8>-<SEQ>");
   console.log("  coop naming token create proj");
   console.log("  coop naming token value add proj UX");
 }

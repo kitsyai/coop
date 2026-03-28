@@ -1222,6 +1222,14 @@ describe.sequential("CLI runtime", () => {
     expect(resetTaskTemplate.output).toContain("task=<TYPE>-<TITLE16>-<SEQ>");
     assertSuccess(await runInRepo(repoRoot, ["naming", "set", "task", "<PROJ>-<FEAT>-<SEQ>"]));
 
+    const customWidthPreview = await runInRepo(repoRoot, ["naming", "preview", "Authentication user journey flow", "--entity", "task", "--template", "<TITLE8>-<SEQ>"]);
+    assertSuccess(customWidthPreview);
+    expect(customWidthPreview.output.trim()).toBe("AUTH-USER-1");
+
+    const zeroPaddedWidthPreview = await runInRepo(repoRoot, ["naming", "preview", "Authentication user journey flow", "--entity", "task", "--template", "<TITLE08>-<SEQ>"]);
+    assertSuccess(zeroPaddedWidthPreview);
+    expect(zeroPaddedWidthPreview.output.trim()).toBe("AUTH-USER-1");
+
     const preview = await runInRepo(repoRoot, ["naming", "preview", "UX Auth journey", "--entity", "task", "--proj", "UX", "--feat", "AUTH"]);
     assertSuccess(preview);
     expect(preview.output).toContain("UX-AUTH-1");

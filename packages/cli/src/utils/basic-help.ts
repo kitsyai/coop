@@ -7,7 +7,7 @@ export function renderBasicHelp(): string {
     "- `coop use track <id>` / `coop use delivery <id>` / `coop use reset`: manage working scope defaults",
     "- `coop list tracks` / `coop list deliveries`: inspect valid named values before assigning them",
     "- `coop naming`: inspect per-entity ID rules and naming tokens",
-    "- `coop naming preview \"Title\" --entity task`: preview the generated ID before creating an item",
+    "- `coop naming preview \"Title\" --entity task`: preview the generated ID before creating an item; templates support `TITLE##` like `TITLE18`, `TITLE8`, or `TITLE08`",
     "- `coop naming reset task`: reset one entity's naming template to the default",
     "- `coop next task` or `coop pick task`: choose work from COOP",
     "- `coop show <id>`: inspect a task, idea, or delivery",

@@ -77,8 +77,6 @@ const BUILT_IN_NAMING_TOKENS = new Set([
   "TYPE",
   "ENTITY",
   "TITLE",
-  "TITLE16",
-  "TITLE24",
   "TRACK",
   "STATUS",
   "TASK_TYPE",
@@ -90,6 +88,11 @@ const BUILT_IN_NAMING_TOKENS = new Set([
   "NAME",
   "NAME_SLUG",
 ]);
+
+function isBuiltInNamingToken(token: string): boolean {
+  const upper = token.toUpperCase();
+  return BUILT_IN_NAMING_TOKENS.has(upper) || /^TITLE\d{1,2}$/.test(upper);
+}
 const SEMANTIC_STOP_WORDS = new Set([
   "A",
   "AN",
@@ -569,7 +572,7 @@ export function semanticTitleToken(input: string, maxLength = DEFAULT_TITLE_TOKE
   const segments: string[] = [];
   let used = 0;
   for (const word of words) {
-    const remaining = safeMaxLength - used - (segments.length > 0 ? 1 : 0);
+    const remaining = safeMaxLength - used;
     if (remaining < 2) {
       break;
     }
@@ -578,7 +581,7 @@ export function semanticTitleToken(input: string, maxLength = DEFAULT_TITLE_TOKE
       continue;
     }
     segments.push(segment);
-    used += segment.length + (segments.length > 1 ? 1 : 0);
+    used += segment.length;
   }
 
   if (segments.length > 0) {
@@ -646,6 +649,7 @@ function buildIdContext(
     ENTITY: sanitizeTemplateValue(entityType, entityType),
     USER: normalizeIdPart(actor, "USER", 16),
     YYMMDD: shortDateToken(now),
+    TITLE_SOURCE: title,
     TITLE: semanticTitleToken(title, DEFAULT_TITLE_TOKEN_LENGTH),
     TITLE16: semanticTitleToken(title, 16),
     TITLE24: semanticTitleToken(title, 24),
@@ -688,7 +692,11 @@ function replaceTemplateToken(token: string, contextMap: Record<string, string>)
   if (upper === "TYPE" || upper === "ENTITY") return contextMap.TYPE;
   if (upper === "TITLE") return contextMap.TITLE;
   if (/^TITLE\d+$/.test(upper)) {
-    return contextMap[upper] || contextMap.TITLE;
+    const parsed = Number(upper.slice("TITLE".length));
+    if (Number.isInteger(parsed) && parsed > 0) {
+      return semanticTitleToken(contextMap.TITLE_SOURCE ?? "", parsed);
+    }
+    return contextMap.TITLE;
   }
   if (upper === "TRACK") return contextMap.TRACK;
   if (upper === "TASK_TYPE") return contextMap.TASK_TYPE;
@@ -733,7 +741,7 @@ export function requiredCustomNamingTokens(root: string, entityType: IdGeneratio
   const config = readCoopConfig(root);
   const template = config.idNamingTemplates[entityType];
   return extractTemplateTokens(template)
-    .filter((token) => !BUILT_IN_NAMING_TOKENS.has(token))
+    .filter((token) => !isBuiltInNamingToken(token))
     .map((token) => token.toLowerCase());
 }
 
@@ -824,7 +832,7 @@ export function previewNamingTemplate(template: string, context: IdGenerationCon
   const usedTemplate = template.trim().length > 0 ? template : config.idNamingTemplates[context.entityType];
   const referencedTokens = extractTemplateTokens(usedTemplate);
   for (const token of referencedTokens) {
-    if (!BUILT_IN_NAMING_TOKENS.has(token) && !config.idTokens[token.toLowerCase()]) {
+    if (!isBuiltInNamingToken(token) && !config.idTokens[token.toLowerCase()]) {
       throw new Error(`Naming template references unknown token <${token}>.`);
     }
   }
@@ -843,7 +851,7 @@ export function generateConfiguredId(root: string, existingIds: string[], contex
   const template = config.idNamingTemplates[context.entityType];
   const referencedTokens = extractTemplateTokens(template);
   for (const token of referencedTokens) {
-    if (BUILT_IN_NAMING_TOKENS.has(token)) {
+    if (isBuiltInNamingToken(token)) {
       continue;
     }
     if (!config.idTokens[token.toLowerCase()]) {
