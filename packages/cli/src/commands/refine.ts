@@ -10,7 +10,7 @@ import { ensureCoopInitialized, readCoopConfig, resolveRepoRoot } from "../utils
 import {
   applyRefinementDraft,
   assignCreateProposalIds,
-  parseRefinementDraftInput,
+  parseRefinementDraftInputWithWarnings,
   printDraftSummary,
   readDraftContent,
   writeDraftFile,
@@ -149,7 +149,11 @@ export function registerRefineCommand(program: Command): void {
       const root = resolveRepoRoot();
       const projectDir = ensureCoopInitialized(root);
       const draftInput = await readDraftContent(root, options);
-      const draft = parseRefinementDraftInput(draftInput.content, draftInput.source);
+      const parsedDraft = parseRefinementDraftInputWithWarnings(draftInput.content, draftInput.source);
+      for (const warning of parsedDraft.warnings) {
+        console.warn(`[COOP][warn] ${warning}`);
+      }
+      const draft = parsedDraft.value;
       const written = applyRefinementDraft(root, projectDir, draft);
       console.log(`[COOP] applied draft from ${draftInput.source}: ${written.length} task file(s) updated`);
       for (const filePath of written) {

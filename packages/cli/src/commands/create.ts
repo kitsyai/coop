@@ -25,8 +25,14 @@ import { create_provider_idea_decomposer, decompose_idea_to_tasks } from "@kitsy
 
 import { ask, select } from "../utils/prompt";
 import { resolveReference } from "../utils/aliases";
-import { parseIdeaDraftInput, writeIdeaFromDraft } from "../utils/idea-drafts";
-import { applyRefinementDraft, assignCreateProposalIds, ensureValidCreateOnlyDraft, parseTaskDraftOrRefinement, readDraftContent } from "../utils/refinement-drafts";
+import { parseIdeaDraftInputWithWarnings, writeIdeaFromDraft } from "../utils/idea-drafts";
+import {
+  applyRefinementDraft,
+  assignCreateProposalIds,
+  ensureValidCreateOnlyDraft,
+  parseTaskDraftOrRefinementWithWarnings,
+  readDraftContent,
+} from "../utils/refinement-drafts";
 import {
   ensureCoopInitialized,
   defaultCoopAuthor,
@@ -116,6 +122,14 @@ function collectMultiValue(value: string, previous: string[] = []): string[] {
   return [...previous, ...parseCsv(value)];
 }
 
+function collectRepeatedValue(value: string, previous: string[] = []): string[] {
+  const next = value.trim();
+  if (!next) {
+    return previous;
+  }
+  return [...previous, next];
+}
+
 function toNumber(value: string | undefined, field: string): number | undefined {
   if (value == null || value.trim().length === 0) return undefined;
   const parsed = Number(value);
@@ -133,6 +147,12 @@ function plusDaysIso(days: number): string {
 
 function unique(values: string[]): string[] {
   return Array.from(new Set(values));
+}
+
+function printDraftWarnings(warnings: string[]): void {
+  for (const warning of warnings) {
+    console.warn(`[COOP][warn] ${warning}`);
+  }
 }
 
 function assertNoCaseInsensitiveNameConflict<T extends { id: string; name: string }>(
@@ -290,10 +310,10 @@ export function registerCreateCommand(program: Command): void {
     .option("--delivery <delivery>", "Primary delivery id")
     .option("--priority <priority>", "Task priority")
     .option("--body <body>", "Markdown body")
-    .option("--acceptance <items>", "Comma-separated acceptance criteria", collectMultiValue, [])
-    .option("--tests-required <items>", "Comma-separated required tests", collectMultiValue, [])
-    .option("--authority-ref <ref>", "Authority document reference", collectMultiValue, [])
-    .option("--derived-ref <ref>", "Derived planning document reference", collectMultiValue, [])
+    .option("--acceptance <text>", "Acceptance criterion; repeat the flag to add multiple entries", collectRepeatedValue, [])
+    .option("--tests-required <text>", "Required test; repeat the flag to add multiple entries", collectRepeatedValue, [])
+    .option("--authority-ref <ref>", "Authority document reference; repeat the flag to add multiple entries", collectRepeatedValue, [])
+    .option("--derived-ref <ref>", "Derived planning document reference; repeat the flag to add multiple entries", collectRepeatedValue, [])
     .option("--from-file <path>", "Create task(s) from task draft/refinement draft file")
     .option("--stdin", "Read task draft/refinement draft from stdin")
     .option("--interactive", "Prompt for optional fields")
@@ -351,8 +371,10 @@ export function registerCreateCommand(program: Command): void {
           fromFile: options.fromFile,
           stdin: options.stdin,
         });
+        const parsedDraftResult = parseTaskDraftOrRefinementWithWarnings(draftInput.content, draftInput.source);
+        printDraftWarnings(parsedDraftResult.warnings);
         const parsedDraft = ensureValidCreateOnlyDraft(
-          assignCreateProposalIds(root, parseTaskDraftOrRefinement(draftInput.content, draftInput.source)),
+          assignCreateProposalIds(root, parsedDraftResult.value),
           draftInput.source,
         );
         const written = applyRefinementDraft(root, coop, parsedDraft);
@@ -609,7 +631,9 @@ export function registerCreateCommand(program: Command): void {
           fromFile: options.fromFile,
           stdin: options.stdin,
         });
-        const written = writeIdeaFromDraft(root, coop, parseIdeaDraftInput(draftInput.content, draftInput.source));
+        const parsedIdeaDraft = parseIdeaDraftInputWithWarnings(draftInput.content, draftInput.source);
+        printDraftWarnings(parsedIdeaDraft.warnings);
+        const written = writeIdeaFromDraft(root, coop, parsedIdeaDraft.value);
         console.log(`[COOP] created 1 idea file from ${draftInput.source}`);
         console.log(`Created idea: ${path.relative(root, written)}`);
         return;

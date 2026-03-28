@@ -9,6 +9,7 @@ export function renderBasicHelp(): string {
     "- `coop naming`: inspect per-entity ID rules and naming tokens",
     "- `coop naming preview \"Title\" --entity task`: preview the generated ID before creating an item; templates support `TITLE##` like `TITLE18`, `TITLE8`, or `TITLE08`",
     "- `coop naming reset task`: reset one entity's naming template to the default",
+    "- `coop create task --from-file draft.yml` / `coop create idea --stdin`: ingest structured drafts; COOP keeps only recognized fields, fills metadata, and warns on ignored fields",
     "- `coop next task` or `coop pick task`: choose work from COOP",
     "- `coop show <id>`: inspect a task, idea, or delivery",
     "- `coop list tasks --track <id>`: browse scoped work",

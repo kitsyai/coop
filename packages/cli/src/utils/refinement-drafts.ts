@@ -19,6 +19,11 @@ import type { RefinementDraft, RefinementTaskProposal } from "@kitsy/coop-ai";
 import { findTaskFileById, generateConfiguredId, listTaskFiles } from "./repo";
 import { readStdinText } from "./stdin";
 
+type DraftParseResult<T> = {
+  value: T;
+  warnings: string[];
+};
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
@@ -30,6 +35,13 @@ function nonEmptyStrings(value: unknown): string[] | undefined {
     .map((item) => item.trim())
     .filter(Boolean);
   return entries.length > 0 ? entries : undefined;
+}
+
+function formatIgnoredFieldWarning(source: string, context: string, keys: string[]): string {
+  if (keys.length === 0) {
+    return "";
+  }
+  return `${source}: ignored unknown ${context} field(s): ${keys.sort((a, b) => a.localeCompare(b)).join(", ")}`;
 }
 
 function refinementDir(projectDir: string): string {
@@ -96,7 +108,7 @@ export function printDraftSummary(root: string, draft: RefinementDraft, filePath
   console.log(`[COOP] apply with: coop apply draft --from-file ${path.relative(root, filePath)}`);
 }
 
-export function parseRefinementDraftInput(content: string, source: string): RefinementDraft {
+export function parseRefinementDraftInputWithWarnings(content: string, source: string): DraftParseResult<RefinementDraft> {
   const parsed = parseYamlContent<Record<string, unknown>>(content, source);
   if (parsed.kind !== "refinement_draft" || parsed.version !== 1) {
     throw new Error(`${source}: not a supported COOP refinement draft.`);
@@ -108,7 +120,34 @@ export function parseRefinementDraftInput(content: string, source: string): Refi
   const sourceId = typeof sourceRecord.id === "string" ? sourceRecord.id : "";
   const sourceTitle = typeof sourceRecord.title === "string" ? sourceRecord.title : sourceId;
   const proposalsRaw = Array.isArray(parsed.proposals) ? parsed.proposals : [];
-  const proposals = proposalsRaw.map((entry) => {
+  const warnings: string[] = [];
+  const draftAllowedKeys = new Set(["kind", "version", "mode", "source", "summary", "generated_at", "proposals"]);
+  const ignoredDraftKeys = Object.keys(parsed).filter((key) => !draftAllowedKeys.has(key));
+  if (ignoredDraftKeys.length > 0) {
+    warnings.push(formatIgnoredFieldWarning(source, "refinement draft", ignoredDraftKeys));
+  }
+  const sourceAllowedKeys = new Set(["id", "title"]);
+  const ignoredSourceKeys = Object.keys(sourceRecord).filter((key) => !sourceAllowedKeys.has(key));
+  if (ignoredSourceKeys.length > 0) {
+    warnings.push(formatIgnoredFieldWarning(source, "refinement draft source", ignoredSourceKeys));
+  }
+  const proposalAllowedKeys = new Set([
+    "action",
+    "id",
+    "target_id",
+    "title",
+    "type",
+    "status",
+    "track",
+    "priority",
+    "depends_on",
+    "acceptance",
+    "tests_required",
+    "authority_refs",
+    "derived_refs",
+    "body",
+  ]);
+  const proposals = proposalsRaw.map((entry, index) => {
     if (!isObject(entry)) {
       throw new Error(`${source}: refinement draft proposal must be an object.`);
     }
@@ -119,6 +158,10 @@ export function parseRefinementDraftInput(content: string, source: string): Refi
     const title = typeof entry.title === "string" && entry.title.trim() ? entry.title.trim() : "";
     if (!title) {
       throw new Error(`${source}: refinement draft proposal title is required.`);
+    }
+    const ignoredProposalKeys = Object.keys(entry).filter((key) => !proposalAllowedKeys.has(key));
+    if (ignoredProposalKeys.length > 0) {
+      warnings.push(formatIgnoredFieldWarning(source, `refinement draft proposal ${index + 1}`, ignoredProposalKeys));
     }
     return {
       action,
@@ -157,19 +200,26 @@ export function parseRefinementDraftInput(content: string, source: string): Refi
   }
 
   return {
-    kind: "refinement_draft",
-    version: 1,
-    mode: parsed.mode,
-    source: {
-      entity_type: parsed.mode,
-      id: sourceId,
-      title: sourceTitle,
+    value: {
+      kind: "refinement_draft",
+      version: 1,
+      mode: parsed.mode,
+      source: {
+        entity_type: parsed.mode,
+        id: sourceId,
+        title: sourceTitle,
+      },
+      summary: typeof parsed.summary === "string" && parsed.summary.trim() ? parsed.summary.trim() : `Refinement draft for ${sourceId}`,
+      generated_at:
+        typeof parsed.generated_at === "string" && parsed.generated_at.trim() ? parsed.generated_at.trim() : new Date().toISOString(),
+      proposals,
     },
-    summary: typeof parsed.summary === "string" && parsed.summary.trim() ? parsed.summary.trim() : `Refinement draft for ${sourceId}`,
-    generated_at:
-      typeof parsed.generated_at === "string" && parsed.generated_at.trim() ? parsed.generated_at.trim() : new Date().toISOString(),
-    proposals,
+    warnings,
   };
+}
+
+export function parseRefinementDraftInput(content: string, source: string): RefinementDraft {
+  return parseRefinementDraftInputWithWarnings(content, source).value;
 }
 
 function taskFromProposal(proposal: RefinementTaskProposal, fallbackDate: string): Task {
@@ -277,7 +327,7 @@ export async function readDraftContent(root: string, options: { fromFile?: strin
   throw new Error("Provide --from-file <path> or --stdin.");
 }
 
-function parseTaskDraftObject(record: Record<string, unknown>, source: string): RefinementDraft {
+function parseTaskDraftObject(record: Record<string, unknown>, source: string): DraftParseResult<RefinementDraft> {
   const title = typeof record.title === "string" ? record.title.trim() : "";
   if (!title) {
     throw new Error(`${source}: task draft title is required.`);
@@ -301,54 +351,86 @@ function parseTaskDraftObject(record: Record<string, unknown>, source: string): 
       ? record.priority
       : undefined;
   const origin = isObject(record.origin) ? record.origin : {};
+  const taskAllowedKeys = new Set([
+    "id",
+    "title",
+    "type",
+    "status",
+    "track",
+    "priority",
+    "depends_on",
+    "acceptance",
+    "tests_required",
+    "authority_refs",
+    "derived_refs",
+    "origin",
+    "body",
+  ]);
+  const originAllowedKeys = new Set(["authority_refs", "derived_refs"]);
+  const ignoredTaskKeys = Object.keys(record).filter((key) => !taskAllowedKeys.has(key));
+  const ignoredOriginKeys = Object.keys(origin).filter((key) => !originAllowedKeys.has(key));
+  const warnings: string[] = [];
+  if (ignoredTaskKeys.length > 0) {
+    warnings.push(formatIgnoredFieldWarning(source, "task draft", ignoredTaskKeys));
+  }
+  if (ignoredOriginKeys.length > 0) {
+    warnings.push(formatIgnoredFieldWarning(source, "task draft origin", ignoredOriginKeys));
+  }
   return {
-    kind: "refinement_draft",
-    version: 1,
-    mode: "task",
-    source: {
-      entity_type: "task",
-      id: id ?? "draft-task",
-      title,
-    },
-    summary: `Imported task draft for ${title}`,
-    generated_at: new Date().toISOString(),
-    proposals: [
-      {
-        action: "create",
-        id,
+    value: {
+      kind: "refinement_draft",
+      version: 1,
+      mode: "task",
+      source: {
+        entity_type: "task",
+        id: id ?? "draft-task",
         title,
-        type,
-        status,
-        track: typeof record.track === "string" ? record.track.trim() || undefined : undefined,
-        priority,
-        depends_on: nonEmptyStrings(record.depends_on),
-        acceptance: nonEmptyStrings(record.acceptance),
-        tests_required: nonEmptyStrings(record.tests_required),
-        authority_refs: nonEmptyStrings(record.authority_refs) ?? nonEmptyStrings(origin.authority_refs),
-        derived_refs: nonEmptyStrings(record.derived_refs) ?? nonEmptyStrings(origin.derived_refs),
-        body: typeof record.body === "string" ? record.body : undefined,
       },
-    ],
+      summary: `Imported task draft for ${title}`,
+      generated_at: new Date().toISOString(),
+      proposals: [
+        {
+          action: "create",
+          id,
+          title,
+          type,
+          status,
+          track: typeof record.track === "string" ? record.track.trim() || undefined : undefined,
+          priority,
+          depends_on: nonEmptyStrings(record.depends_on),
+          acceptance: nonEmptyStrings(record.acceptance),
+          tests_required: nonEmptyStrings(record.tests_required),
+          authority_refs: nonEmptyStrings(record.authority_refs) ?? nonEmptyStrings(origin.authority_refs),
+          derived_refs: nonEmptyStrings(record.derived_refs) ?? nonEmptyStrings(origin.derived_refs),
+          body: typeof record.body === "string" ? record.body : undefined,
+        },
+      ],
+    },
+    warnings,
   };
 }
 
-export function parseTaskDraftOrRefinement(content: string, source: string): RefinementDraft {
+export function parseTaskDraftOrRefinementWithWarnings(content: string, source: string): DraftParseResult<RefinementDraft> {
   const trimmed = content.trimStart();
   if (trimmed.startsWith("---")) {
     const { frontmatter, body } = parseFrontmatterContent(content, source);
-    const draft = parseTaskDraftObject(frontmatter, source);
-    draft.proposals[0] = {
-      ...draft.proposals[0]!,
-      body: body || draft.proposals[0]?.body,
+    const parsed = parseTaskDraftObject(frontmatter, source);
+    parsed.value.proposals[0] = {
+      ...parsed.value.proposals[0]!,
+      body: body || parsed.value.proposals[0]?.body,
     };
-    return draft;
+    return parsed;
   }
 
   const parsed = parseYamlContent<Record<string, unknown>>(content, source);
   if (parsed.kind === "refinement_draft") {
-    return parseRefinementDraftInput(content, source);
+    return parseRefinementDraftInputWithWarnings(content, source);
   }
   return parseTaskDraftObject(parsed, source);
+}
+
+export function parseTaskDraftOrRefinement(content: string, source: string): RefinementDraft {
+  return parseTaskDraftOrRefinementWithWarnings(content, source).value;
 }
 
 export function ensureValidCreateOnlyDraft(draft: RefinementDraft, source: string): RefinementDraft {

@@ -23,6 +23,11 @@ type IdeaDraft = {
   body?: string;
 };
 
+type DraftParseResult<T> = {
+  value: T;
+  warnings: string[];
+};
+
 function asUniqueStrings(value: unknown): string[] | undefined {
   if (!Array.isArray(value)) return undefined;
   const entries = Array.from(
@@ -36,7 +41,14 @@ function asUniqueStrings(value: unknown): string[] | undefined {
   return entries.length > 0 ? entries : undefined;
 }
 
-function parseIdeaDraftObject(record: Record<string, unknown>, source: string): IdeaDraft {
+function formatIgnoredFieldWarning(source: string, context: string, keys: string[]): string {
+  if (keys.length === 0) {
+    return "";
+  }
+  return `${source}: ignored unknown ${context} field(s): ${keys.sort((a, b) => a.localeCompare(b)).join(", ")}`;
+}
+
+function parseIdeaDraftObject(record: Record<string, unknown>, source: string): DraftParseResult<IdeaDraft> {
   const title = typeof record.title === "string" ? record.title.trim() : "";
   if (!title) {
     throw new Error(`${source}: idea draft title is required.`);
@@ -47,30 +59,44 @@ function parseIdeaDraftObject(record: Record<string, unknown>, source: string): 
     throw new Error(`${source}: invalid idea status '${status}'.`);
   }
 
+  const allowedKeys = new Set(["id", "title", "author", "source", "status", "tags", "aliases", "linked_tasks", "body"]);
+  const ignoredKeys = Object.keys(record).filter((key) => !allowedKeys.has(key));
+
   return {
-    id: typeof record.id === "string" && record.id.trim() ? record.id.trim().toUpperCase() : undefined,
-    title,
-    author: typeof record.author === "string" && record.author.trim() ? record.author.trim() : undefined,
-    source: typeof record.source === "string" && record.source.trim() ? record.source.trim() : undefined,
-    status: status ? (status as Idea["status"]) : undefined,
-    tags: asUniqueStrings(record.tags),
-    aliases: asUniqueStrings(record.aliases),
-    linked_tasks: asUniqueStrings(record.linked_tasks),
-    body: typeof record.body === "string" ? record.body : undefined,
+    value: {
+      id: typeof record.id === "string" && record.id.trim() ? record.id.trim().toUpperCase() : undefined,
+      title,
+      author: typeof record.author === "string" && record.author.trim() ? record.author.trim() : undefined,
+      source: typeof record.source === "string" && record.source.trim() ? record.source.trim() : undefined,
+      status: status ? (status as Idea["status"]) : undefined,
+      tags: asUniqueStrings(record.tags),
+      aliases: asUniqueStrings(record.aliases),
+      linked_tasks: asUniqueStrings(record.linked_tasks),
+      body: typeof record.body === "string" ? record.body : undefined,
+    },
+    warnings: ignoredKeys.length > 0 ? [formatIgnoredFieldWarning(source, "idea draft", ignoredKeys)] : [],
   };
 }
 
-export function parseIdeaDraftInput(content: string, source: string): IdeaDraft {
+export function parseIdeaDraftInputWithWarnings(content: string, source: string): DraftParseResult<IdeaDraft> {
   const trimmed = content.trimStart();
   if (trimmed.startsWith("---")) {
     const { frontmatter, body } = parseFrontmatterContent(content, source);
+    const parsed = parseIdeaDraftObject(frontmatter, source);
     return {
-      ...parseIdeaDraftObject(frontmatter, source),
-      body: body || (typeof frontmatter.body === "string" ? frontmatter.body : undefined),
+      value: {
+        ...parsed.value,
+        body: body || (typeof frontmatter.body === "string" ? frontmatter.body : undefined),
+      },
+      warnings: parsed.warnings,
     };
   }
 
   return parseIdeaDraftObject(parseYamlContent<Record<string, unknown>>(content, source), source);
+}
+
+export function parseIdeaDraftInput(content: string, source: string): IdeaDraft {
+  return parseIdeaDraftInputWithWarnings(content, source).value;
 }
 
 export function writeIdeaFromDraft(root: string, projectDir: string, draft: IdeaDraft): string {

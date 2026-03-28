@@ -118,8 +118,8 @@ const catalog: AiHelpCatalog = {
       description: "Create ideas, tasks, tracks, and deliveries.",
       commands: [
         { usage: "coop create idea \"Subscription page\"", purpose: "Create an idea with a positional title." },
-        { usage: "coop create idea --from-file idea-draft.yml", purpose: "Ingest a structured idea draft file." },
-        { usage: "cat idea.md | coop create idea --stdin", purpose: "Ingest an idea draft from stdin." },
+        { usage: "coop create idea --from-file idea-draft.yml", purpose: "Ingest a structured idea draft file; COOP keeps only recognized fields, synthesizes canonical metadata, and warns on ignored fields." },
+        { usage: "cat idea.md | coop create idea --stdin", purpose: "Ingest an idea draft from stdin with the same schema-filtered behavior." },
         { usage: "coop create task \"Implement webhook pipeline\"", purpose: "Create a task with defaults." },
         { usage: "coop create task \"UX: Auth user journey\" --id UX-AUTH-1", purpose: "Create a task with an explicit primary ID." },
         { usage: "coop create task \"UX: Auth user journey\" --proj UX --feat AUTH", purpose: "Create a task using configured naming tokens." },
@@ -127,11 +127,11 @@ const catalog: AiHelpCatalog = {
         { usage: "coop create track MVP", purpose: "Create a named track with slug-style default ID." },
         {
           usage:
-            "coop create task --title \"Lock auth contract\" --acceptance \"Contract approved,Client mapping documented\" --tests-required \"Contract fixture test\" --authority-ref docs/webapp-mvp-plan.md#auth",
-          purpose: "Create a planning-grade task with acceptance, tests, and origin refs.",
+            "coop create task --title \"Lock auth contract\" --acceptance \"Contract approved, client mapping documented\" --acceptance \"Rollback path documented\" --tests-required \"Contract fixture test\" --authority-ref docs/webapp-mvp-plan.md#auth",
+          purpose: "Create a planning-grade task with repeatable free-text acceptance/tests fields and origin refs.",
         },
-        { usage: "coop create task --from-file task-draft.yml", purpose: "Ingest a structured task draft file." },
-        { usage: "cat task.md | coop create task --stdin", purpose: "Ingest a task draft from stdin." },
+        { usage: "coop create task --from-file task-draft.yml", purpose: "Ingest a structured task draft file; COOP keeps only recognized fields, synthesizes canonical metadata, and warns on ignored fields." },
+        { usage: "cat task.md | coop create task --stdin", purpose: "Ingest a task draft from stdin with the same schema-filtered behavior." },
         { usage: "coop create delivery --name MVP --scope PM-100,PM-101", purpose: "Create a delivery from task scope." },
       ],
     },
@@ -143,7 +143,7 @@ const catalog: AiHelpCatalog = {
         { usage: "coop refine idea IDEA-101 --apply", purpose: "Refine an idea and apply the resulting draft." },
         { usage: "coop refine task PM-101", purpose: "Enrich a task with planning context and execution detail." },
         { usage: "coop refine task PM-101 --input-file docs/plan.md", purpose: "Use an additional planning brief during refinement." },
-        { usage: "cat refinement.yml | coop apply draft --stdin", purpose: "Apply a refinement draft streamed from another process." },
+        { usage: "cat refinement.yml | coop apply draft --stdin", purpose: "Apply a refinement draft streamed from another process; unknown draft fields are ignored with warnings." },
       ],
     },
     {
@@ -229,6 +229,8 @@ const catalog: AiHelpCatalog = {
   execution_model: [
     "Agents or services may send drafts through files or stdin, but COOP owns canonical writes.",
     "Use `coop create ... --from-file|--stdin` and `coop apply draft` instead of editing `.coop` task or idea files directly.",
+    "Draft files are input bundles, not raw frontmatter passthrough. COOP keeps only recognized fields, fills canonical metadata itself, and warns when it ignores unknown fields.",
+    "For task creation, repeat `--acceptance`, `--tests-required`, `--authority-ref`, and `--derived-ref` to append multiple entries. Commas inside one value are preserved.",
     "Use `coop update`, `coop comment`, and `coop log-time` for task mutations instead of manually editing task files.",
     "Use `coop log --last --verbose` when command execution fails and the concise error points to a stack trace.",
     "If a workflow depends on stable human-readable IDs, inspect `coop naming` or `coop config id.naming` before creating items.",

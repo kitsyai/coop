@@ -955,6 +955,30 @@ describe.sequential("CLI runtime", () => {
           "create",
           "task",
           "--id",
+          "UX-103",
+          "--title",
+          "Acceptance commas preserved",
+          "--type",
+          "feature",
+          "--status",
+          "todo",
+          "--track",
+          "planned-infra",
+          "--acceptance",
+          "Route list includes /login, /signup, and /forgot-password",
+          "--acceptance",
+          "Auth shell handles redirect fallback",
+          "--tests-required",
+          "integration, smoke wording stays intact",
+          "--authority-ref",
+          "docs/webapp-mvp-plan.md#auth,flows",
+        ]),
+      );
+      assertSuccess(
+        await runInRepo(repoRoot, [
+          "create",
+          "task",
+          "--id",
           "UX-102",
           "--title",
           "Very long task title for truncation coverage in task listings",
@@ -1042,6 +1066,13 @@ describe.sequential("CLI runtime", () => {
       expect(shownTask.output).toContain("Story Points: 3");
       expect(shownTask.output).toContain("Needs security pass");
       expect(shownTask.output).toContain("pairing");
+
+      const shownLiteralListTask = await runInRepo(repoRoot, ["show", "UX-103"]);
+      assertSuccess(shownLiteralListTask);
+      expect(shownLiteralListTask.output).toContain("Route list includes /login, /signup, and /forgot-password");
+      expect(shownLiteralListTask.output).toContain("Auth shell handles redirect fallback");
+      expect(shownLiteralListTask.output).toContain("integration, smoke wording stays intact");
+      expect(shownLiteralListTask.output).toContain("docs/webapp-mvp-plan.md#auth,flows");
 
       const shownDelivery = await runInRepo(repoRoot, ["show", "MVP"]);
       assertSuccess(shownDelivery);
