@@ -718,7 +718,7 @@ describe.sequential("CLI runtime", () => {
     expect(nextTask.output).toContain("Track: backend");
     expect(nextTask.output).toContain("Top task selected first");
 
-    const picked = await runInRepo(repoRoot, ["pick", "task", "--claim", "--actor", "dev1", "--user", "lead-user"]);
+    const picked = await runInRepo(repoRoot, ["pick", "--claim", "--actor", "dev1", "--user", "lead-user"]);
     assertSuccess(picked);
     expect(picked.output).toContain("Selected task: FLOW-101");
     expect(picked.output).toContain("Assigned FLOW-101: - -> dev1");
@@ -729,7 +729,7 @@ describe.sequential("CLI runtime", () => {
     expect(pickedTask.output).toContain("Status: in_progress");
     expect(pickedTask.output).toContain("Assignee: dev1");
 
-    const started = await runInRepo(repoRoot, ["start", "task", "FLOW-103", "--claim", "--actor", "dev2", "--user", "lead-user"]);
+    const started = await runInRepo(repoRoot, ["start", "FLOW-103", "--claim", "--actor", "dev2", "--user", "lead-user"]);
     assertSuccess(started);
     expect(started.output).toContain("Selected task: FLOW-103");
     expect(started.output).toContain("Assigned FLOW-103: - -> dev2");
@@ -867,11 +867,11 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(review);
     expect(review.output).toContain("Updated LIFE-101: in_progress -> in_review");
 
-    const blockFromReview = await runInRepo(repoRoot, ["block", "task", "LIFE-101"]);
+    const blockFromReview = await runInRepo(repoRoot, ["block", "LIFE-101"]);
     assertSuccess(blockFromReview);
     expect(blockFromReview.output).toContain("Updated LIFE-101: in_review -> blocked");
 
-    const unblockFromReview = await runInRepo(repoRoot, ["unblock", "task", "LIFE-101"]);
+    const unblockFromReview = await runInRepo(repoRoot, ["unblock", "LIFE-101"]);
     assertSuccess(unblockFromReview);
     expect(unblockFromReview.output).toContain("Updated LIFE-101: blocked -> todo");
 
@@ -944,11 +944,11 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(unblock);
     expect(unblock.output).toContain("Updated LIFE-102: blocked -> todo");
 
-    const cancel = await runInRepo(repoRoot, ["cancel", "task", "LIFE-102"]);
+    const cancel = await runInRepo(repoRoot, ["cancel", "LIFE-102"]);
     assertSuccess(cancel);
     expect(cancel.output).toContain("Updated LIFE-102: todo -> canceled");
 
-    const reopen = await runInRepo(repoRoot, ["reopen", "task", "LIFE-102"]);
+    const reopen = await runInRepo(repoRoot, ["reopen", "LIFE-102"]);
     assertSuccess(reopen);
     expect(reopen.output).toContain("Updated LIFE-102: canceled -> todo");
 

@@ -33,9 +33,9 @@ coop config artifacts.dir docs/agent-artifacts
 ```
 
 Agent contract notes:
-- `coop complete task <id>` requires the task to already be in `in_review`.
-- `coop start task <id>` can resume a blocked task directly into `in_progress` when the effective transition map allows `blocked -> in_progress`.
-- `coop unblock task <id>` always lands on `todo`; it does not restore the prior state.
+- `coop complete <id>` / `coop complete task <id>` requires the task to already be in `in_review`.
+- `coop start <id>` / `coop start task <id>` can resume a blocked task directly into `in_progress` when the effective transition map allows `blocked -> in_progress`.
+- `coop unblock <id>` / `coop unblock task <id>` always lands on `todo`; it does not restore the prior state.
 - `coop workflow transitions show|set|add|remove|reset` is the primary CLI surface for workspace transition policy.
 - multi-step recovery auto-hops write a transition audit artifact; direct transitions do not.
 - balanced initial prompts are the recommended default for normal implementation sessions.
@@ -66,9 +66,9 @@ Current implemented command families:
 - `coop create track ...`
 - `coop create delivery ... [--commit] [--user <user>] [--force]`
 - `coop next task [--track <track>] [--delivery <delivery>]`
-- `coop pick task [--track <track>] [--delivery <delivery>] [--claim] [--to <assignee>]`
-- `coop start task [id] [--claim] [--to <assignee>]`
-- `coop review|complete|block|unblock|cancel|reopen task <id>`
+- `coop pick [id] [--track <track>] [--delivery <delivery>] [--claim] [--to <assignee>]`
+- `coop start [id] [--claim] [--to <assignee>]`
+- `coop review|complete|block|unblock|cancel|reopen <id>`
 - `coop workflow transitions show|set|add|remove|reset`
 - `coop assign task <id> --to <assignee> [--actor <actor>]`
 - `coop list tasks|ideas|alias ...`

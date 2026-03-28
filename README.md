@@ -52,9 +52,9 @@ coop config artifacts.dir docs/agent-artifacts
 ```
 
 Agent workflow notes:
-- `coop complete task <id>` is not a shortcut from `in_progress`; agents should move a task through `coop review task <id>` first.
-- `coop start task <id>` can resume blocked work directly when `blocked -> in_progress` is allowed by the effective workflow map.
-- `coop unblock task <id>` always returns a task to `todo`; it does not restore a previous status.
+- `coop complete <id>` / `coop complete task <id>` is not a shortcut from `in_progress`; agents should move a task through `coop review <id>` / `coop review task <id>` first.
+- `coop start <id>` / `coop start task <id>` can resume blocked work directly when `blocked -> in_progress` is allowed by the effective workflow map.
+- `coop unblock <id>` / `coop unblock task <id>` always returns a task to `todo`; it does not restore a previous status.
 - `coop workflow transitions show|set|add|remove|reset` is the operator-facing surface for lifecycle policy.
 - only actual multi-step recovery auto-hops create transition-audit artifacts; direct transitions do not.
 - balanced initial prompts are the recommended default for normal implementation sessions.
@@ -144,14 +144,14 @@ coop show idea IDEA-100
 
 # Workflow and graph
 coop next task
-coop pick task --track backend --claim --actor dev1
-coop start task PM-100 --claim --actor dev1
-coop review task PM-100
-coop complete task PM-100
-coop block task PM-100
-coop unblock task PM-100
-coop cancel task PM-100
-coop reopen task PM-100
+coop pick --track backend --claim --actor dev1
+coop start PM-100 --claim --actor dev1
+coop review PM-100
+coop complete PM-100
+coop block PM-100
+coop unblock PM-100
+coop cancel PM-100
+coop reopen PM-100
 coop workflow transitions show
 coop workflow transitions add in_review blocked
 coop transition task PM-100 in_progress

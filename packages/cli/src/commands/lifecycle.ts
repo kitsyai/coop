@@ -78,16 +78,7 @@ function currentTaskSelection(root: string, id: string): string {
 
 export function registerLifecycleCommands(program: Command): void {
   for (const verb of lifecycleVerbs) {
-    program
-      .command(verb.name)
-      .description(verb.description)
-      .command("task")
-      .description(`${verb.description} by task id or alias`)
-      .argument("<id>", "Task ID or alias")
-      .option("--actor <actor>", "Actor performing the transition")
-      .option("--user <user>", "Current user for advisory authorization checks")
-      .option("--force", "Override advisory authorization checks")
-      .action(async (id: string, options: TransitionTaskOptions) => {
+    const runTransition = async (id: string, options: TransitionTaskOptions) => {
         const root = resolveRepoRoot();
         console.log(currentTaskSelection(root, id));
         const result =
@@ -103,6 +94,24 @@ export function registerLifecycleCommands(program: Command): void {
         if (typeof maybeAuditPath === "string" && maybeAuditPath.length > 0) {
           console.log(`Transition audit: ${maybeAuditPath}`);
         }
-      });
+      };
+
+    const command = program
+      .command(verb.name)
+      .description(verb.description)
+      .argument("<id>", "Task ID or alias")
+      .option("--actor <actor>", "Actor performing the transition")
+      .option("--user <user>", "Current user for advisory authorization checks")
+      .option("--force", "Override advisory authorization checks")
+      .action(runTransition);
+
+    command
+      .command("task")
+      .description(`${verb.description} by task id or alias`)
+      .argument("<id>", "Task ID or alias")
+      .option("--actor <actor>", "Actor performing the transition")
+      .option("--user <user>", "Current user for advisory authorization checks")
+      .option("--force", "Override advisory authorization checks")
+      .action(runTransition);
   }
 }

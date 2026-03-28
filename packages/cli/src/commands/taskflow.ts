@@ -134,21 +134,7 @@ export function registerTaskFlowCommands(program: Command): void {
     });
 
   const pick = program.command("pick").description("Pick the next COOP work item");
-  pick
-    .command("task")
-    .description("Select the top ready task and move it into active work")
-    .argument("[id]", "Task ID or alias")
-    .option("--track <track>", "Filter by the home/contributing track lens, else config.defaults.track if set")
-    .option("--delivery <delivery>", "Filter by delivery membership")
-    .option("--executor <executor>", "Filter by executor (human|ai|ci|hybrid)")
-    .option("--today <date>", "Evaluation date (YYYY-MM-DD)")
-    .option("--promote", "Promote the task in the current track/version context before starting it")
-    .option("--to <assignee>", "Assign the selected task before starting it")
-    .option("--claim", "Assign the selected task to the actor/user/default author before starting it")
-    .option("--actor <actor>", "Actor performing assignment/transition")
-    .option("--user <user>", "Current user for advisory authorization checks")
-    .option("--force", "Override advisory authorization checks")
-    .action(async (id: string | undefined, options: TaskFlowOptions & { executor?: string }) => {
+  const pickAction = async (id: string | undefined, options: TaskFlowOptions & { executor?: string }) => {
       const root = resolveRepoRoot();
       printResolvedSelectionContext(root, options);
       const selected = id?.trim()
@@ -178,24 +164,40 @@ export function registerTaskFlowCommands(program: Command): void {
       console.log(formatSelectedTask(selected.entry, selected.selection));
       maybePromote(root, selected.entry.task.id, options);
       await claimAndStart(root, selected.entry.task.id, options);
-    });
-
-  const start = program.command("start").description("Start COOP work on a task");
-  start
-    .command("task")
-    .description("Start a specific task, or the top ready task if no id is provided")
+    };
+  pick
     .argument("[id]", "Task ID or alias")
-    .option("--track <track>", "Filter by the home/contributing track lens when no id is provided, else config.defaults.track if set")
-    .option("--delivery <delivery>", "Filter by delivery membership when no id is provided")
-    .option("--executor <executor>", "Filter by executor (human|ai|ci|hybrid) when no id is provided")
-    .option("--today <date>", "Evaluation date (YYYY-MM-DD) when no id is provided")
+    .description("Select the top ready task and move it into active work")
+    .option("--track <track>", "Filter by the home/contributing track lens, else config.defaults.track if set")
+    .option("--delivery <delivery>", "Filter by delivery membership")
+    .option("--executor <executor>", "Filter by executor (human|ai|ci|hybrid)")
+    .option("--today <date>", "Evaluation date (YYYY-MM-DD)")
     .option("--promote", "Promote the task in the current track/version context before starting it")
-    .option("--to <assignee>", "Assign the task before starting it")
-    .option("--claim", "Assign the task to the actor/user/default author before starting it")
+    .option("--to <assignee>", "Assign the selected task before starting it")
+    .option("--claim", "Assign the selected task to the actor/user/default author before starting it")
     .option("--actor <actor>", "Actor performing assignment/transition")
     .option("--user <user>", "Current user for advisory authorization checks")
     .option("--force", "Override advisory authorization checks")
-    .action(async (id: string | undefined, options: TaskFlowOptions & { executor?: string }) => {
+    .action(pickAction);
+
+  pick
+    .command("task")
+    .description("Select the top ready task and move it into active work")
+    .argument("[id]", "Task ID or alias")
+    .option("--track <track>", "Filter by the home/contributing track lens, else config.defaults.track if set")
+    .option("--delivery <delivery>", "Filter by delivery membership")
+    .option("--executor <executor>", "Filter by executor (human|ai|ci|hybrid)")
+    .option("--today <date>", "Evaluation date (YYYY-MM-DD)")
+    .option("--promote", "Promote the task in the current track/version context before starting it")
+    .option("--to <assignee>", "Assign the selected task before starting it")
+    .option("--claim", "Assign the selected task to the actor/user/default author before starting it")
+    .option("--actor <actor>", "Actor performing assignment/transition")
+    .option("--user <user>", "Current user for advisory authorization checks")
+    .option("--force", "Override advisory authorization checks")
+    .action(pickAction);
+
+  const start = program.command("start").description("Start COOP work on a task");
+  const startAction = async (id: string | undefined, options: TaskFlowOptions & { executor?: string }) => {
       const root = resolveRepoRoot();
       printResolvedSelectionContext(root, options);
       const taskId =
@@ -231,5 +233,35 @@ export function registerTaskFlowCommands(program: Command): void {
       );
       maybePromote(root, reference.id, options);
       await claimAndStart(root, reference.id, options);
-    });
+    };
+  start
+    .argument("[id]", "Task ID or alias")
+    .description("Start a specific task, or the top ready task if no id is provided")
+    .option("--track <track>", "Filter by the home/contributing track lens when no id is provided, else config.defaults.track if set")
+    .option("--delivery <delivery>", "Filter by delivery membership when no id is provided")
+    .option("--executor <executor>", "Filter by executor (human|ai|ci|hybrid) when no id is provided")
+    .option("--today <date>", "Evaluation date (YYYY-MM-DD) when no id is provided")
+    .option("--promote", "Promote the task in the current track/version context before starting it")
+    .option("--to <assignee>", "Assign the task before starting it")
+    .option("--claim", "Assign the task to the actor/user/default author before starting it")
+    .option("--actor <actor>", "Actor performing assignment/transition")
+    .option("--user <user>", "Current user for advisory authorization checks")
+    .option("--force", "Override advisory authorization checks")
+    .action(startAction);
+
+  start
+    .command("task")
+    .description("Start a specific task, or the top ready task if no id is provided")
+    .argument("[id]", "Task ID or alias")
+    .option("--track <track>", "Filter by the home/contributing track lens when no id is provided, else config.defaults.track if set")
+    .option("--delivery <delivery>", "Filter by delivery membership when no id is provided")
+    .option("--executor <executor>", "Filter by executor (human|ai|ci|hybrid) when no id is provided")
+    .option("--today <date>", "Evaluation date (YYYY-MM-DD) when no id is provided")
+    .option("--promote", "Promote the task in the current track/version context before starting it")
+    .option("--to <assignee>", "Assign the task before starting it")
+    .option("--claim", "Assign the task to the actor/user/default author before starting it")
+    .option("--actor <actor>", "Actor performing assignment/transition")
+    .option("--user <user>", "Current user for advisory authorization checks")
+    .option("--force", "Override advisory authorization checks")
+    .action(startAction);
 }
