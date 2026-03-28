@@ -17,6 +17,8 @@ const TASK_FIELD_ORDER = [
   "track",
   "delivery_tracks",
   "priority_context",
+  "promoted_at",
+  "promoted_track",
   "assignee",
   "depends_on",
   "tags",

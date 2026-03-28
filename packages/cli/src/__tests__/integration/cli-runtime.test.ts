@@ -1156,6 +1156,9 @@ describe.sequential("CLI runtime", () => {
       expect(invalidUseTrack.output).toContain("Unknown track 'missing-track'");
 
       assertSuccess(await runInRepo(repoRoot, ["promote", "task", "UX-102"]));
+      const promotedRaw = fs.readFileSync(path.join(coopProjectDir(repoRoot), "tasks", "UX-102.md"), "utf8");
+      expect(promotedRaw).toContain("promoted_at:");
+      expect(promotedRaw).toContain("promoted_track: mvp");
       const promoted = await runInRepo(repoRoot, ["show", "task", "UX-102"]);
       assertSuccess(promoted);
       expect(promoted.output).toContain("Delivery Tracks: mvp");
