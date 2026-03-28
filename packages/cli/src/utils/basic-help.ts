@@ -15,6 +15,7 @@ export function renderBasicHelp(): string {
     "- `coop list tasks --track <id>`: browse scoped work",
     "- `coop update <id> --track <id> --delivery <id>`: update task metadata",
     "- `coop update <id> --acceptance-set \"...\" --acceptance-set \"...\"`: replace the whole acceptance list cleanly when an old task was created with the wrong parsing",
+    "- `coop update <id> --tests-set ... --authority-ref-set ... --deps-set ...`: the same full-replace pattern works for other mutable list fields too",
     "- `coop comment <id> --message \"...\"`: append a task comment",
     "- `coop log-time <id> --hours 2 --kind worked`: append time spent",
     "- `coop alias remove <id> <alias>`: remove a shorthand alias from a task or idea",

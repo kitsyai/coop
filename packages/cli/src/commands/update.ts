@@ -20,29 +20,41 @@ type UpdateOptions = {
   status?: string;
   assign?: string;
   track?: string;
+  deliveryTracksSet?: string[];
   addDeliveryTrack?: string[];
   removeDeliveryTrack?: string[];
   priorityIn?: string[];
   clearPriorityIn?: string[];
   delivery?: string;
+  depsSet?: string[];
   addDep?: string[];
   removeDep?: string[];
+  tagsSet?: string[];
   addTag?: string[];
   removeTag?: string[];
+  fixVersionsSet?: string[];
   addFixVersion?: string[];
   removeFixVersion?: string[];
+  releasedInSet?: string[];
   addReleasedIn?: string[];
   removeReleasedIn?: string[];
   storyPoints?: string;
   plannedHours?: string;
   bodyFile?: string;
   bodyStdin?: boolean;
+  authorityRefSet?: string[];
+  authorityRefAdd?: string[];
+  authorityRefRemove?: string[];
+  derivedRefSet?: string[];
+  derivedRefAdd?: string[];
+  derivedRefRemove?: string[];
   acceptanceSet?: string[];
   acceptanceAdd?: string[];
   acceptanceRemove?: string[];
   testsSet?: string[];
   testsAdd?: string[];
   testsRemove?: string[];
+  linkedTasksSet?: string[];
   addLinkedTask?: string[];
   removeLinkedTask?: string[];
   dryRun?: boolean;
@@ -135,6 +147,30 @@ function renderTaskPreview(task: Task, body: string): string {
   return stringifyFrontmatter(task as unknown as Record<string, unknown>, body);
 }
 
+function normalizeOrigin(task: Task, authorityRefs: string[] | undefined, derivedRefs: string[] | undefined): Task {
+  const nextOrigin = {
+    ...(task.origin ?? {}),
+    authority_refs: authorityRefs,
+    derived_refs: derivedRefs,
+  };
+  const hasAuthority = Array.isArray(nextOrigin.authority_refs) && nextOrigin.authority_refs.length > 0;
+  const hasDerived = Array.isArray(nextOrigin.derived_refs) && nextOrigin.derived_refs.length > 0;
+  const hasPromoted = Array.isArray(nextOrigin.promoted_from) && nextOrigin.promoted_from.length > 0;
+  if (!hasAuthority) {
+    delete nextOrigin.authority_refs;
+  }
+  if (!hasDerived) {
+    delete nextOrigin.derived_refs;
+  }
+  if (!hasPromoted) {
+    delete nextOrigin.promoted_from;
+  }
+  return {
+    ...task,
+    origin: hasAuthority || hasDerived || hasPromoted ? nextOrigin : undefined,
+  };
+}
+
 function updateTask(id: string, options: UpdateOptions): void {
   const root = resolveRepoRoot();
   const { filePath, parsed } = loadTaskEntry(root, id);
@@ -152,13 +188,37 @@ function updateTask(id: string, options: UpdateOptions): void {
   if (options.storyPoints !== undefined) next.story_points = Number(options.storyPoints);
   if (options.plannedHours !== undefined) next = setTaskPlannedHours(next, Number(options.plannedHours));
 
+  const nextAuthorityRefs =
+    options.authorityRefSet && options.authorityRefSet.length > 0
+      ? setValues(options.authorityRefSet)
+      : addValues(removeValues(next.origin?.authority_refs, options.authorityRefRemove), options.authorityRefAdd);
+  const nextDerivedRefs =
+    options.derivedRefSet && options.derivedRefSet.length > 0
+      ? setValues(options.derivedRefSet)
+      : addValues(removeValues(next.origin?.derived_refs, options.derivedRefRemove), options.derivedRefAdd);
+
   next = {
     ...next,
-    delivery_tracks: addValues(removeValues(next.delivery_tracks, options.removeDeliveryTrack), options.addDeliveryTrack),
-    depends_on: addValues(removeValues(next.depends_on, options.removeDep), options.addDep),
-    tags: addValues(removeValues(next.tags, options.removeTag), options.addTag),
-    fix_versions: addValues(removeValues(next.fix_versions, options.removeFixVersion), options.addFixVersion),
-    released_in: addValues(removeValues(next.released_in, options.removeReleasedIn), options.addReleasedIn),
+    delivery_tracks:
+      options.deliveryTracksSet && options.deliveryTracksSet.length > 0
+        ? setValues(options.deliveryTracksSet)
+        : addValues(removeValues(next.delivery_tracks, options.removeDeliveryTrack), options.addDeliveryTrack),
+    depends_on:
+      options.depsSet && options.depsSet.length > 0
+        ? setValues(options.depsSet)
+        : addValues(removeValues(next.depends_on, options.removeDep), options.addDep),
+    tags:
+      options.tagsSet && options.tagsSet.length > 0
+        ? setValues(options.tagsSet)
+        : addValues(removeValues(next.tags, options.removeTag), options.addTag),
+    fix_versions:
+      options.fixVersionsSet && options.fixVersionsSet.length > 0
+        ? setValues(options.fixVersionsSet)
+        : addValues(removeValues(next.fix_versions, options.removeFixVersion), options.addFixVersion),
+    released_in:
+      options.releasedInSet && options.releasedInSet.length > 0
+        ? setValues(options.releasedInSet)
+        : addValues(removeValues(next.released_in, options.removeReleasedIn), options.addReleasedIn),
     acceptance:
       options.acceptanceSet && options.acceptanceSet.length > 0
         ? setValues(options.acceptanceSet)
@@ -168,6 +228,7 @@ function updateTask(id: string, options: UpdateOptions): void {
         ? setValues(options.testsSet)
         : addValues(removeValues(next.tests_required, options.testsRemove), options.testsAdd),
   };
+  next = normalizeOrigin(next, nextAuthorityRefs, nextDerivedRefs);
 
   next = clearTrackPriorityOverrides(applyTrackPriorityOverrides(next, options.priorityIn), options.clearPriorityIn);
   next = validateTaskForWrite(root, next, filePath);
@@ -191,9 +252,14 @@ function updateIdea(id: string, options: UpdateOptions): void {
     ...parsed.idea,
     title: options.title?.trim() || parsed.idea.title,
     status: (nextStatus as Idea["status"]) || parsed.idea.status,
-    tags: addValues(removeValues(parsed.idea.tags, options.removeTag), options.addTag) ?? [],
+    tags:
+      (options.tagsSet && options.tagsSet.length > 0
+        ? setValues(options.tagsSet)
+        : addValues(removeValues(parsed.idea.tags, options.removeTag), options.addTag)) ?? [],
     linked_tasks:
-      addValues(removeValues(parsed.idea.linked_tasks, options.removeLinkedTask), options.addLinkedTask) ?? [],
+      (options.linkedTasksSet && options.linkedTasksSet.length > 0
+        ? setValues(options.linkedTasksSet)
+        : addValues(removeValues(parsed.idea.linked_tasks, options.removeLinkedTask), options.addLinkedTask)) ?? [],
   };
   const nextBody = loadBody(options) ?? parsed.body;
   if (options.dryRun) {
@@ -218,24 +284,36 @@ export function registerUpdateCommand(program: Command): void {
     .option("--delivery <id>", "Set the task primary delivery id")
     .option("--story-points <n>")
     .option("--planned-hours <n>")
+    .option("--delivery-tracks-set <id>", "Replace the full delivery_tracks list", collect, [])
     .option("--add-delivery-track <id>", "", collect, [])
     .option("--remove-delivery-track <id>", "", collect, [])
     .option("--priority-in <track:priority>", "", collect, [])
     .option("--clear-priority-in <track>", "", collect, [])
+    .option("--deps-set <id>", "Replace the full depends_on list", collect, [])
     .option("--add-dep <id>", "", collect, [])
     .option("--remove-dep <id>", "", collect, [])
+    .option("--tags-set <tag>", "Replace the full tags list", collect, [])
     .option("--add-tag <tag>", "", collect, [])
     .option("--remove-tag <tag>", "", collect, [])
+    .option("--fix-versions-set <v>", "Replace the full fix_versions list", collect, [])
     .option("--add-fix-version <v>", "", collect, [])
     .option("--remove-fix-version <v>", "", collect, [])
+    .option("--released-in-set <v>", "Replace the full released_in list", collect, [])
     .option("--add-released-in <v>", "", collect, [])
     .option("--remove-released-in <v>", "", collect, [])
+    .option("--authority-ref-set <ref>", "Replace the full authority_refs list", collect, [])
+    .option("--authority-ref-add <ref>", "", collect, [])
+    .option("--authority-ref-remove <ref>", "", collect, [])
+    .option("--derived-ref-set <ref>", "Replace the full derived_refs list", collect, [])
+    .option("--derived-ref-add <ref>", "", collect, [])
+    .option("--derived-ref-remove <ref>", "", collect, [])
     .option("--acceptance-set <text>", "Replace the full acceptance list; repeat the flag to set multiple entries", collect, [])
     .option("--acceptance-add <text>", "", collect, [])
     .option("--acceptance-remove <text>", "", collect, [])
     .option("--tests-set <text>", "Replace the full tests_required list; repeat the flag to set multiple entries", collect, [])
     .option("--tests-add <text>", "", collect, [])
     .option("--tests-remove <text>", "", collect, [])
+    .option("--linked-tasks-set <id>", "Replace the full linked_tasks list on an idea", collect, [])
     .option("--add-linked-task <id>", "", collect, [])
     .option("--remove-linked-task <id>", "", collect, [])
     .option("--body-file <path>")

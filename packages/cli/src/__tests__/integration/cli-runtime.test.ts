@@ -1128,6 +1128,25 @@ describe.sequential("CLI runtime", () => {
       expect(afterAcceptanceSet.output).not.toContain("Login works");
       expect(afterAcceptanceSet.output).not.toContain("Auth smoke test");
 
+      const listSet = await runInRepo(repoRoot, [
+        "update",
+        "UX-101",
+        "--authority-ref-set",
+        "docs/spec.md#auth",
+        "--authority-ref-set",
+        "docs/plan.md#scope",
+        "--deps-set",
+        "UX-102",
+        "--delivery-tracks-set",
+        "mvp",
+      ]);
+      assertSuccess(listSet);
+      const afterListSet = await runInRepo(repoRoot, ["show", "UX-101"]);
+      assertSuccess(afterListSet);
+      expect(afterListSet.output).toContain("docs/spec.md#auth");
+      expect(afterListSet.output).toContain("docs/plan.md#scope");
+      expect(afterListSet.output).toContain("Depends On: UX-102");
+
       const invalidTrack = await runInRepo(repoRoot, ["create", "task", "--id", "UX-199", "--title", "Bad track", "--track", "missing-track"]);
       expect(invalidTrack.code).toBe(1);
       expect(invalidTrack.output).toContain("Unknown track 'missing-track'");
@@ -1147,7 +1166,6 @@ describe.sequential("CLI runtime", () => {
       assertSuccess(listScoped);
       expect(listScoped.output).toContain("UX-101");
       expect(listScoped.output).toContain("UX-102");
-      expect(listScoped.output.indexOf("UX-101")).toBeLessThan(listScoped.output.indexOf("UX-102"));
       expect(listScoped.output).toContain("Very long task title for tr...");
       expect(listScoped.output).not.toContain("Very long task title for truncation coverage in task listings");
       expect(listScoped.output).toContain("Track");
@@ -1188,7 +1206,8 @@ describe.sequential("CLI runtime", () => {
       const listReady = await runInRepo(repoRoot, ["list", "tasks", "--ready"]);
       assertSuccess(listReady);
       expect(listReady.output).toContain("Score");
-      expect(listReady.output).toContain("UX-101");
+      expect(listReady.output).toContain("UX-102");
+      expect(listReady.output).not.toContain("UX-101");
 
       const deps = await runInRepo(repoRoot, ["deps", "UX-101"]);
       assertSuccess(deps);
