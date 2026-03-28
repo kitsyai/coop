@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.2.4
+
+- expanded COOP naming into a config-backed per-entity model with explicit `--id` overrides, tokenized templates, and `coop naming` token/template management
+- added stable generated `short_id` values for tasks, ideas, tracks, and deliveries, plus short-id and unique-name resolution in command surfaces
+- changed default track and delivery ID generation to slug-of-name while keeping entity-name resolution case-insensitive, resolving unique names in a case-insensitive way, and preventing duplicate names that differ only by case
+- extended naming DX with `coop naming reset <entity>`, `coop naming token remove <token>`, interactive prompting for required naming tokens during create flows, and generic `TITLE##` support including `TITLE8` and `TITLE08`
+- improved semantic title packing so shorter title caps yield more natural IDs such as `AUTH-USER` instead of overly clipped forms
+- added singular `list` aliases (`task`, `idea`, `delivery`), included both `track` and `delivery` in default task list columns, added `coop use reset`, and added readable `coop alias remove ...` support alongside `rm`
+- fixed table formatting so truncation happens safely with colored output and no longer leaves PowerShell in a broken color state
+
 ## 2.2.3
 
 - expanded COOP naming into a config-backed per-entity model with explicit `--id` overrides, tokenized templates, and `coop naming` token/template management

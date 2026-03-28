@@ -67,7 +67,9 @@ These were added after the original `v2.2.0` DX slice and should also be treated
 - custom naming token registry under `id.tokens`
 - explicit `--id` precedence on create
 - tokenized create/preview surfaces such as `--proj UX --feat AUTH`
+- interactive prompting for required naming tokens during create flows
 - slug-of-name defaults for track and delivery IDs
+- generic `TITLE##` title-width tokens including `TITLE8` / `TITLE08`
 - `short_id` on task, idea, track, and delivery
 - short-id and unique-name resolution for track and delivery references
 - case-insensitive entity-name matching with duplicate-name prevention
