@@ -7,7 +7,12 @@
 - added `coop workflow transitions show|set|add|remove|reset` as a first-class CLI surface for transition policy instead of forcing users to edit raw config
 - kept raw config compatibility via `workflow.task-transitions.<status>` while adding validation that rejects unknown statuses and dead-end transition maps
 - added persisted transition-audit artifacts for actual multi-step recovery auto-hop flows while keeping ordinary direct transitions, including `blocked -> in_progress`, audit-free
-- tightened human and agent help so lifecycle behavior, recovery semantics, direct blocked resume, and transition customization are explicit
+- expanded task-first CLI ergonomics with noun-optional taskflow and lifecycle shorthands such as `coop next`, `coop pick [id]`, `coop start [id]`, and `coop review|complete|block|unblock|cancel|reopen <id>` while keeping the explicit `... task ...` forms valid
+- documented and enforced the command-shape rule that entity nouns are optional when a command already takes an entity reference, while no-ref workflow commands remain task-first surfaces
+- added safe alias-based task and idea renaming via `coop rename <id> <alias>`, keeping canonical ids stable so existing references do not break
+- extended naming tokens with stored defaults through `coop naming token default show|set|clear`, so auto-naming now resolves token values from CLI args first and naming defaults second before erroring
+- added task-list convenience filters `--completed`, `--todo`, `--blocked`, and `--all`, where `--all` temporarily ignores current `coop use` task-scope defaults for full-backlog browsing
+- tightened human and agent help so lifecycle behavior, recovery semantics, direct blocked resume, transition customization, naming defaults, rename aliases, and task-first shorthand are explicit
 
 ## 2.2.5
 
