@@ -527,6 +527,38 @@ describe.sequential("CLI runtime", () => {
     expect(verbose.output).toMatch(/\n\s*at\s+/);
   });
 
+  it("initializes a local workspace from a plain folder instead of writing into global COOP home", async () => {
+    const fakeHomeRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-home-root-"));
+    const configuredCoopHome = path.join(fakeHomeRoot, ".coop");
+    const plainRoot = path.join(fakeHomeRoot, "sandbox", "plain-folder");
+    tempRoots.push(fakeHomeRoot);
+    fs.mkdirSync(path.join(configuredCoopHome), { recursive: true });
+    fs.writeFileSync(path.join(configuredCoopHome, "config.yml"), "version: 2\n", "utf8");
+    fs.mkdirSync(plainRoot, { recursive: true });
+
+    const previousHome = process.env.COOP_HOME;
+    process.env.COOP_HOME = configuredCoopHome;
+
+    try {
+      const initialized = await runInRepo(plainRoot, ["init", "--yes"]);
+      assertSuccess(initialized);
+      expect(initialized.output).toContain(`- Root: ${plainRoot}`);
+      expect(fs.existsSync(path.join(plainRoot, ".coop", "config.yml"))).toBe(true);
+      expect(fs.existsSync(path.join(plainRoot, ".coop", "projects"))).toBe(true);
+
+      const createdTask = await runInRepo(plainRoot, ["create", "task", "hello"]);
+      assertSuccess(createdTask);
+      expect(createdTask.output).toContain("TASK-HELLO-1.md");
+      expect(createdTask.output).not.toContain("UNASSIGNED");
+    } finally {
+      if (previousHome === undefined) {
+        delete process.env.COOP_HOME;
+      } else {
+        process.env.COOP_HOME = previousHome;
+      }
+    }
+  });
+
   it("writes fallback logs into the global COOP home when outside a workspace", async () => {
     const outsideRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-cli-home-"));
     const homeRoot = fs.mkdtempSync(path.join(os.tmpdir(), "coop-home-"));

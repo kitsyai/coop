@@ -34,4 +34,17 @@ describe("repo utils", () => {
 
     expect(resolveCoopHome()).toBe(path.resolve(custom));
   });
+
+  it("does not treat the global COOP home as a repo workspace root", () => {
+    const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), "coop-global-home-"));
+    const configuredCoopHome = path.join(fakeHome, ".coop");
+    tempRoots.push(fakeHome);
+    process.env.COOP_HOME = configuredCoopHome;
+    fs.mkdirSync(configuredCoopHome, { recursive: true });
+
+    const nested = path.join(fakeHome, "sandbox", "plain-folder");
+    fs.mkdirSync(nested, { recursive: true });
+
+    expect(resolveRepoRoot(nested)).toBe(path.resolve(nested));
+  });
 });

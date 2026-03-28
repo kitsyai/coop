@@ -89,8 +89,12 @@ export function resolveCoopHome(): string {
 
 export function resolveRepoRoot(start: string = process.cwd()): string {
   let current = path.resolve(start);
+  const configuredCoopHome = path.resolve(resolveCoopHome());
+  const defaultCoopHome = path.resolve(path.join(os.homedir(), ".coop"));
   while (true) {
-    if (fs.existsSync(path.join(current, ".git")) || fs.existsSync(path.join(current, ".coop"))) {
+    const coopDir = path.join(current, ".coop");
+    const isGlobalCoopHome = path.resolve(coopDir) === configuredCoopHome || path.resolve(coopDir) === defaultCoopHome;
+    if (fs.existsSync(path.join(current, ".git")) || (fs.existsSync(coopDir) && !isGlobalCoopHome)) {
       return current;
     }
     const parent = path.dirname(current);
