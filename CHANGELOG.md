@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.3
+
+- expanded COOP naming into a config-backed per-entity model with explicit `--id` overrides, tokenized templates, and `coop naming` token/template management
+- added stable generated `short_id` values for tasks, ideas, tracks, and deliveries, plus short-id and unique-name resolution in command surfaces
+- changed default track and delivery ID generation to slug-of-name while keeping entity-name resolution case-insensitive and preventing duplicate names that differ only by case
+- added singular `list` aliases (`task`, `idea`, `delivery`), included both `track` and `delivery` in default task list columns, and added `coop use reset`
+- fixed table formatting so truncation happens safely with colored output and no longer leaves PowerShell in a broken color state
+
 ## 2.2.2
 
 - fixed interactive preset selection in `coop init` so arrow-key navigation works reliably in PowerShell and other TTY sessions

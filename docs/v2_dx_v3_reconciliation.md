@@ -59,6 +59,49 @@ These require an explicit `v3` decision before implementation:
 - `time`
 - `comments`
 
+## Naming Changes That Must Be Reconciled Against V3
+
+These were added after the original `v2.2.0` DX slice and should also be treated as explicit carry-forward work, not a blind merge:
+
+- structured per-entity `id.naming` config
+- custom naming token registry under `id.tokens`
+- explicit `--id` precedence on create
+- tokenized create/preview surfaces such as `--proj UX --feat AUTH`
+- slug-of-name defaults for track and delivery IDs
+- `short_id` on task, idea, track, and delivery
+- short-id and unique-name resolution for track and delivery references
+- case-insensitive entity-name matching with duplicate-name prevention
+
+### Reconciliation Questions
+
+#### 1. Naming authority in v3
+
+Questions:
+
+- Does `v3` keep the `v2` structured naming model as-is?
+- Are there any `v3` entities beyond task/idea/track/delivery/run that need first-class naming templates?
+
+#### 2. Short IDs and records/identity surfaces
+
+Questions:
+
+- Should `short_id` remain a generic entity-level affordance across `v3`?
+- Do records, principals, or actions need the same short-id treatment, or should this remain scoped to the current entity set?
+
+#### 3. Track and delivery identity semantics
+
+Questions:
+
+- Does `v3` continue the `slug-of-name` default for tracks and deliveries?
+- Should command surfaces continue to resolve tracks and deliveries by unique case-insensitive name in addition to canonical ID and short ID?
+
+#### 4. Help and agent guidance
+
+Questions:
+
+- Should `help-ai` in `v3` explicitly teach naming-token workflows and short-id lookup?
+- Which naming/token management commands should be included in the standard agent bootstrap?
+
 ### Reconciliation Questions
 
 #### 1. Task metadata vs records
@@ -175,6 +218,7 @@ These items should be created on `main` under the `V3` track after `v2.2.0` is p
 - update initial prompt generation
 - include `current`, `use`, `list` filters, `deps`, `prompt --save`, `search --open`
 - teach noun-optional forms and verbose context reporting
+- teach naming templates, tokenized creation, short IDs, and case-insensitive track/delivery lookup
 
 **Acceptance**
 
@@ -186,7 +230,8 @@ These items should be created on `main` under the `V3` track after `v2.2.0` is p
 1. `PM-V3-DX-1`
 2. `PM-V3-DX-2`
 3. `PM-V3-SCHEMA-1`
-4. `PM-V3-HELP-1`
+4. naming-model reconciliation from this document
+5. `PM-V3-HELP-1`
 
 Reason:
 
