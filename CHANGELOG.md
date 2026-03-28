@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.3.0
+
+- fixed promoted-task persistence so `coop promote <id>` now survives task writes and actually affects `coop next task` and score-sorted task lists in the active track lens
+- expanded the task lifecycle defaults around universal recovery states: `todo`, `blocked`, and `canceled` are now broadly reachable by default while `blocked -> in_progress` supports direct resume of interrupted work
+- added `coop workflow transitions show|set|add|remove|reset` as a first-class CLI surface for transition policy instead of forcing users to edit raw config
+- kept raw config compatibility via `workflow.task-transitions.<status>` while adding validation that rejects unknown statuses and dead-end transition maps
+- added persisted transition-audit artifacts for actual multi-step recovery auto-hop flows while keeping ordinary direct transitions, including `blocked -> in_progress`, audit-free
+- tightened human and agent help so lifecycle behavior, recovery semantics, direct blocked resume, and transition customization are explicit
+
 ## 2.2.5
 
 - made draft ingestion schema-filtered and warning-aware: `create ... --from-file|--stdin` and `apply draft` now keep recognized fields, synthesize canonical metadata, and warn on ignored unknown fields

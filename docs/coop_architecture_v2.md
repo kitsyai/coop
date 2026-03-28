@@ -309,15 +309,31 @@ Tasks follow a strict lifecycle. Invalid transitions are rejected by the CLI and
 | todo | in_progress | Start work |
 | todo | blocked | Unresolved dependency detected |
 | todo | canceled | Manual cancellation |
-| blocked | todo | All dependencies resolved |
+| blocked | todo | Manual unblock / recovery re-triage |
+| blocked | in_progress | Resume work after blocker clears |
+| blocked | canceled | Manual cancellation |
 | in_progress | in_review | Work submitted for review |
 | in_progress | blocked | New unresolved dependency |
 | in_progress | todo | Paused / rolled back |
 | in_progress | canceled | Abandoned |
 | in_review | done | Review approved |
 | in_review | todo | Review rejected (rework) |
+| in_review | blocked | Blocker discovered during review |
+| in_review | canceled | Review terminated |
+| done | todo | Reopened for rework |
+| done | blocked | Post-completion blocker or release hold |
+| done | canceled | Completion reversed |
+| canceled | todo | Reopened |
+| canceled | blocked | Reopened into blocked state |
 
-`blocked` is an automated state. A task enters `blocked` when it has unresolved dependencies. It exits automatically when those dependencies reach `done`. Manual override is available via `coop override task PM-101 --unblock`.
+`blocked` is no longer automated-only. COOP still supports automatic blocked/unblocked detection from dependency status, but operators can also use explicit lifecycle verbs such as `coop block task <id>`, `coop unblock task <id>`, and `coop start task <id>` from `blocked` when the effective workflow map allows `blocked -> in_progress`.
+
+Workspace transition rules are configurable through:
+
+- `coop workflow transitions show|set|add|remove|reset`
+- `coop config workflow.task-transitions.<status> ...`
+
+`todo`, `blocked`, and `canceled` act as universal recovery/end states by default. Multi-step recovery auto-hop is allowed only for recovery verbs and writes a transition-audit artifact. Direct transitions, including `blocked -> in_progress`, do not create audit records.
 
 ---
 

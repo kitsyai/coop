@@ -53,6 +53,10 @@ coop config artifacts.dir docs/agent-artifacts
 
 Agent workflow notes:
 - `coop complete task <id>` is not a shortcut from `in_progress`; agents should move a task through `coop review task <id>` first.
+- `coop start task <id>` can resume blocked work directly when `blocked -> in_progress` is allowed by the effective workflow map.
+- `coop unblock task <id>` always returns a task to `todo`; it does not restore a previous status.
+- `coop workflow transitions show|set|add|remove|reset` is the operator-facing surface for lifecycle policy.
+- only actual multi-step recovery auto-hops create transition-audit artifacts; direct transitions do not.
 - balanced initial prompts are the recommended default for normal implementation sessions.
 - when an agent is unsure about selection, lifecycle, artifact placement, or what to do after finishing a task, it should call the focused `help-ai` topic command instead of guessing.
 - strict initial prompts now instruct agents to stop after finishing the selected task and wait instead of auto-picking follow-up work.
@@ -148,6 +152,8 @@ coop block task PM-100
 coop unblock task PM-100
 coop cancel task PM-100
 coop reopen task PM-100
+coop workflow transitions show
+coop workflow transitions add in_review blocked
 coop transition task PM-100 in_progress
 coop transition task PM-100 done --user contrib-user --force
 # Plugin trigger example (from .coop/projects/<project.id>/plugins/console-log.yml)
@@ -225,6 +231,7 @@ coop config project.aliases pay,ledger.master
 coop config artifacts.dir docs/agent-artifacts
 coop config ai.provider openai
 coop config ai.model gpt-5-mini
+coop config workflow.task-transitions.in_review done,todo,blocked,canceled
 
 # Provider env vars (depending on ai.provider)
 # OPENAI_API_KEY | ANTHROPIC_API_KEY | GEMINI_API_KEY

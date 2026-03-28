@@ -968,6 +968,55 @@ describe.sequential("CLI runtime", () => {
     expect(deadEnd.code).toBe(1);
     expect(deadEnd.output).toContain("Task status 'blocked' cannot have zero outbound transitions.");
 
+    const workflowResetDoneDefault = await runInRepo(repoRoot, ["workflow", "transitions", "reset", "done"]);
+    assertSuccess(workflowResetDoneDefault);
+    const workflowResetCanceledDefault = await runInRepo(repoRoot, ["workflow", "transitions", "reset", "canceled"]);
+    assertSuccess(workflowResetCanceledDefault);
+
+    assertSuccess(
+      await runInRepo(repoRoot, [
+        "create",
+        "task",
+        "--id",
+        "LIFE-105",
+        "--title",
+        "Direct done to blocked",
+        "--type",
+        "feature",
+        "--status",
+        "done",
+        "--track",
+        "backend",
+      ]),
+    );
+    const directDoneBlock = await runInRepo(repoRoot, ["transition", "task", "LIFE-105", "blocked"]);
+    assertSuccess(directDoneBlock);
+    expect(directDoneBlock.output).toContain("Updated LIFE-105: done -> blocked");
+
+    assertSuccess(
+      await runInRepo(repoRoot, [
+        "create",
+        "task",
+        "--id",
+        "LIFE-107",
+        "--title",
+        "Direct lifecycle block without audit",
+        "--type",
+        "feature",
+        "--status",
+        "done",
+        "--track",
+        "backend",
+      ]),
+    );
+    const directLifecycleBlock = await runInRepo(repoRoot, ["block", "task", "LIFE-107"]);
+    assertSuccess(directLifecycleBlock);
+    expect(directLifecycleBlock.output).toContain("Updated LIFE-107: done -> blocked");
+    expect(directLifecycleBlock.output).not.toContain("Auto-hop path:");
+    expect(directLifecycleBlock.output).not.toContain("Transition audit:");
+    const noDirectAuditDir = path.join(coopProjectDir(repoRoot), "audits", "transitions", "LIFE-107");
+    expect(fs.existsSync(noDirectAuditDir)).toBe(false);
+
     const workflowSetDone = await runInRepo(repoRoot, ["workflow", "transitions", "set", "done", "todo,canceled"]);
     assertSuccess(workflowSetDone);
     expect(workflowSetDone.output).toContain("done: todo, canceled");
@@ -1004,6 +1053,36 @@ describe.sequential("CLI runtime", () => {
     expect(auditRaw).toContain("- done");
     expect(auditRaw).toContain("- todo");
     expect(auditRaw).toContain("- blocked");
+
+    assertSuccess(
+      await runInRepo(repoRoot, [
+        "create",
+        "task",
+        "--id",
+        "LIFE-106",
+        "--title",
+        "Ambiguous recovery block",
+        "--type",
+        "feature",
+        "--status",
+        "done",
+        "--track",
+        "backend",
+      ]),
+    );
+    const workflowSetDoneAmbiguous = await runInRepo(repoRoot, ["workflow", "transitions", "set", "done", "todo,canceled"]);
+    assertSuccess(workflowSetDoneAmbiguous);
+    const workflowSetCanceledAmbiguous = await runInRepo(repoRoot, ["workflow", "transitions", "set", "canceled", "blocked"]);
+    assertSuccess(workflowSetCanceledAmbiguous);
+    const ambiguousBlock = await runInRepo(repoRoot, ["block", "task", "LIFE-106"]);
+    expect(ambiguousBlock.code).toBe(1);
+    expect(ambiguousBlock.output).toContain("No unique safe recovery path for done -> blocked.");
+    expect(ambiguousBlock.output).toContain("done -> todo -> blocked");
+    expect(ambiguousBlock.output).toContain("done -> canceled -> blocked");
+
+    const badWorkflowConfig = await runInRepo(repoRoot, ["config", "workflow.task-transitions.blocked", ""]);
+    expect(badWorkflowConfig.code).toBe(1);
+    expect(badWorkflowConfig.output).toContain("Task status 'blocked' cannot have zero outbound transitions.");
 
     const workflowResetDone = await runInRepo(repoRoot, ["workflow", "transitions", "reset", "done"]);
     assertSuccess(workflowResetDone);

@@ -74,6 +74,51 @@ These were added after the original `v2.2.0` DX slice and should also be treated
 - short-id and unique-name resolution for track and delivery references
 - case-insensitive entity-name matching with duplicate-name prevention
 
+## Lifecycle And Workflow Changes That Must Be Reconciled Against V3
+
+These were added after the earlier DX/naming slices and should be carried into `v3` deliberately:
+
+- universal recovery/end states by default:
+  - `todo`
+  - `blocked`
+  - `canceled`
+- direct `blocked -> in_progress` resume support
+- explicit `coop workflow transitions show|set|add|remove|reset` CLI surface
+- continued raw config compatibility via `workflow.task-transitions.<status>`
+- hard validation that transition overrides cannot create dead-end states
+- recovery-only auto-hop behavior for lifecycle verbs such as `block`, `unblock`, `cancel`, and `reopen`
+- lightweight persisted transition-audit artifacts for actual multi-step auto-hop flows
+
+### Reconciliation Questions
+
+#### 1. V3 lifecycle defaults
+
+Questions:
+
+- Does `v3` keep the `v2` universal recovery-state model as-is?
+- Does `v3` introduce any additional non-universal review/approval states that should sit between `in_review` and `done`?
+
+#### 2. Direct resume vs records model
+
+Questions:
+
+- Does `blocked -> in_progress` remain a direct task-state transition in `v3`?
+- Should direct resume remain audit-free in `v3`, with audit reserved only for multi-step auto-hop flows?
+
+#### 3. Transition policy storage
+
+Questions:
+
+- Does `v3` keep workspace-scoped `workflow.task_transitions`?
+- When `v3` grows richer track/delivery policies, does `workflow.track_overrides` become the right first-class location?
+
+#### 4. Audit artifact destination
+
+Questions:
+
+- Should the `v2` transition-audit artifact remain a standalone operational surface in `v3`?
+- Or should these recovery hops become proper v3 records/actions instead of file-based audit artifacts?
+
 ### Reconciliation Questions
 
 #### 1. Naming authority in v3
