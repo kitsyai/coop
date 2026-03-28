@@ -115,6 +115,24 @@ function setEntityNamingTemplate(root: string, entity: NamingEntity, template: s
   });
 }
 
+function resetEntityNamingTemplate(root: string, entity: NamingEntity): void {
+  writeNamingConfig(root, (config) => {
+    const next = { ...config };
+    const idRaw =
+      typeof next.id === "object" && next.id !== null ? ({ ...(next.id as Record<string, unknown>) } as Record<string, unknown>) : {};
+    const namingRaw =
+      typeof idRaw.naming === "object" && idRaw.naming !== null
+        ? ({ ...(idRaw.naming as Record<string, unknown>) } as Record<string, unknown>)
+        : typeof idRaw.naming === "string"
+          ? { task: idRaw.naming, idea: idRaw.naming }
+          : {};
+    namingRaw[entity] = DEFAULT_NAMING_TEMPLATES[entity];
+    idRaw.naming = namingRaw;
+    next.id = idRaw;
+    return next;
+  });
+}
+
 function ensureTokenRecord(config: Record<string, unknown>): { next: Record<string, unknown>; tokens: Record<string, unknown> } {
   const next = { ...config };
   const idRaw =
@@ -203,6 +221,17 @@ export function registerNamingCommand(program: Command): void {
       console.log(`${assertNamingEntity(entity)}=${namingTemplatesForRoot(root)[assertNamingEntity(entity)]}`);
     });
 
+  naming
+    .command("reset")
+    .description("Reset the naming template for one entity type to the default")
+    .argument("<entity>", "Entity: task|idea|track|delivery|run")
+    .action((entity: string) => {
+      const root = resolveRepoRoot();
+      const resolved = assertNamingEntity(entity);
+      resetEntityNamingTemplate(root, resolved);
+      console.log(`${resolved}=${namingTemplatesForRoot(root)[resolved]}`);
+    });
+
   const token = naming.command("token").description("Manage custom naming tokens");
 
   token.command("list").description("List naming tokens").action(() => {
@@ -254,6 +283,8 @@ export function registerNamingCommand(program: Command): void {
 
   token
     .command("delete")
+    .alias("remove")
+    .alias("rm")
     .description("Delete a custom naming token")
     .argument("<token>", "Token name")
     .action((tokenName: string) => {

@@ -1205,6 +1205,8 @@ describe.sequential("CLI runtime", () => {
     assertSuccess(await runInRepo(repoRoot, ["naming", "token", "value", "add", "proj", "UX"]));
     assertSuccess(await runInRepo(repoRoot, ["naming", "token", "create", "feat"]));
     assertSuccess(await runInRepo(repoRoot, ["naming", "token", "value", "add", "feat", "AUTH"]));
+    assertSuccess(await runInRepo(repoRoot, ["naming", "token", "create", "area"]));
+    assertSuccess(await runInRepo(repoRoot, ["naming", "token", "remove", "area"]));
     assertSuccess(await runInRepo(repoRoot, ["naming", "set", "task", "<PROJ>-<FEAT>-<SEQ>"]));
 
     const namingOverview = await runInRepo(repoRoot, ["naming"]);
@@ -1214,6 +1216,11 @@ describe.sequential("CLI runtime", () => {
     expect(namingOverview.output).toContain("- delivery: <NAME_SLUG>");
     expect(namingOverview.output).toContain("<PROJ>: UX");
     expect(namingOverview.output).toContain("<FEAT>: AUTH");
+
+    const resetTaskTemplate = await runInRepo(repoRoot, ["naming", "reset", "task"]);
+    assertSuccess(resetTaskTemplate);
+    expect(resetTaskTemplate.output).toContain("task=<TYPE>-<TITLE16>-<SEQ>");
+    assertSuccess(await runInRepo(repoRoot, ["naming", "set", "task", "<PROJ>-<FEAT>-<SEQ>"]));
 
     const preview = await runInRepo(repoRoot, ["naming", "preview", "UX Auth journey", "--entity", "task", "--proj", "UX", "--feat", "AUTH"]);
     assertSuccess(preview);

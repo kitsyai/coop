@@ -62,6 +62,7 @@ export function registerAliasCommand(program: Command): void {
 
   alias
     .command("rm")
+    .alias("remove")
     .description("Remove aliases from an item")
     .argument("<idOrAlias>", "Target item id or alias")
     .argument("<aliases...>", "Aliases to remove")
