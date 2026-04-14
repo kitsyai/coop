@@ -1,0 +1,51 @@
+---
+title: Common Errors
+description: Troubleshoot frequent COOP CLI and integration errors with the current command surface.
+---
+
+# Common Errors
+
+## Missing workspace
+
+```text
+Missing .coop directory at ... Run 'coop init'.
+```
+
+Fix:
+
+```bash
+coop init
+```
+
+## Invalid transition
+
+```text
+Invalid transition X -> Y. Allowed: ...
+```
+
+Meaning:
+
+- the target status is valid in general, but not allowed from the current state
+
+Typical fix:
+
+```bash
+coop start PM-101
+coop review PM-101
+coop complete PM-101
+```
+
+## Blocked -> todo requires dependencies resolved
+
+If a task still has unresolved dependencies, `unblock` or direct transition back to `todo` will fail until those dependencies reach `done` or `canceled`.
+
+## Windows PowerShell shim issue
+
+If `coop` resolves to `coop.ps1` and PowerShell blocks execution, use:
+
+```powershell
+coop.cmd --help
+coop.cmd help-ai --format json
+```
+
+For the longer troubleshooting reference, see the repo-level `COMMON_ERRORS.md`.

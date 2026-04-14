@@ -1,0 +1,39 @@
+---
+title: Operator Usage
+description: Use the high-traffic operator commands for current context, listing, search, rename, comments, and logs.
+---
+
+# Operator Usage
+
+High-frequency commands:
+
+```bash
+coop current
+coop use show
+coop use track MVP
+coop use delivery MVP
+coop use reset
+coop list tasks --ready
+coop list tasks --completed
+coop list tasks --all
+coop search "auth widget"
+coop show PM-101 --compact
+coop deps PM-101
+coop rename PM-101 APPS-TRUTH-TABLE
+coop comment PM-101 --message "Needs API review"
+coop log-time PM-101 --hours 2 --kind worked --note "pairing"
+```
+
+Shorthand rule:
+
+- when a command accepts an entity reference, the entity noun is optional
+- commands without an entity reference remain task-first
+
+Examples:
+
+```bash
+coop show PM-101
+coop update PM-101 --priority p1
+coop block PM-101
+coop next
+```

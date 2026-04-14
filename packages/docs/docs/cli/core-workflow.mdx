@@ -17,8 +17,15 @@ coop block <id>
 coop unblock <id>
 coop cancel <id>
 coop reopen <id>
+coop workflow transitions show
 ```
 
 Use `coop current` to inspect the active working context and the next ready task.
 
 Use `coop use track <id>`, `coop use delivery <id>`, and `coop use reset` to control the default working context.
+
+Direct behavior worth remembering:
+
+- `start` from `blocked` is a direct transition when allowed
+- `unblock` always returns a task to `todo`
+- only actual multi-step recovery auto-hops create audit artifacts

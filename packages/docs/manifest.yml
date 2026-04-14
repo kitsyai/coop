@@ -23,10 +23,16 @@ sidebar:
         label: Deliveries and Tracks
       - path: guides/naming-and-aliases
         label: Naming and Aliases
+      - path: guides/configuration
+        label: Configuration
       - path: guides/transition-policies
         label: Transition Policies
+      - path: guides/plugins-and-integrations
+        label: Plugins and Integrations
       - path: guides/ai-agents
         label: AI Agent Workflows
+      - path: guides/migration-v1-to-v2
+        label: Migration from v1
 
   - group: CLI Reference
     collapsed: true
@@ -37,6 +43,8 @@ sidebar:
         label: Core Workflow
       - path: cli/create-and-update
         label: Create and Update
+      - path: cli/operator-usage
+        label: Operator Usage
       - path: cli/planning-and-views
         label: Planning and Views
       - path: cli/help-ai
@@ -57,12 +65,18 @@ sidebar:
     items:
       - path: reference/workspace-layout
         label: Workspace Layout
+      - path: reference/project-config
+        label: Project Config
       - path: reference/task-schema
         label: Task Schema
       - path: reference/naming
         label: Naming
+      - path: reference/plugins-and-hooks
+        label: Plugins and Hooks
       - path: reference/workflow-transitions
         label: Workflow Transitions
+      - path: reference/common-errors
+        label: Common Errors
 
   - group: Concepts
     collapsed: true
@@ -71,3 +85,7 @@ sidebar:
         label: How COOP Works
       - path: concepts/planning-model
         label: Planning Model
+      - path: concepts/architecture-v2
+        label: Architecture v2
+      - path: concepts/roadmap-v3
+        label: Roadmap and v3 Direction
