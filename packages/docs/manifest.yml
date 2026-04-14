@@ -21,6 +21,8 @@ sidebar:
         label: Task Lifecycle
       - path: guides/deliveries-and-tracks
         label: Deliveries and Tracks
+      - path: guides/code-agents
+        label: Code Agents and COOP
       - path: guides/naming-and-aliases
         label: Naming and Aliases
       - path: guides/configuration
