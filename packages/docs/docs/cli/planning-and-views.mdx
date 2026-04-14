@@ -1,0 +1,32 @@
+---
+title: Planning and Views
+description: Run delivery planning, inspect graph readiness, and use read-only views for operational reporting.
+---
+
+# Planning and Views
+
+Planning and reporting commands:
+
+```bash
+coop graph validate
+coop graph next --delivery MVP
+coop graph critical-path MVP
+coop plan delivery MVP
+coop plan delivery MVP --monte-carlo --iterations 5000
+coop view kanban
+coop view timeline --delivery MVP
+coop view velocity
+coop view burndown --delivery MVP
+coop view capacity
+coop ui
+```
+
+`coop list tasks` supports both workflow-oriented and reporting-oriented usage:
+
+```bash
+coop list tasks --ready
+coop list tasks --sort score
+coop list tasks --sort priority
+coop list tasks --completed
+coop list tasks --all
+```

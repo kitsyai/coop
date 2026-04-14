@@ -1,0 +1,24 @@
+---
+title: Core Workflow
+description: Use next, pick, start, review, complete, and recovery verbs for day-to-day execution.
+---
+
+# Core Workflow
+
+Core task workflow commands:
+
+```bash
+coop next
+coop pick [id] [--track <track>] [--delivery <delivery>] [--claim] [--to <assignee>]
+coop start [id] [--claim] [--to <assignee>]
+coop review <id>
+coop complete <id>
+coop block <id>
+coop unblock <id>
+coop cancel <id>
+coop reopen <id>
+```
+
+Use `coop current` to inspect the active working context and the next ready task.
+
+Use `coop use track <id>`, `coop use delivery <id>`, and `coop use reset` to control the default working context.

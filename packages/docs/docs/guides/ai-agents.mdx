@@ -1,0 +1,26 @@
+---
+title: AI Agent Workflows
+description: Use the COOP help surfaces and prompt generation flows to guide code agents consistently.
+---
+
+# AI Agent Workflows
+
+COOP includes agent-oriented help surfaces so agents can query the workflow instead of guessing.
+
+Useful commands:
+
+```bash
+coop help-ai
+coop help-ai --selection --format markdown
+coop help-ai --state-transitions --format json
+coop help-ai --artifacts --format markdown
+coop help-ai --post-execution --format markdown
+coop help-ai --initial-prompt --rigour balanced --repo C:/path/to/repo --delivery MVP --command coop.cmd
+```
+
+Operational guidance:
+
+- Use `coop prompt <id>` when you want a task-centric manual handoff prompt.
+- Use `coop create task --from-file <path>` or `--stdin` for structured intake bundles.
+- Use `coop apply draft --from-file <path>` or `--stdin` for whole-task structured updates.
+- When a field is repeatable, prefer repeated flags over comma-splitting free text.

@@ -1,0 +1,17 @@
+---
+title: "@kitsy/coop-mcp"
+description: The MCP package exposes COOP tools and resources over stdio for editor and agent integrations.
+---
+
+# @kitsy/coop-mcp
+
+`@kitsy/coop-mcp` is the Model Context Protocol server for COOP.
+
+Typical usage:
+
+```bash
+pnpm --filter @kitsy/coop-mcp build
+coop-mcp --repo C:/path/to/repo
+```
+
+Use it when an editor, IDE, or agent runtime needs structured access to the COOP workspace without shelling directly into the CLI for every operation.

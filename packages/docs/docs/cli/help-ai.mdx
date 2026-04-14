@@ -1,0 +1,26 @@
+---
+title: AI and Help Surfaces
+description: Discover the human and agent-oriented help commands that teach COOP usage at runtime.
+---
+
+# AI and Help Surfaces
+
+Human-facing help:
+
+```bash
+coop --help
+coop basics
+coop help-basic
+```
+
+AI-facing help:
+
+```bash
+coop help-ai
+coop help-ai --format json
+coop help-ai --selection --format markdown
+coop help-ai --state-transitions --format json
+coop help-ai --initial-prompt --strict --repo C:/path/to/repo --delivery MVP --command coop.cmd
+```
+
+These surfaces are intended to keep both humans and agents aligned with the current command surface instead of relying on stale assumptions.

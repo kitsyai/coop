@@ -1,0 +1,29 @@
+---
+title: Workflow Transitions
+description: Default task transition map, customization commands, and guardrails for recovery automation.
+---
+
+# Workflow Transitions
+
+Default effective transition map:
+
+- `todo -> in_progress, blocked, canceled`
+- `blocked -> todo, in_progress, canceled`
+- `in_progress -> in_review, todo, blocked, canceled`
+- `in_review -> done, todo, blocked, canceled`
+- `done -> todo, blocked, canceled`
+- `canceled -> todo, blocked`
+
+Customization surface:
+
+```bash
+coop workflow transitions show
+coop workflow transitions show blocked
+coop workflow transitions set in_review done,todo,blocked,canceled
+coop workflow transitions add blocked in_progress
+coop workflow transitions remove done canceled
+coop workflow transitions reset blocked
+coop workflow transitions reset --all
+```
+
+COOP rejects workflow edits that create dead-end states.

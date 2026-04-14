@@ -1,0 +1,37 @@
+---
+title: Naming and Aliases
+description: Configure ID generation, custom naming tokens, and friendly aliases for work items.
+---
+
+# Naming and Aliases
+
+COOP supports per-entity naming rules and custom naming tokens.
+
+Inspect the active strategy:
+
+```bash
+coop naming
+coop naming preview "Natural-language COOP command recommender"
+```
+
+Set naming defaults and token defaults:
+
+```bash
+coop naming token default set bucket PM
+coop naming token default set feat UNS
+```
+
+At create time, token precedence is:
+
+1. command-line token flag
+2. naming token default
+3. error if still missing
+
+Aliases let you add a stable friendly handle without rewriting the canonical ID:
+
+```bash
+coop rename TASK-PKVSI-260324-1CCEEE68 APPS-TRUTH-TABLE
+coop show APPS-TRUTH-TABLE
+```
+
+See [Naming](../reference/naming.mdx) for the token model and constraints.

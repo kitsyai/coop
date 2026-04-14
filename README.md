@@ -6,6 +6,7 @@ COOP is a Git-native engineering orchestration toolkit that models work as files
 
 - `packages/core` (`@kitsy/coop-core`): core models, parsing, validation, graph, and planning logic.
 - `packages/cli` (`@kitsy/coop`): command-line interface and published `coop` binary.
+- `packages/docs` (`@kitsy/coop-docs`): publishable framework-agnostic documentation content for Astro Starlight and other static docs consumers.
 - `packages/ai` (`@kitsy/coop-ai`): agent contract, routing, sandbox, execution, and decomposition runtime.
 - `packages/ui` (`@kitsy/coop-ui`): local read-only dashboard for status, delivery health, and graph views.
 - `packages/mcp` (`@kitsy/coop-mcp`): MCP server for COOP tools and resources over `stdio`.
@@ -28,6 +29,12 @@ coop help-ai --format json
 # local install inside another repo
 pnpm add -D @kitsy/coop
 pnpm exec coop --help
+```
+
+For published docs content usage:
+
+```bash
+pnpm add @kitsy/coop-docs
 ```
 
 Both local and global installs operate on the nearest parent workspace containing `.coop/` or `.git/`.

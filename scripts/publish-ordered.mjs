@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 
 const packages = [
   "@kitsy/coop-core",
+  "@kitsy/coop-docs",
   "@kitsy/coop-ai",
   "@kitsy/coop-ui",
   "@kitsy/coop-mcp",

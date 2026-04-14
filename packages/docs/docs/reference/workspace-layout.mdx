@@ -1,0 +1,31 @@
+---
+title: Workspace Layout
+description: Reference layout for COOP v2 workspaces and project storage.
+---
+
+# Workspace Layout
+
+COOP v2 uses a workspace rooted at `.coop/`.
+
+```text
+.coop/
+  config.yml
+  projects/
+    <project.id>/
+      config.yml
+      tasks/
+      ideas/
+      tracks/
+      deliveries/
+      resources/
+      templates/
+      plugins/
+      hooks/
+      runs/
+      decisions/
+      history/
+      .index/
+```
+
+Workspace config lives at `.coop/config.yml`.
+Project config lives at `.coop/projects/<project.id>/config.yml`.

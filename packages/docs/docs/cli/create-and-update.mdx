@@ -1,0 +1,27 @@
+---
+title: Create and Update
+description: Create tasks, ideas, tracks, and deliveries, then mutate structured fields safely.
+---
+
+# Create and Update
+
+Create commands:
+
+```bash
+coop create task "Implement webhook pipeline"
+coop create task --from-file task-draft.yml
+coop create idea "Subscription page"
+coop create track --name "Backend"
+coop create delivery --name MVP --scope PM-100,PM-101 --target-date 2026-06-01
+```
+
+Update commands:
+
+```bash
+coop update PM-100 --priority p1 --assign pkvsi
+coop update PM-100 --acceptance-set "Contract approved" --acceptance-set "Client mapping documented"
+coop comment PM-100 --message "Waiting on shared contract confirmation"
+coop log-time PM-100 --hours 1.5 --kind worked --note "Initial implementation"
+```
+
+Repeatable free-text list fields preserve commas inside each value. Use repeated flags instead of comma-separated prose.

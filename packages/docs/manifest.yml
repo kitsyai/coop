@@ -1,0 +1,73 @@
+product: coop
+title: COOP Documentation
+tagline: Git-native engineering orchestration for tasks, delivery planning, and agent-guided execution
+version: "2.3"
+
+sidebar:
+  - group: Getting Started
+    items:
+      - path: getting-started/index
+        label: Overview
+      - path: getting-started/installation
+        label: Installation
+      - path: getting-started/quick-start
+        label: Quick Start
+      - path: getting-started/first-project
+        label: Your First Project
+
+  - group: Guides
+    items:
+      - path: guides/task-lifecycle
+        label: Task Lifecycle
+      - path: guides/deliveries-and-tracks
+        label: Deliveries and Tracks
+      - path: guides/naming-and-aliases
+        label: Naming and Aliases
+      - path: guides/transition-policies
+        label: Transition Policies
+      - path: guides/ai-agents
+        label: AI Agent Workflows
+
+  - group: CLI Reference
+    collapsed: true
+    items:
+      - path: cli/index
+        label: Overview
+      - path: cli/core-workflow
+        label: Core Workflow
+      - path: cli/create-and-update
+        label: Create and Update
+      - path: cli/planning-and-views
+        label: Planning and Views
+      - path: cli/help-ai
+        label: AI and Help Surfaces
+
+  - group: API Reference
+    collapsed: true
+    items:
+      - path: api/index
+        label: Overview
+      - path: api/core-package
+        label: "@kitsy/coop-core"
+      - path: api/mcp-server
+        label: "@kitsy/coop-mcp"
+
+  - group: Reference
+    collapsed: true
+    items:
+      - path: reference/workspace-layout
+        label: Workspace Layout
+      - path: reference/task-schema
+        label: Task Schema
+      - path: reference/naming
+        label: Naming
+      - path: reference/workflow-transitions
+        label: Workflow Transitions
+
+  - group: Concepts
+    collapsed: true
+    items:
+      - path: concepts/how-coop-works
+        label: How COOP Works
+      - path: concepts/planning-model
+        label: Planning Model

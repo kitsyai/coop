@@ -1,0 +1,24 @@
+---
+title: Deliveries and Tracks
+description: Use deliveries for scope and tracks for workstream planning without conflating the two.
+---
+
+# Deliveries and Tracks
+
+COOP treats deliveries and tracks as different planning lenses.
+
+- `track` is a workstream or scheduling lens such as `backend`, `frontend`, or `ui-lib`.
+- `delivery` is a scoped release or milestone grouping such as `MVP`.
+
+A task can have a home track and also contribute into other track lenses through `delivery_tracks`.
+
+Examples:
+
+```bash
+coop create track --name "UI Library"
+coop create delivery --name MVP --scope UI-COMP-1,UI-COMP-2 --target-date 2026-06-01
+coop list tasks --track ui-lib
+coop list tasks --delivery MVP
+```
+
+Use tracks when you need workstream sequencing. Use deliveries when you need release planning and progress views.

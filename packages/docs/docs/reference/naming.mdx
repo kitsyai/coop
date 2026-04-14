@@ -1,0 +1,30 @@
+---
+title: Naming
+description: Reference for per-entity naming templates, token defaults, aliases, and short IDs.
+---
+
+# Naming
+
+COOP supports per-entity naming rules and tokenized ID generation.
+
+Defaults:
+
+- task: `<TYPE>-<TITLE16>-<SEQ>`
+- idea: `<TYPE>-<TITLE16>-<SEQ>`
+- track: `<NAME_SLUG>`
+- delivery: `<NAME_SLUG>`
+- run: `<TYPE>-<YYMMDD>-<RAND>`
+
+Useful commands:
+
+```bash
+coop naming
+coop naming preview "Auth user journey" --entity task
+coop naming token list
+coop naming token default show bucket
+coop naming token default set bucket PM
+coop naming token default clear bucket
+coop rename <id> <alias>
+```
+
+Short IDs are deterministic generated handles. Aliases are user-managed friendly references.
