@@ -3,7 +3,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { writeTask, writeYamlFile, type Delivery, type Task } from "@kitsy/coop-core";
 
 import { createApiServer } from "../api";
@@ -72,7 +72,14 @@ async function listen(server: http.Server): Promise<number> {
   return address.port;
 }
 
+beforeEach(() => {
+  // Keep the planning date before both deliveries, while loopback servers use real timers.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-03-20T08:00:00Z"));
+});
+
 afterEach(async () => {
+  vi.useRealTimers();
   while (servers.length > 0) {
     const server = servers.pop();
     if (!server) continue;
