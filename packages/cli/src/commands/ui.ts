@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { spawn, type ChildProcess } from "node:child_process";
 
-import { Command } from "commander";
+import type { Command } from "commander";
 import { IndexManager } from "@kitsy/coop-core";
 
 import { ensureCoopInitialized, resolveProject, resolveRepoRoot } from "../utils/repo";
